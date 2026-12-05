@@ -80,6 +80,6 @@ docs/            build plan
 | Fredoka, Nunito (UI fonts) | Google Fonts | SIL Open Font License 1.1 |
 | three.js | three.js authors | MIT |
 | Devvit three.js starter template | Reddit Inc. | BSD-3-Clause (see [`LICENSE`](LICENSE)) |
-| *3D models and sounds — added as they're used (e.g. Kenney, Quaternius packs)* | | *CC0, to be listed per pack* |
+| *3D models (in `public/models/`, recolored in code)* | Kenney Space Kit, Space Station Kit, Modular Space Kit, Nature Kit (kenney.nl, CC0) + Quaternius Ultimate Space Kit (quaternius.com, CC0) | CC0, copied per-model; see pack `License.txt` files in `assets-source/` |
 
 Snoovatars shown in the game belong to their Reddit users and are loaded from Reddit at runtime.
