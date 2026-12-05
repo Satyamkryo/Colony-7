@@ -1,0 +1,25 @@
+<!-- @dsCard height=300 -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0}
+.cv{position:relative;width:960px;height:300px;background:var(--cream-50);overflow:hidden;font-family:var(--font-display)}
+.cv svg{position:absolute;left:0;top:0}
+.navy{fill:var(--navy-900)} .teal{fill:var(--teal-500)} .coral{fill:var(--mars-coral)} .sun{fill:var(--sun-400)} .leaf{fill:var(--leaf-500)} .ground{fill:var(--cream-50)} .tint{fill:var(--teal-100)}
+.t{position:absolute;left:48px;bottom:40px;width:420px}
+.n{font-family:var(--font-display);font-weight:700;font-size:88px;line-height:.92;color:var(--ink-900);margin:0}
+.tg{font-family:var(--font-sans);font-weight:700;font-size:14px;color:var(--ink-600);margin:10px 0 0}
+</style></head><body><div class="cv">
+<svg width="960" height="300" viewBox="0 0 960 300">
+<!-- blocks: navy-900 slab 180x324 (bleeds right/top/bottom), teal-500 232x160 radius-lg, mars-coral half-dome r96 on the bottom edge, sun-400 disc r44 and leaf-500 pill 140x48 on the navy slab
+     arrangement: one tall slab at the right with satellites, the teal block bleeding off the top, the dome rising from the bottom edge like the colony on the horizon
+     pattern: half-rounds (the README: chunky, rounded, a glass dome) — a row of five small domes cut out of the teal block in the ground colour
+     scales: radius-lg 24 for the teal block, radius-pill (half the short side, 24) for the leaf pill, gaps of space-5 24 and space-6 32 -->
+<rect class="navy" x="780" y="-12" width="192" height="324"/>
+<rect class="teal" x="520" y="-24" width="232" height="160" rx="24"/>
+<path class="ground" d="M548 136 a14 14 0 0 1 28 0 Z M590 136 a14 14 0 0 1 28 0 Z M632 136 a14 14 0 0 1 28 0 Z M674 136 a14 14 0 0 1 28 0 Z M716 136 a14 14 0 0 1 28 0 Z"/>
+<path class="coral" d="M540 300 a96 96 0 0 1 192 0 Z"/>
+<path class="tint" d="M600 300 a36 36 0 0 1 72 0 Z"/>
+<circle class="sun" cx="872" cy="88" r="44"/>
+<rect class="leaf" x="804" y="196" width="140" height="48" rx="24"/>
+</svg>
+<div class="t"><p class="n">Colony 7</p><p class="tg">A cozy Mars colony that could fall apart overnight.</p></div>
+</div></body></html>

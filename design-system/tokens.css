@@ -1,0 +1,68 @@
+/* Colony 7 — generated from tokens.json */
+@font-face { font-family: Pingsan; src: url('fonts/Pingsan/Pingsan.ttf') format('truetype'); font-display: swap; }
+:root {
+  --cream-50: #fff8ec;
+  --cream-100: #f6ead6;
+  --cream-300: #e6d2b3;
+  --cream-500: #c9ad84;
+  --ink-900: #1e2a3a;
+  --ink-600: #5b6473;
+  --navy-950: #0c1626;
+  --navy-900: #152238;
+  --navy-800: #1f3050;
+  --navy-700: #2c4068;
+  --track: #0f1a2c;
+  --on-navy: #f4f7ff;
+  --on-navy-muted: #a9b6d3;
+  --teal-100: #d3f4ef;
+  --teal-500: #1fb5a8;
+  --teal-700: #0b6e68;
+  --mars-coral: #ff7a59;
+  --mars-sky: #f6b8a0;
+  --mars-rust: #b4532a;
+  --sun-400: #ffc93c;
+  --sun-600: #d99a12;
+  --leaf-500: #4cbf5a;
+  --leaf-700: #2e8a45;
+  --sys-power: var(--sun-400);
+  --sys-oxygen: #5fc9f3;
+  --sys-life: #ff6f91;
+  --sys-network: #a78bfa;
+  --health-good: var(--leaf-500);
+  --fault-minor: #ffd23f;
+  --fault-major: #ff8a2a;
+  --fault-critical: #c92a3e;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --shadow-btn-primary: 0 5px 0 #0b6e68;
+  --shadow-btn-cream: 0 5px 0 #c9ad84;
+  --shadow-btn-danger: 0 5px 0 #8a1b2a;
+  --shadow-panel: 0 6px 0 #e6d2b3, 0 14px 28px rgba(30,42,58,0.18);
+  --shadow-hud: 0 5px 0 #0c1626, 0 10px 22px rgba(12,22,38,0.35);
+  --hit-target: 48px;
+  --icon-sm: 20px;
+  --icon-md: 28px;
+  --icon-lg: 44px;
+  --joystick: 132px;
+  --font-logo: Pingsan, Fredoka, ui-rounded, system-ui, sans-serif;
+  --font-display: Fredoka, "Baloo 2", ui-rounded, system-ui, sans-serif;
+  --font-sans: Nunito, ui-rounded, system-ui, sans-serif;
+}
+.display-xl { font-family: var(--font-display); font-size: 48px; line-height: 52px; font-weight: 700; }
+.display-l { font-family: var(--font-display); font-size: 34px; line-height: 38px; font-weight: 700; }
+.title { font-family: var(--font-display); font-size: 24px; line-height: 28px; font-weight: 600; }
+.button { font-family: var(--font-display); font-size: 18px; line-height: 20px; font-weight: 600; }
+.number { font-family: var(--font-display); font-size: 22px; line-height: 24px; font-weight: 600; }
+.body-l { font-family: var(--font-sans); font-size: 18px; line-height: 26px; font-weight: 700; }
+.body { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
+.label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 700; }
+.logo-title { font-family: var(--font-logo); font-size: 56px; line-height: 58px; font-weight: 400; text-transform: uppercase; }
