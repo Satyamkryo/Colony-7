@@ -32,6 +32,8 @@ Target: submit by **Tuesday 11:00 PM IST** and keep the night as buffer.
 
 **Colony 7 — a cozy Mars colony that could fall apart overnight.**
 
+Tagline: **A cozy little dome. What could go wrong?**
+
 Players live inside a glass dome on Mars. Solar storms and flares hit at random and knock out the colony's systems; everything also wears down over time. Colonists walk around town, take short repair and delivery jobs, earn credits, and keep the colony alive together. Whether the colony is thriving or flickering in the dark is up to the subreddit.
 
 Sci-fi meets greenery: warm white buildings, lush plants, golden lights, teal accents, pink Mars sky. Vibrant and cozy, not grim.
@@ -285,6 +287,7 @@ Sample lines (write ~5 per situation):
 - **Lighting:** one hemisphere light + one directional light, vertex-colour/baked feel, **blob shadows** under characters and props (no shadow maps on mobile).
 - **Particles:** floating dust/pollen motes, sparks on broken stuff, warning beacon glow. Auto-disable on low FPS.
 - **UI:** chunky cozy game UI — rounded panels, bold friendly type, big touch targets, soft drop shadows, teal + warm accents. Must fit the viewport on phones; no wall-of-text.
+- **Logo:** `design-system/logo/` — flat Mars with COLONY 7 (Pingsan + custom 7). Icon for the subreddit/app, mark for tiny sizes, wordmark on the splash/title screen, cover for Devpost and the video. Replaces the template's Snoo splash.
 - **Audio:** soft sci-fi ambient loop, SFX for footsteps, prompts, job success/fail, alerts, rocket, Vela pop-in. Mute toggle (remember choice). Licensed/CC0 only.
 
 ---
@@ -421,12 +424,12 @@ If any fails, stop and solve it before moving on.
 ## 16. Submission checklist
 
 - [ ] App uploaded (not published); app listing link copied
-- [ ] Public test subreddit (<200 members) with demo post running the game
+- [ ] Public test subreddit (<200 members) with demo post running the game; subreddit icon = `colony7-icon-256.png`, description uses the tagline
 - [ ] Demo post set up: storm active, a few faults, visitors and leaderboard seeded
 - [ ] Opened logged out / on another account to confirm it shows and makes sense
 - [ ] README.md in repo root: what it is, how to play, controls, features, asset licenses
 - [ ] Public GitHub repo (no AI attribution lines anywhere)
-- [ ] Text description for Devpost
+- [ ] Text description for Devpost; cover image = `colony7-cover-1500x1000.png`
 - [ ] < 1 min video uploaded publicly (YouTube/Vimeo)
 - [ ] Devpost form submitted before **Tue 6 PM PT / Wed 7:30 AM IST**
 - [ ] Developer feedback survey filled (separate $200 prize pool)

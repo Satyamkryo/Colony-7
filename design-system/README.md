@@ -1,6 +1,9 @@
 # Colony 7
 
-**A cozy Mars colony that could fall apart overnight.** This is the design system for the Colony 7 game UI on Reddit (Devvit Web, three.js): colours, type, spacing, the chunky component kit and the icon set. Build every screen from these tokens and classes so the game feels like one place.
+**A cozy Mars colony that could fall apart overnight.**
+Tagline: **A cozy little dome. What could go wrong?**
+
+This is the design system for the Colony 7 game UI on Reddit (Devvit Web, three.js): colours, type, spacing, the chunky component kit and the icon set. Build every screen from these tokens and classes so the game feels like one place.
 
 ## What Colony 7 should feel like
 
@@ -51,6 +54,7 @@ Rules:
 The scene uses the same tokens: buildings `cream-50`/`cream-100` with `teal-500` trims, plants `leaf-500`/`leaf-700`, sky `mars-sky` by day, lamps and windows `sun-400` at night. Recolour every downloaded asset pack to this palette so mixed packs look like one colony.
 
 ### Type
+- **Logo / big title moments: Pingsan** (`fonts/Pingsan/`, free for commercial use) — logo, splash, and rare headline moments like "Dome held!" or "Storm incoming". Capitals only, never for UI text or buttons. Use the logo files for the logo itself; don't retype it.
 - **Display: Fredoka** (Google Fonts) for titles, buttons and numbers: `display-xl`, `display-l`, `title`, `button`, `number`.
 - **Text: Nunito** (Google Fonts) for everything you read: `body-l` (Vela, prompts), `body`, `label` (uppercase), `caption`.
 - Numbers always use tabular figures so counters don't jitter.
@@ -66,6 +70,14 @@ The scene uses the same tokens: buildings `cream-50`/`cream-100` with `teal-500`
 
 ### Motion
 Short and bouncy: 80ms press, 150ms prompt fade, 300–400ms bar fills, a little overshoot on panels sliding in. Nothing loops in the UI except warning beacons. Respect reduced-motion: drop bounces, keep fades.
+
+## Logo
+Files in `logo/` (see `logo/README.md`): a flat Mars with **COLONY 7** across it, thick ink outlines, Pingsan letters with a custom 7.
+- `colony7-icon` — subreddit icon and app listing (name readable from ~128px)
+- `colony7-mark` — Mars + 7 only, for anything under ~96px
+- `colony7-wordmark` — transparent; splash and title screen
+- `colony7-cover` — Devpost cover and video end card, with the tagline
+Don't redraw, recolour, stretch or add effects. The template's Snoo splash art must be replaced by the wordmark.
 
 ## Iconography
 16 chunky filled icons in **Icons**: thick `ink-900` outline (3px at 48px), rounded joins, flat fills from the palette, one small highlight. Drawn on a 48×48 grid; use at `icon-sm`, `icon-md`, `icon-lg`. They are full-colour SVGs, so don't recolour them in CSS; ask for a new variant instead. New icons follow the same recipe: one silhouette, one or two fills, one highlight, no text inside.
@@ -94,3 +106,5 @@ Plain HTML + CSS (`components/bundle.css`, classes prefixed `c7-`), no framework
 - `components.css` — the component classes (`c7-*`). Load after tokens.css; it imports Fredoka and Nunito from Google Fonts.
 - `components/<Name>/README.md` — guidelines; `preview.html` — reference markup (icons embedded inline)
 - `icons/*.svg` — the 16 icons
+- `logo/` — logo files (icon, mark, wordmark, cover)
+- `fonts/Pingsan/` — logo font + licence

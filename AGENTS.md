@@ -77,9 +77,10 @@ assets-source/  raw downloaded packs (gitignored)
 - **Live presence is a Day 2 feature**: other players' avatars move in real time over Devvit Realtime (≤2 position updates/s per player, interpolated on the client). Recent visitors fill the town and are the fallback.
 
 ## Avatars
-- Server fetches each player's snoovatar URL **[VERIFY API name]**; no snoovatar → use what the API returns for default accounts, else profile icon on a simple body card.
+- Server fetches each player's snoovatar URL via `reddit.getSnoovatarUrl(username)` (confirmed Day 1; returns `undefined` when none); no snoovatar → profile icon on a simple body card.
 - Client pixelates the image (draw small, scale up nearest-neighbour) and uses it as a texture on a billboard card with a blob shadow.
-- **[VERIFY Day 1] CORS**: if the image can't be drawn into a canvas/WebGL texture, proxy it through our server.
+- CORS Day-1 verdict: **PASS** — remote snoovatar draws to canvas and uploads to WebGL with `crossOrigin='anonymous'`. No proxy needed unless a host without ACAO headers appears.
+- **Avatar look (locked):** clean cut-out shapes — keep PNG transparency through pixelation, material `alphaTest: 0.5`, blob shadow under the feet. **No border, outline, frame or glow** around the avatar, ever. Live players are marked by a small green dot on their name tag instead.
 - Snoovatars face right. **Moving left = mirror the card (scaleX −1)**; changing direction plays a quick paper-flip (~150 ms squash to 0 and back). Walk = slide + step bob + slight lean; idle = gentle sway.
 - Cosmetics (name tags, trails) never alter the avatar image.
 - Draw at most ~20–30 other avatars: live players nearest first, then recent visitors.
@@ -91,10 +92,16 @@ assets-source/  raw downloaded packs (gitignored)
 - Works for a second account and logged out where applicable.
 - Pure logic (colony math, rewards, storms) gets small unit tests; don't spend time testing rendering.
 
+## Brand
+- Tagline: **A cozy little dome. What could go wrong?**
+- Logo files live in `design-system/logo/` (read its README). Use them as-is: never redraw, retype, recolour or stretch the logo.
+- Replace the template's Snoo splash and placeholder art with the Colony 7 wordmark/icon.
+- Pingsan (`--font-logo`) is only for the logo and rare big headline moments; UI uses Fredoka + Nunito.
+
 ## Assets and licences
 - Only CC0 or clearly licensed assets (Kenney Space Kit / Space Station Kit / Modular Space Kit / Nature Kit, Quaternius Ultimate Space Kit from quaternius.com, Kenney audio). Check each licence on its page.
 - Copy only the models actually used into the project; compress glTF.
-- Keep a credits table (pack, author, licence, link) in `README.md`.
+- Keep a credits table (pack, author, licence, link) in `README.md`, including Pingsan (Khurasan, free for commercial use).
 - No Pokémon/Nintendo/other IP lookalikes. No Snoo-themed art.
 
 ## Don'ts

@@ -1,4 +1,5 @@
 /* Colony 7 — generated from tokens.json */
+@font-face { font-family: Pingsan; src: url('fonts/Pingsan/Pingsan.ttf') format('truetype'); font-display: swap; }
 :root {
   --cream-50: #fff8ec;
   --cream-100: #f6ead6;
@@ -51,6 +52,7 @@
   --icon-md: 28px;
   --icon-lg: 44px;
   --joystick: 132px;
+  --font-logo: Pingsan, Fredoka, ui-rounded, system-ui, sans-serif;
   --font-display: Fredoka, "Baloo 2", ui-rounded, system-ui, sans-serif;
   --font-sans: Nunito, ui-rounded, system-ui, sans-serif;
 }
@@ -63,3 +65,4 @@
 .body { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
 .label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 700; }
+.logo-title { font-family: var(--font-logo); font-size: 56px; line-height: 58px; font-weight: 400; text-transform: uppercase; }

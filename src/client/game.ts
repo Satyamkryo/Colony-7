@@ -5,6 +5,7 @@ import {
   IncrementResponse,
   DecrementResponse,
 } from '../shared/api';
+import { runSnoovatarRiskTest } from './risk-snoovatar';
 
 const titleElement = document.getElementById('title') as HTMLHeadingElement;
 const counterValueElement = document.getElementById(
@@ -179,4 +180,5 @@ function animate(): void {
 }
 
 void fetchInitialCount();
+void runSnoovatarRiskTest(scene);
 animate();

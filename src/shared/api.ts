@@ -16,3 +16,10 @@ export type DecrementResponse = {
   postId: string;
   count: number;
 };
+
+// RISK TEST 1 (temporary scaffolding).
+export type RiskSnoovatarResponse = {
+  type: "risk-snoovatar";
+  username: string | null;
+  snoovatarUrl: string | null;
+};
