@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeAvatarCard, pixelate } from './billboard';
 import { loadColonistBase, recolorColonist, SUITS } from './colonist';
 import { setRiskSection } from './risk-panel';
+import { setupTouchControls } from './risk-touch';
 
 // RISK TEST 3 (temporary scaffolding, removed after Day-1 tests pass).
 // One-way PERF TEST toggle: swaps the planet scene for ~30 boxes + 20
@@ -56,6 +57,7 @@ async function startPerfScene(
 
     // ~30 placeholder buildings in a loose town grid.
     const boxColors = [0xfdf6e3, 0x14b8a6, 0xe2725b, 0x4cbf5a, 0xf5d76e];
+    const boxTargets: { x: number; z: number }[] = [];
     const shadowGeo = new THREE.CircleGeometry(2.4, 20);
     const shadowMat = new THREE.MeshBasicMaterial({
       color: 0x000000,
@@ -75,6 +77,7 @@ async function startPerfScene(
       const gz = Math.floor(i / 6) * 7 - 14 + (Math.random() * 2 - 1);
       box.position.set(gx, -4 + h / 2, gz);
       scene.add(box);
+      boxTargets.push({ x: gx, z: gz });
       const blob = new THREE.Mesh(shadowGeo, shadowMat);
       blob.rotation.x = -Math.PI / 2;
       blob.position.set(gx, -3.95, gz + d / 2 + 0.6);
@@ -98,6 +101,7 @@ async function startPerfScene(
     }
 
     startMeter(renderer);
+    setupTouchControls(scene, boxTargets);
   } catch (err) {
     setRiskSection(SECTION, [
       `RESULT: FAIL — ${err instanceof Error ? err.message : String(err)}`,
