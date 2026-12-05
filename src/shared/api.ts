@@ -23,3 +23,20 @@ export type RiskSnoovatarResponse = {
   username: string | null;
   snoovatarUrl: string | null;
 };
+
+// RISK TEST 2 (temporary scaffolding).
+export type RiskRedisResponse = {
+  type: "risk-redis";
+  wrote: string;
+  read: string | null;
+  match: boolean;
+  roundTripMs: number;
+};
+
+// RISK TEST 2 (temporary scaffolding).
+export type RiskStatusResponse = {
+  type: "risk-status";
+  tick: number;
+  tickLast: string | null;
+  menuPing: string | null;
+};

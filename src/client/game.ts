@@ -6,6 +6,7 @@ import {
   DecrementResponse,
 } from '../shared/api';
 import { runSnoovatarRiskTest } from './risk-snoovatar';
+import { runRedisRiskTest } from './risk-redis';
 
 const titleElement = document.getElementById('title') as HTMLHeadingElement;
 const counterValueElement = document.getElementById(
@@ -181,4 +182,5 @@ function animate(): void {
 
 void fetchInitialCount();
 void runSnoovatarRiskTest(scene);
+void runRedisRiskTest();
 animate();

@@ -27,6 +27,13 @@
         "endpoint": "/internal/menu/post-create"
       },
       {
+        "label": "Risk: ping",
+        "description": "Day-1 risk test 2: write a timestamp key to Redis",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/risk-ping"
+      },
+      {
         "label": "Example form",
         "description": "Show a simple form",
         "location": "subreddit",
@@ -37,6 +44,14 @@
   },
   "forms": {
     "exampleForm": "/internal/form/example-submit"
+  },
+  "scheduler": {
+    "tasks": {
+      "risk-tick": {
+        "endpoint": "/internal/cron/risk-tick",
+        "cron": "*/5 * * * *"
+      }
+    }
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"

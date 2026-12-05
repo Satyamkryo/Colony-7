@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { RiskSnoovatarResponse } from '../shared/api';
+import { setRiskSection } from './risk-panel';
 
 // RISK TEST 1 (temporary scaffolding, removed after Day-1 tests pass).
 // Fetches the viewer's snoovatar URL, pixelates it, puts it on a billboard
@@ -8,18 +9,8 @@ import type { RiskSnoovatarResponse } from '../shared/api';
 const PIXEL_HEIGHT = 64;
 const UPSCALE = 4;
 
-function panel(): HTMLDivElement {
-  let el = document.getElementById('risk-panel') as HTMLDivElement | null;
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'risk-panel';
-    document.body.appendChild(el);
-  }
-  return el;
-}
-
 function report(lines: string[]): void {
-  panel().textContent = lines.join('\n');
+  setRiskSection('RISK TEST 1: snoovatar billboard', lines);
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
