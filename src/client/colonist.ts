@@ -98,18 +98,8 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-// Recolors the jumpsuit (teal family -> suit hue, shading preserved) and the
-// grey gloves (lower band only, -> suit shade, luminance preserved).
-// Helmet, visor, belt and boots are untouched.
-export async function loadRecoloredColonist(
-  username: string
-): Promise<HTMLCanvasElement> {
-  const suit = suitFor(username);
-  const [tr, tg, tb] = hex(suit.main);
-  const [sr, sg, sb] = hex(suit.shade);
-  const hueDelta = rgbToHsl(tr, tg, tb)[0] - TEAL_HUE;
-  const shadeLum = (0.299 * sr + 0.587 * sg + 0.114 * sb) / 255 || 0.01;
-
+// 256px-wide working copy of the master asset (same-origin, no CORS issue).
+export async function loadColonistBase(): Promise<HTMLCanvasElement> {
   const img = await loadImage('colonist-teal.png');
   const scale = 256 / img.width;
   const canvas = document.createElement('canvas');
@@ -118,7 +108,33 @@ export async function loadRecoloredColonist(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('no 2d context');
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
 
+export async function loadRecoloredColonist(
+  username: string
+): Promise<HTMLCanvasElement> {
+  return recolorColonist(await loadColonistBase(), suitFor(username));
+}
+
+// Recolors the jumpsuit (teal family -> suit hue, shading preserved) and the
+// grey gloves (lower band only, -> suit shade, luminance preserved).
+// Helmet, visor, belt and boots are untouched.
+export function recolorColonist(
+  base: HTMLCanvasElement,
+  suit: Suit
+): HTMLCanvasElement {
+  const [tr, tg, tb] = hex(suit.main);
+  const [sr, sg, sb] = hex(suit.shade);
+  const hueDelta = rgbToHsl(tr, tg, tb)[0] - TEAL_HUE;
+  const shadeLum = (0.299 * sr + 0.587 * sg + 0.114 * sb) / 255 || 0.01;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = base.width;
+  canvas.height = base.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('no 2d context');
+  ctx.drawImage(base, 0, 0);
   const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const px = data.data;
   const gloveTop = canvas.height * 0.6;

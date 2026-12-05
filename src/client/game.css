@@ -114,6 +114,23 @@ body {
   color: rgba(255, 255, 255, 0.25);
 }
 
+/* RISK TEST 3 perf toggle (temporary scaffolding) */
+#risk-perf-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  min-width: 96px;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: #14b8a6;
+  color: #082f2e;
+  border: 3px solid #082f2e;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
 /* RISK TEST 1 verdict panel (temporary scaffolding) */
 #risk-panel {
   position: fixed;
