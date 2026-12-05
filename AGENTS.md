@@ -77,7 +77,8 @@ assets-source/  raw downloaded packs (gitignored)
 - **Live presence is a Day 2 feature**: other players' avatars move in real time over Devvit Realtime (≤2 position updates/s per player, interpolated on the client). Recent visitors fill the town and are the fallback.
 
 ## Avatars
-- Server fetches each player's snoovatar URL via `reddit.getSnoovatarUrl(username)` (confirmed Day 1; returns `undefined` when none); no snoovatar → profile icon on a simple body card.
+- Server fetches each player's snoovatar URL via `reddit.getSnoovatarUrl(username)` (confirmed Day 1; returns `undefined` when none); no snoovatar → default colonist (`design-system/characters/colonist-teal.png`) with jumpsuit + gloves recolored to the player's suit color (username hash → 7-color table in that folder's README), helmet/visor/belt/boots unchanged.
+- **Re-check the snoovatar on every game open** (`/api/init`); never cache an avatar URL beyond the session. A colonist who gains a snoovatar switches to it, and the stored URL is updated for recent visitors + presence.
 - Client pixelates the image (draw small, scale up nearest-neighbour) and uses it as a texture on a billboard card with a blob shadow.
 - CORS Day-1 verdict: **PASS** — remote snoovatar draws to canvas and uploads to WebGL with `crossOrigin='anonymous'`. No proxy needed unless a host without ACAO headers appears.
 - **Avatar look (locked):** clean cut-out shapes — keep PNG transparency through pixelation, material `alphaTest: 0.5`, blob shadow under the feet. **No border, outline, frame or glow** around the avatar, ever. Live players are marked by a small green dot on their name tag instead.

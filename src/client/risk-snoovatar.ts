@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { RiskSnoovatarResponse } from '../shared/api';
+import { loadRecoloredColonist, suitFor } from './colonist';
 import { setRiskSection } from './risk-panel';
 
 // RISK TEST 1 (temporary scaffolding, removed after Day-1 tests pass).
@@ -27,7 +28,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 // Draw the source down to PIXEL_HEIGHT, then scale back up with smoothing
 // off for the chunky pixel look. Returns the canvas + whether pixel reads
 // worked (false = tainted canvas = CORS failure for WebGL use).
-function pixelate(img: HTMLImageElement): {
+function pixelate(img: HTMLImageElement | HTMLCanvasElement): {
   canvas: HTMLCanvasElement;
   corsOk: boolean;
 } {
@@ -56,7 +57,7 @@ function pixelate(img: HTMLImageElement): {
   return { canvas: big, corsOk };
 }
 
-// Fallback card for no-snoovatar accounts (or CORS failure): cream card
+// Last-resort card if even the colonist asset fails to load: cream card
 // with the user's initial. Same billboard path, different texture source.
 function fallbackCard(label: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -162,17 +163,30 @@ export async function runSnoovatarRiskTest(scene: THREE.Scene): Promise<void> {
     let canvas: HTMLCanvasElement;
     let source: string;
     let corsVerdict: string;
+    const handle = data.username ?? '?';
     if (data.snoovatarUrl) {
-      const img = await loadImage(data.snoovatarUrl);
-      const { canvas: px, corsOk } = pixelate(img);
-      canvas = px;
-      source = 'snoovatar (pixelated 64px)';
-      corsVerdict = corsOk ? 'CORS: PASS (canvas readable)' : 'CORS: FAIL (tainted)';
-      if (!corsOk) canvas = fallbackCard(data.username ?? '?');
+      try {
+        const img = await loadImage(data.snoovatarUrl);
+        const { canvas: px, corsOk } = pixelate(img);
+        if (!corsOk) throw new Error('canvas tainted');
+        canvas = px;
+        source = 'snoovatar (pixelated 64px)';
+        corsVerdict = 'CORS: PASS (canvas readable)';
+      } catch {
+        canvas = pixelate(await loadRecoloredColonist(handle)).canvas;
+        source = `colonist fallback, CORS failed (${suitFor(handle).name} suit)`;
+        corsVerdict = 'CORS: FAIL (tainted)';
+      }
     } else {
-      canvas = fallbackCard(data.username ?? '?');
-      source = 'fallback card (no snoovatar)';
-      corsVerdict = 'CORS: n/a (no remote image)';
+      try {
+        canvas = pixelate(await loadRecoloredColonist(handle)).canvas;
+        source = `colonist fallback, no snoovatar (${suitFor(handle).name} suit)`;
+        corsVerdict = 'CORS: n/a (same-origin asset)';
+      } catch {
+        canvas = fallbackCard(handle);
+        source = 'letter card (colonist asset missing)';
+        corsVerdict = 'CORS: n/a';
+      }
     }
     lines.push(`card source: ${source}`);
     lines.push(corsVerdict);
