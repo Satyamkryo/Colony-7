@@ -1,4 +1,8 @@
-import type { RiskRedisResponse, RiskStatusResponse } from '../shared/api';
+import type {
+  RiskJobsResponse,
+  RiskRedisResponse,
+  RiskStatusResponse,
+} from '../shared/api';
 import { setRiskSection } from './risk-panel';
 
 // RISK TEST 2 (temporary scaffolding, removed after Day-1 tests pass).
@@ -16,9 +20,24 @@ async function fetchStatus(): Promise<string[]> {
     return [
       `test2 tick count: ${data.tick} (last: ${data.tickLast ?? 'never'})`,
       `test2 menu ping: ${data.menuPing ?? 'never'}`,
+      ...(await fetchJobs()),
     ];
   } catch (err) {
     return [`test2 status: FAIL — ${err instanceof Error ? err.message : String(err)}`];
+  }
+}
+
+async function fetchJobs(): Promise<string[]> {
+  try {
+    const res = await fetch('/api/risk/jobs');
+    if (!res.ok) return [`test2 jobs: HTTP ${res.status}`];
+    const data = (await res.json()) as RiskJobsResponse;
+    if (data.count === 0) return ['test2 jobs: NONE registered'];
+    return [
+      `test2 jobs: ${data.count} (${data.jobs.map((j) => `${j.name}@${j.cron ?? 'once'}`).join(', ')})`,
+    ];
+  } catch (err) {
+    return [`test2 jobs: FAIL — ${err instanceof Error ? err.message : String(err)}`];
   }
 }
 

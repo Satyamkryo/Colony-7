@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
-import { redis, reddit } from '@devvit/web/server';
+import { redis, reddit, scheduler } from '@devvit/web/server';
 import type {
+  RiskJobsResponse,
   RiskRedisResponse,
   RiskSnoovatarResponse,
   RiskStatusResponse,
@@ -81,6 +82,31 @@ risk.get('/status', async (c) => {
     });
   } catch (error) {
     console.error('Risk status error:', error);
+    return c.json(
+      {
+        status: 'error',
+        message: error instanceof Error ? error.message : 'unknown error',
+      },
+      500
+    );
+  }
+});
+
+// RISK TEST 2 debugging (temporary scaffolding). Lists registered scheduler
+// jobs so the panel shows whether risk-tick is registered at all.
+risk.get('/jobs', async (c) => {
+  try {
+    const jobs = await scheduler.listJobs();
+    return c.json<RiskJobsResponse>({
+      type: 'risk-jobs',
+      count: jobs.length,
+      jobs: jobs.map((j) => ({
+        name: j.name,
+        cron: 'cron' in j ? j.cron : null,
+      })),
+    });
+  } catch (error) {
+    console.error('Risk jobs error:', error);
     return c.json(
       {
         status: 'error',

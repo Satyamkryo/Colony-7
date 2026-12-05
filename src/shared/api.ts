@@ -40,3 +40,10 @@ export type RiskStatusResponse = {
   tickLast: string | null;
   menuPing: string | null;
 };
+
+// RISK TEST 2 debugging (temporary scaffolding).
+export type RiskJobsResponse = {
+  type: "risk-jobs";
+  count: number;
+  jobs: { name: string; cron: string | null }[];
+};

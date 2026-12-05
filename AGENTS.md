@@ -35,6 +35,7 @@ Server framework is **Hono** (`src/server/index.ts`, routes in `src/server/route
 - type-check / lint: `npm run test:types` ✅ passes, `npm run lint`, `npm run build` ✅ passes (one chunk-size warning = three.js weight, expected)
 - upload (never publish): `npm run deploy` (= type-check + lint + `devvit upload`) — NOT run yet (needs login)
 - `npm run launch` (= deploy + `devvit publish`) exists in package.json — NEVER run it.
+- Scheduler note (Day 1 lesson): config cron tasks reschedule on every install/upgrade, and playtest reinstalls on each save — keep one stable version (no saves, no concurrent builds) for 5+ min when testing ticks.
 
 **Never run publish.** The app is uploaded only; publishing waits until after judging.
 
