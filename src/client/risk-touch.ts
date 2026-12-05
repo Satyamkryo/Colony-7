@@ -67,18 +67,26 @@ export function setupTouchControls(
     setKnob(0, 0);
   };
 
-  joy.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    stickActive = true;
-    const t = e.changedTouches[0];
-    if (t) handleMove(t.clientX, t.clientY);
-  });
-  joy.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    if (!stickActive) return;
-    const t = e.changedTouches[0];
-    if (t) handleMove(t.clientX, t.clientY);
-  });
+  joy.addEventListener(
+    'touchstart',
+    (e) => {
+      e.preventDefault();
+      stickActive = true;
+      const t = e.changedTouches[0];
+      if (t) handleMove(t.clientX, t.clientY);
+    },
+    { passive: false }
+  );
+  joy.addEventListener(
+    'touchmove',
+    (e) => {
+      e.preventDefault();
+      if (!stickActive) return;
+      const t = e.changedTouches[0];
+      if (t) handleMove(t.clientX, t.clientY);
+    },
+    { passive: false }
+  );
   joy.addEventListener('touchend', release);
   joy.addEventListener('touchcancel', release);
   joy.addEventListener('mousedown', (e) => {
@@ -110,8 +118,10 @@ export function setupTouchControls(
   });
 
   let lastAction = '';
+  let lastActionAt = 0;
   actionBtn.addEventListener('click', () => {
     lastAction = `action fired near box (${player.position.x.toFixed(1)}, ${player.position.z.toFixed(1)})`;
+    lastActionAt = performance.now();
   });
 
   setRiskSection(SECTION, ['drive the white cube with the joystick']);
@@ -148,6 +158,7 @@ export function setupTouchControls(
       }
     }
     actionBtn.style.display = near >= 0 ? 'block' : 'none';
+    if (lastAction && now - lastActionAt > 8000) lastAction = '';
     const text = [
       `cube: (${player.position.x.toFixed(1)}, ${player.position.z.toFixed(1)})`,
       near >= 0 ? `near box ${near}: FIX button visible — tap it` : 'no box in range',
@@ -157,7 +168,6 @@ export function setupTouchControls(
       lastText = text;
       lastPanel = now;
       setRiskSection(SECTION, text.split('\n'));
-      lastAction = '';
     }
     requestAnimationFrame(loop);
   };
