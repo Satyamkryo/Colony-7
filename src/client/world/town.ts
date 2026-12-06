@@ -51,6 +51,13 @@ export interface CollisionCircle {
   r: number;
 }
 
+export interface Blocker {
+  /** Local offset in metres, rotated with the building like models. */
+  dx: number;
+  dz: number;
+  r: number;
+}
+
 export interface Building {
   id: BuildingId;
   /** Short label used for prompts and the Town Board. */
@@ -64,6 +71,8 @@ export interface Building {
   /** Where the player stands to get the prompt: world offset from pos + radius. */
   prompt: { dx: number; dz: number; radius: number };
   collision: CollisionCircle;
+  /** Extra solid parts (annexes, dishes, furniture) in local metres. */
+  blockers?: Blocker[];
 }
 
 export interface RoadSeg {
@@ -148,6 +157,10 @@ export const BUILDINGS: Building[] = [
     ],
     prompt: { dx: 0, dz: 13, radius: 5 },
     collision: { kind: 'circle', r: 8 },
+    blockers: [
+      { dx: 8.5, dz: -2, r: 4.5 },
+      { dx: 9.5, dz: 5, r: 2 },
+    ],
   },
   {
     id: 'shop',
@@ -171,6 +184,7 @@ export const BUILDINGS: Building[] = [
     ],
     prompt: { dx: 5, dz: -5, radius: 4 },
     collision: { kind: 'circle', r: 4.5 },
+    blockers: [{ dx: 0, dz: 6, r: 2 }],
   },
 
   // ── North: utilities (storm targets) ───────────────────────────
@@ -237,6 +251,7 @@ export const BUILDINGS: Building[] = [
     ],
     prompt: { dx: 10, dz: 0, radius: 5 },
     collision: { kind: 'circle', r: 7.5 },
+    blockers: [{ dx: 3, dz: 9, r: 2 }],
   },
   {
     id: 'hab-c',
@@ -331,6 +346,10 @@ export const BUILDINGS: Building[] = [
     ],
     prompt: { dx: 7, dz: 0, radius: 4 },
     collision: { kind: 'circle', r: 5.5 },
+    blockers: [
+      { dx: 5.5, dz: 3, r: 2 },
+      { dx: -5.5, dz: 3, r: 1 },
+    ],
   },
   {
     id: 'greenhouse',
@@ -357,6 +376,7 @@ export const BUILDINGS: Building[] = [
     ],
     prompt: { dx: 8, dz: -11, radius: 5 },
     collision: { kind: 'circle', r: 11 },
+    blockers: [{ dx: 17, dz: 2, r: 7 }],
   },
   {
     id: 'cargo-bay',
@@ -394,6 +414,7 @@ export const BUILDINGS: Building[] = [
     ],
     prompt: { dx: -11, dz: 0, radius: 5 },
     collision: { kind: 'circle', r: 9 },
+    blockers: [{ dx: 11, dz: 4, r: 2 }],
   },
   {
     id: 'viewing-deck',

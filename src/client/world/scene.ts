@@ -249,6 +249,13 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
     }
     // Buildings sit flat on the ground: no blob (big dark discs read as holes).
     if (b.collision.r > 0) refs.colliders.push({ x: bx, z: bz, r: b.collision.r });
+    for (const bl of b.blockers ?? []) {
+      refs.colliders.push({
+        x: bx + bl.dx * cos + bl.dz * sin,
+        z: bz - bl.dx * sin + bl.dz * cos,
+        r: bl.r,
+      });
+    }
     const [px, pz] = promptWorldPos(b);
     refs.prompts.push({ building: b, x: px, z: pz, radius: b.prompt.radius });
   }
