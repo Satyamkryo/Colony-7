@@ -39,17 +39,69 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/example-form"
+      },
+      {
+        "label": "Demo: trigger storm",
+        "description": "Colony 7: solar storm now (pick severity)",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/demo-storm"
+      },
+      {
+        "label": "Demo: trigger flare",
+        "description": "Colony 7: minor fault on a random system",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/demo-flare"
+      },
+      {
+        "label": "Demo: land rocket",
+        "description": "Colony 7: 6 supply crates at the Cargo Bay",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/demo-rocket"
+      },
+      {
+        "label": "Demo: seed state",
+        "description": "Colony 7: faults, treasury, crates, broken bots, forecast",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/demo-seed"
+      },
+      {
+        "label": "Demo: reset colony",
+        "description": "Colony 7: all systems to 100, clear faults and forecast",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/demo-reset"
+      },
+      {
+        "label": "Demo: jump to phase",
+        "description": "Colony 7: jump the shared sky (morning/day/sunset/night)",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/demo-phase"
       }
     ]
   },
   "forms": {
-    "exampleForm": "/internal/form/example-submit"
+    "exampleForm": "/internal/form/example-submit",
+    "stormForm": "/internal/form/storm-submit",
+    "phaseForm": "/internal/form/phase-submit"
   },
   "scheduler": {
     "tasks": {
       "risk-tick": {
         "endpoint": "/internal/cron/risk-tick",
         "cron": "*/5 * * * *"
+      },
+      "colony-tick": {
+        "endpoint": "/internal/cron/colony-tick",
+        "cron": "*/15 * * * *"
+      },
+      "daily-reset": {
+        "endpoint": "/internal/cron/daily-reset",
+        "cron": "0 0 * * *"
       }
     }
   },

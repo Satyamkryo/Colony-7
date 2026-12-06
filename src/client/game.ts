@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { navigateTo } from '@devvit/client';
 import {
-  InitResponse,
   IncrementResponse,
   DecrementResponse,
 } from '../shared/api';
+import type { InitResponse } from '../shared/colony';
 import { runSnoovatarRiskTest } from './risk-snoovatar';
 import { runRedisRiskTest } from './risk-redis';
 import { setupPerfTest } from './risk-perf';
@@ -37,10 +37,11 @@ async function fetchInitialCount(): Promise<void> {
     const response = await fetch('/api/init');
     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
     const data = (await response.json()) as InitResponse;
-    if (data.type === 'init') {
-      counterValueElement.textContent = data.count.toString();
-      currentPostId = data.postId;
-      titleElement.textContent = `Hey ${data.username} 👋`;
+    if (data.type === 'colony-init') {
+      counterValueElement.textContent = String(data.colony.treasury);
+      // Template counter routes die with the planet demo; keep the guard green.
+      currentPostId = 'colony';
+      titleElement.textContent = `Hey ${data.player?.username ?? 'stranger'} 👋`;
     } else {
       counterValueElement.textContent = 'Error';
     }

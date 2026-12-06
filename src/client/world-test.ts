@@ -9,6 +9,25 @@ import { updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
 import { setRiskSection } from './risk-panel';
 import { EPOCH_MS, SOL_LENGTH_MS } from '../shared/time';
+import type { InitResponse, ColonySnapshot } from '../shared/colony';
+
+function fmtSol(now: number): string {
+  const sol = Math.floor((now - EPOCH_MS) / SOL_LENGTH_MS) + 1;
+  const mins = Math.floor((((now - EPOCH_MS) / SOL_LENGTH_MS) % 1 + 1) % 1 * 24 * 60);
+  const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+  const mm = String(mins % 60).padStart(2, '0');
+  return `Sol ${sol} · ${hh}:${mm}`;
+}
+
+function serverLines(snap: ColonySnapshot): string[] {
+  const s = snap.systems;
+  const bar = (v: number): string => `${v.toFixed(0)}`;
+  return [
+    `power ${bar(s.power.computed)} / oxy ${bar(s.oxygen.computed)} / life ${bar(s.life.computed)} / net ${bar(s.network.computed)}`,
+    `forecast: ${snap.forecast.severity ?? 'none'}${snap.forecast.stormAt ? ` @ ${new Date(snap.forecast.stormAt).toISOString().slice(11, 16)}` : ''}`,
+    `treasury ${snap.treasury} · robots ${snap.robotsWorking}w/${snap.robotsBroken}b · crates ${snap.crates}`,
+  ];
+}
 
 // Phase 2 step 2 (temporary toggle, same pattern as PERF TEST).
 // One-way WORLD TEST button: swaps the planet scene for the town built
@@ -50,17 +69,41 @@ async function startWorld(
     camera.position.set(0, 42, 40);
     camera.lookAt(0, 0, 2);
 
-    const player = await spawnPlayer(scene);
+    // Server backbone: identity, server-time delta, first colony snapshot.
+    let serverDelta = 0;
+    let playerName = 'stranger';
+    let playerSnoov: string | null = null;
+    try {
+      const res = await fetch('/api/init');
+      if (res.ok) {
+        const init = (await res.json()) as InitResponse;
+        if (init.type === 'colony-init') {
+          serverDelta = init.colony.now - Date.now();
+          playerName = init.player?.username ?? 'stranger';
+          playerSnoov = init.player?.snoovatarUrl ?? null;
+          const sys = serverLines(init.colony);
+          setRiskSection('WORLD TEST: server', [
+            `you: ${playerName} · credits ${init.player?.credits ?? 0} · streak ${init.player?.streak ?? 0}`,
+            ...sys,
+            init.report.length > 0 ? `since last visit: ${init.report[0]}` : 'first visit (no report)',
+            `visitors: ${init.visitors.length}`,
+          ]);
+        }
+      }
+    } catch {
+      setRiskSection('WORLD TEST: server', ['init fetch failed (offline mode)']);
+    }
+
+    const player = await spawnPlayer(scene, {
+      username: playerName,
+      snoovatarUrl: playerSnoov,
+    });
     const controls = setupControls();
     const updateSky = attachSky(scene, refs);
     const clockLine = (): string => {
-      const now = Date.now();
+      const now = Date.now() + serverDelta;
       const phase = updateSky(now);
-      const sol = Math.floor((now - EPOCH_MS) / SOL_LENGTH_MS) + 1;
-      const mins = Math.floor((((now - EPOCH_MS) / SOL_LENGTH_MS) % 1 + 1) % 1 * 24 * 60);
-      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
-      const mm = String(mins % 60).padStart(2, '0');
-      return `Sol ${sol} · ${hh}:${mm} (${phase}, server time lands step 5)`;
+      return `${fmtSol(now)} (${phase}, server time) · Δ${serverDelta}ms`;
     };
     const prompts = setupPrompts(refs, (name) => {
       setRiskSection('WORLD TEST: action', [

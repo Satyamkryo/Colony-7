@@ -1,7 +1,14 @@
 import * as THREE from 'three';
-import { loadColonistBase, recolorColonist, SUITS } from '../colonist';
+import { loadColonistBase, recolorColonist, suitFor } from '../colonist';
 import { makeAvatarCard, pixelate } from '../billboard';
 import type { MoveVec } from './controls';
+
+// Colony 7 player avatar (permanent game code).
+// Identity resolves at spawn: snoovatar URL (re-checked every game open by
+// /api/init) wins; anything missing or tainted falls back to the colonist
+// in the player's suit color. Walk = slide + step bob + slight lean, idle =
+// gentle sway. Moving left mirrors the card with a quick ~150ms paper-flip
+// through zero width.
 
 // Colony 7 player avatar (permanent game code).
 // Snoovatar wiring arrives with the server backbone (step 5); until then
@@ -26,12 +33,38 @@ export interface PlayerAvatar {
   update: (dt: number, move: MoveVec) => void;
 }
 
-export async function spawnPlayer(scene: THREE.Scene): Promise<PlayerAvatar> {
-  const base = await loadColonistBase();
-  const suit = SUITS[0];
-  if (!suit) throw new Error('no suits defined');
-  const { canvas } = pixelate(recolorColonist(base, suit));
-  const card = makeAvatarCard(toTexture(canvas), 'YOU', true);
+export interface SpawnOptions {
+  username: string;
+  snoovatarUrl: string | null;
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('avatar image load failed'));
+    img.src = url;
+  });
+}
+
+export async function spawnPlayer(
+  scene: THREE.Scene,
+  opts: SpawnOptions
+): Promise<PlayerAvatar> {
+  let canvas: HTMLCanvasElement;
+  if (opts.snoovatarUrl) {
+    try {
+      canvas = pixelate(await loadImage(opts.snoovatarUrl)).canvas;
+    } catch {
+      const base = await loadColonistBase();
+      canvas = pixelate(recolorColonist(base, suitFor(opts.username))).canvas;
+    }
+  } else {
+    const base = await loadColonistBase();
+    canvas = pixelate(recolorColonist(base, suitFor(opts.username))).canvas;
+  }
+  const card = makeAvatarCard(toTexture(canvas), opts.username, true);
   // Player blob shadow travels with the card (not part of town instancing).
   const group = new THREE.Group();
   const inner = card;

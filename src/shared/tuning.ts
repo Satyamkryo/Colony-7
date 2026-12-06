@@ -1,0 +1,70 @@
+// Colony 7 — all game numbers in one place (Build Plan §5, §7).
+// Client feel lives in src/client/config.ts; everything economic or
+// systemic lives here and is shared by client and server.
+
+/** Base drain: every system empties in ~24h. */
+export const BASE_DRAIN_PER_HOUR = 100 / 24;
+
+/** Fault drain multipliers. */
+export const FAULT_DRAIN_MULT = { minor: 1.5, major: 2, critical: 3 } as const;
+
+/** Life support extra drain per distinct active player today (cap applies). */
+export const LIFE_EXTRA_DRAIN_PER_PLAYER = 0.02;
+export const LIFE_EXTRA_DRAIN_CAP = 1.5;
+
+/** Each working robot assigned to a system cuts that system's drain. */
+export const ROBOT_DRAIN_CUT = 0.1;
+
+/** Instant repair bump by severity, then a regen window. */
+export const REPAIR_INSTANT = { minor: 5, major: 10, critical: 15 } as const;
+export const RECOVERY_PER_HOUR = 8;
+export const RECOVERY_MS = 3 * 60 * 60 * 1000;
+
+/** Routine touch-ups and deliveries. */
+export const MAINTENANCE_INSTANT = 6;
+export const DELIVERY_BONUS = 5;
+
+/** Credits. */
+export const CREDITS = {
+  maintenance: 15,
+  reboot: 25,
+  delivery: 20,
+  repairMinor: 30,
+  repairMajor: 50,
+  repairCritical: 80,
+} as const;
+export const STAR_MULT = [1, 1, 1.25, 1.5] as const;
+/** Diminishing returns: jobs 1–5 / 6–10 / 11+ per day. */
+export const DIMINISHING = [1, 0.5, 0.2] as const;
+export const TAX_RATE = 0.2;
+
+/** Event odds per 15-min tick. */
+export const TICK_P = {
+  storm: 1 / 240,
+  flare: 1.5 / 96,
+  rocket: 3 / 96,
+  outsideRobots: 2 / 96,
+  robotBreakdown: 0.005,
+} as const;
+
+/** Storm hits. */
+export const STORM_POWER_HIT = [25, 45] as const;
+export const STORM_SMALL_HIT = [5, 15] as const;
+/** Forecast lead time when a storm is scheduled. */
+export const FORECAST_LEAD_MS = [6 * 3600e3, 12 * 3600e3] as const;
+
+/** Flare hits. */
+export const FLARE_HIT = [5, 10] as const;
+export const FLARES_PER_DAY = [0, 3] as const;
+
+/** Rockets and crates. */
+export const ROCKETS_PER_DAY = [2, 4] as const;
+export const CRATES_PER_ROCKET = 6;
+export const CRATE_TTL_MS = 24 * 3600e3;
+
+/** Robots. */
+export const ROBOT_COUNT = 6;
+
+/** Recent-visitors window shown in town. */
+export const MAX_VISITORS = 20;
+export const MAX_EVENTS = 20;
