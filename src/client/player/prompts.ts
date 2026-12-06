@@ -24,7 +24,8 @@ export function setupPrompts(
   bubble.style.zIndex = '10';
   bubble.style.display = 'none';
   bubble.style.transform = 'translate(-50%, -100%)';
-  bubble.style.pointerEvents = 'none';
+  bubble.style.pointerEvents = 'auto';
+  bubble.style.cursor = 'pointer';
   bubble.innerHTML = `<span class="c7-prompt__text"><span data-name></span><small>tap GO</small></span>`;
   const nameEl = bubble.querySelector('[data-name]');
   document.body.appendChild(bubble);
@@ -46,8 +47,13 @@ export function setupPrompts(
     if (p) onAction(p.building.name);
   };
   goBtn.addEventListener('click', fire);
+  // Tapping the bubble starts the job too (design-system ActionPrompt).
+  bubble.addEventListener('click', fire);
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'e' || e.key === 'E' || e.key === ' ') fire();
+    if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      fire();
+    }
   };
   window.addEventListener('keydown', onKey);
 
