@@ -18,8 +18,7 @@ const LAVENDER = new THREE.Color(0xa78bfa);
 
 const _c = new THREE.Color();
 
-// eslint-disable-next-line complexity
-function remap(c: THREE.Color): THREE.Color {
+export function remap(c: THREE.Color): THREE.Color {
   const hsl = { h: 0, s: 0, l: 0 };
   c.getHSL(hsl);
   if (hsl.s < 0.22) {
