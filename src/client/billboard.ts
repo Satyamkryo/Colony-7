@@ -1,43 +1,42 @@
 import * as THREE from 'three';
+import { CAM_OFFSET } from './config';
 
 // Permanent game code (kept for Sunday): avatar billboard card + name tag.
 // Clean cut-out (alphaTest), blob shadow, no border/glow. Live players get
 // a green dot on the name tag; everyone else gets a plain tag.
 
-// Draw the source down to 64px tall, then scale back up with smoothing off
-// for the chunky pixel look. Returns the canvas + whether pixel reads worked
+// Avatar art at native resolution (capped at 512px tall), transparency kept
+// for the alphaTest cut-out. Returns the canvas + whether pixel reads worked
 // (false = tainted canvas = CORS failure for WebGL use).
-const PIXEL_HEIGHT = 64;
-const UPSCALE = 4;
+const MAX_HEIGHT = 512;
 
-export function pixelate(img: HTMLImageElement | HTMLCanvasElement): {
-  canvas: HTMLCanvasElement;
-  corsOk: boolean;
-} {
-  const aspect = img.width / img.height;
-  const small = document.createElement('canvas');
-  small.width = Math.max(1, Math.round(PIXEL_HEIGHT * aspect));
-  small.height = PIXEL_HEIGHT;
-  const sctx = small.getContext('2d');
-  if (!sctx) throw new Error('no 2d context');
-  sctx.drawImage(img, 0, 0, small.width, small.height);
+export function prepareAvatarImage(
+  img: HTMLImageElement | HTMLCanvasElement
+): { canvas: HTMLCanvasElement; corsOk: boolean } {
+  const scale = Math.min(1, MAX_HEIGHT / img.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('no 2d context');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
   let corsOk = true;
   try {
-    sctx.getImageData(0, 0, 1, 1);
+    ctx.getImageData(0, 0, 1, 1);
   } catch {
     corsOk = false;
   }
+  return { canvas, corsOk };
+}
 
-  const big = document.createElement('canvas');
-  big.width = small.width * UPSCALE;
-  big.height = small.height * UPSCALE;
-  const bctx = big.getContext('2d');
-  if (!bctx) throw new Error('no 2d context');
-  bctx.imageSmoothingEnabled = false;
-  bctx.drawImage(small, 0, 0, big.width, big.height);
-  return { canvas: big, corsOk };
-};
+// The follow camera never rotates: its direction is constant, so one static
+// tilt faces the card at the lens. A vertical card is foreshortened to ~0.77x
+// at the fixed (0, 18, 15) offset — the "fat" look. Facing the lens shows
+// true proportions. Feet stay planted: the card geometry pivots at its base.
+const TILT_X = -Math.atan2(CAM_OFFSET.y, CAM_OFFSET.z);
+const TILT_COS = Math.cos(TILT_X);
+const TILT_SIN = Math.sin(TILT_X);
 export function makeNameTag(username: string, isLive: boolean): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = 1024;
@@ -72,7 +71,7 @@ export function makeNameTag(username: string, isLive: boolean): THREE.Mesh {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   const tag = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.5, 1.625),
+    new THREE.PlaneGeometry(8, 2),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true })
   );
   return tag;
@@ -87,17 +86,23 @@ export function makeAvatarCard(
   const group = new THREE.Group();
   const aspect = texture.image.width / texture.image.height;
   const height = 7;
-  // Ground-relative layout: feet rest on y=0, tag floats above the head.
+  // Ground-relative layout: pivot at the feet so the camera-facing tilt
+  // never floats them; tag rides the tilted up-axis above the head.
+  const geo = new THREE.PlaneGeometry(height * aspect, height);
+  geo.translate(0, height / 2, 0);
   const card = new THREE.Mesh(
-    new THREE.PlaneGeometry(height * aspect, height),
+    geo,
     // Clean cut-out: transparency preserved, hard alpha edge, no glow.
     new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5 })
   );
-  card.position.y = height / 2 + 0.2;
+  card.position.y = 0.2;
+  card.rotation.x = TILT_X;
   group.add(card);
 
   const tag = makeNameTag(username, isLive);
-  tag.position.y = card.position.y + height / 2 + 0.9;
+  tag.rotation.x = TILT_X;
+  const tagDist = height + 0.9;
+  tag.position.set(0, 0.2 + tagDist * TILT_COS, tagDist * TILT_SIN);
   group.add(tag);
 
   const shadow = new THREE.Mesh(

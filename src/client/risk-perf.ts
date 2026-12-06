@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeAvatarCard, pixelate } from './billboard';
+import { makeAvatarCard, prepareAvatarImage } from './billboard';
 import { loadColonistBase, recolorColonist, SUITS } from './colonist';
 import { setRiskSection } from './risk-panel';
 import { setupTouchControls } from './risk-touch';
@@ -28,9 +28,8 @@ export function setupPerfTest(
 function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
   return texture;
 }
 
@@ -87,7 +86,7 @@ async function startPerfScene(
     // 20 avatar cards cycling all 7 suits (base loaded once, recolored x7).
     const base = await loadColonistBase();
     const suitTextures = SUITS.map((suit) =>
-      toTexture(pixelate(recolorColonist(base, suit)).canvas)
+      toTexture(prepareAvatarImage(recolorColonist(base, suit)).canvas)
     );
     for (let i = 0; i < 20; i++) {
       const name = `tester${i}`;

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import type { RiskSnoovatarResponse } from '../shared/api';
-import { makeAvatarCard, pixelate } from './billboard';
+import { makeAvatarCard, prepareAvatarImage } from './billboard';
 import { loadRecoloredColonist, suitFor } from './colonist';
 import { setRiskSection } from './risk-panel';
 import { worldActive } from './world-test';
 
 // RISK TEST 1 (temporary scaffolding, removed after Day-1 tests pass).
-// Fetches the viewer's snoovatar URL, pixelates it, puts it on a billboard
+// Fetches the viewer's snoovatar URL, prepares it, puts it on a billboard
 // card next to the planet, and reports the CORS/WebGL verdict on screen.
 
 function report(lines: string[]): void {
@@ -61,19 +61,19 @@ export async function runSnoovatarRiskTest(scene: THREE.Scene): Promise<void> {
     if (data.snoovatarUrl) {
       try {
         const img = await loadImage(data.snoovatarUrl);
-        const { canvas: px, corsOk } = pixelate(img);
+        const { canvas: px, corsOk } = prepareAvatarImage(img);
         if (!corsOk) throw new Error('canvas tainted');
         canvas = px;
-        source = 'snoovatar (pixelated 64px)';
+        source = 'snoovatar (native res, <=512px)';
         corsVerdict = 'CORS: PASS (canvas readable)';
       } catch {
-        canvas = pixelate(await loadRecoloredColonist(handle)).canvas;
+        canvas = prepareAvatarImage(await loadRecoloredColonist(handle)).canvas;
         source = `colonist fallback, CORS failed (${suitFor(handle).name} suit)`;
         corsVerdict = 'CORS: FAIL (tainted)';
       }
     } else {
       try {
-        canvas = pixelate(await loadRecoloredColonist(handle)).canvas;
+        canvas = prepareAvatarImage(await loadRecoloredColonist(handle)).canvas;
         source = `colonist fallback, no snoovatar (${suitFor(handle).name} suit)`;
         corsVerdict = 'CORS: n/a (same-origin asset)';
       } catch {
@@ -87,9 +87,8 @@ export async function runSnoovatarRiskTest(scene: THREE.Scene): Promise<void> {
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.magFilter = THREE.NearestFilter;
-    texture.minFilter = THREE.NearestFilter;
-    texture.generateMipmaps = false;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
     lines.push('WebGL texture: uploaded OK');
 
     const card = makeAvatarCard(texture, data.username ?? '?', false);

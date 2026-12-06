@@ -16,6 +16,8 @@ interface Key {
   sunColor: number;
   sunI: number;
   sunPos: [number, number, number];
+  /** RoomEnvironment wash (§8.2): full in day, near-zero at night. */
+  env: number;
   lamps: number;
   stars: number;
 }
@@ -30,6 +32,7 @@ const KEYS: Key[] = [
     sunColor: 0xffd9b0,
     sunI: 1.2,
     sunPos: [35, 12, 8],
+    env: 0.5,
     lamps: 0.15,
     stars: 0,
   },
@@ -38,10 +41,11 @@ const KEYS: Key[] = [
     sky: 0xf6b8a0,
     hemiSky: 0xfff8ec,
     hemiGround: 0xb4532a,
-    hemiI: 0.85,
+    hemiI: 0.5,
     sunColor: 0xffe0b3,
-    sunI: 1.6,
+    sunI: 0.7,
     sunPos: [20, 30, 10],
+    env: 0.4,
     lamps: 0.15,
     stars: 0,
   },
@@ -54,6 +58,7 @@ const KEYS: Key[] = [
     sunColor: 0xfff3d6,
     sunI: 0.9,
     sunPos: [-35, 6, 12],
+    env: 0.3,
     lamps: 0.6,
     stars: 0.15,
   },
@@ -62,10 +67,11 @@ const KEYS: Key[] = [
     sky: 0x0c1626,
     hemiSky: 0x2c4068,
     hemiGround: 0x1a0b2e,
-    hemiI: 0.5,
+    hemiI: 0.15,
     sunColor: 0x8fa8d8,
-    sunI: 0.3,
+    sunI: 0.08,
     sunPos: [-10, 30, -15],
+    env: 0.06,
     lamps: 1.2,
     stars: 1,
   },
@@ -74,10 +80,11 @@ const KEYS: Key[] = [
     sky: 0x0c1626,
     hemiSky: 0x2c4068,
     hemiGround: 0x1a0b2e,
-    hemiI: 0.5,
+    hemiI: 0.15,
     sunColor: 0x8fa8d8,
-    sunI: 0.3,
+    sunI: 0.08,
     sunPos: [10, 30, -15],
+    env: 0.06,
     lamps: 1.2,
     stars: 1,
   },
@@ -90,6 +97,7 @@ const KEYS: Key[] = [
     sunColor: 0xffd9b0,
     sunI: 1.2,
     sunPos: [35, 12, 8],
+    env: 0.5,
     lamps: 0.15,
     stars: 0,
   },
@@ -119,11 +127,32 @@ function lerpKey(phase: number): Key {
       k0.sunPos[1] + (k1.sunPos[1] - k0.sunPos[1]) * f,
       k0.sunPos[2] + (k1.sunPos[2] - k0.sunPos[2]) * f,
     ],
+    env: k0.env + (k1.env - k0.env) * f,
     lamps: k0.lamps + (k1.lamps - k0.lamps) * f,
     stars: k0.stars + (k1.stars - k0.stars) * f,
   };
 }
 
+// Debug override (§8.4): ?phase=day|sunset|night forces the sky phase.
+// Fixed points sit mid-range: day 0.25 (the day key), sunset 0.55, night 0.8.
+function debugPhase(): number | null {
+  const p = new URLSearchParams(window.location.search).get('phase');
+  if (p === 'day') return 0.25;
+  if (p === 'sunset') return 0.55;
+  if (p === 'night') return 0.8;
+  return null;
+}
+
+/** WORLD TEST review override (on-screen Day/Night buttons). Null = live. */
+let forcedPhase: number | null = null;
+
+export function setForcedPhase(p: number | null): void {
+  forcedPhase = p;
+}
+
+/** Fixed sky points shared by the URL override and the debug buttons. */
+export const PHASE_DAY = 0.25;
+export const PHASE_NIGHT = 0.8;
 // The follow camera never shows the horizon, so there is no sky dome or
 // stars: the time-of-day colour drives the background and the fog, which
 // tints the far ground (peach morning, pink day, red sunset, navy night).
@@ -132,8 +161,9 @@ export function attachSky(
   refs: WorldRefs
 ): (nowMs: number) => SolPhaseName {
   const skyColor = new THREE.Color();
+  const forced = debugPhase();
   return (nowMs: number): SolPhaseName => {
-    const phase = solPhase(nowMs);
+    const phase = forcedPhase ?? forced ?? solPhase(nowMs);
     const k = lerpKey(phase);
     skyColor.setHex(k.sky);
     scene.background = skyColor;
@@ -144,6 +174,7 @@ export function attachSky(
     refs.sun.color.setHex(k.sunColor);
     refs.sun.intensity = k.sunI;
     refs.sun.position.set(k.sunPos[0], k.sunPos[1], k.sunPos[2]);
+    scene.environmentIntensity = k.env;
     refs.setLampGlow(k.lamps);
     return phaseName(phase);
   };

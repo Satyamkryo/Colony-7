@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { buildWorld, reportWorldStats } from './world/scene';
-import { attachSky } from './world/sky';
-import { spawnMover } from './world/movers';
+import { attachSky, setForcedPhase, PHASE_DAY, PHASE_NIGHT } from './world/sky';
+import { spawnMover, type Mover } from './world/movers';
 import { ROVER_LOOP, TOWN_RADIUS } from './world/town';
-import { CAM_FAR, CAM_FOV, CAM_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
+import { CAM_FAR, CAM_FOV, CAM_NEAR, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
 import { adjustZoom, snapFollowCamera, updateFollowCamera } from './player/camera';
@@ -66,7 +66,7 @@ async function startWorld(
     // Template DOM overlay (title, counter, footer) belongs to the planet
     // demo; it would cover the town and its links would steal touches.
     document.querySelector('.overlay')?.remove();
-    const refs = await buildWorld(scene);
+    const refs = await buildWorld(scene, renderer);
     // Medium-close follow camera (the planet demo used a wide 75° lens).
     camera.fov = CAM_FOV;
     camera.near = CAM_NEAR;
@@ -104,7 +104,21 @@ async function startWorld(
       username: playerName,
       snoovatarUrl: playerSnoov,
     });
-    snapFollowCamera(camera, player.group.position);
+    const topdown = new URLSearchParams(window.location.search).get('topdown') === '1';
+    if (topdown) {
+      // Phase 1 review aid: ?topdown=1 parks a straight-down debug camera
+      // (y = 260) for the layout screenshot. Fog is killed in this mode
+      // only — at 260 m up everything would otherwise be fog colour.
+      // near = 50: ~0.08 mm depth precision at 260 m, so the 5–15 mm ground
+      // layers stop z-fighting (near = 0.5 gives ~8 mm — white bars).
+      scene.fog = null;
+      camera.position.set(0, 260, 0.01);
+      camera.near = 50;
+      camera.updateProjectionMatrix();
+      camera.lookAt(0, 0, 0);
+    } else {
+      snapFollowCamera(camera, player.group.position);
+    }
     const controls = setupControls(renderer.domElement);
     // Desktop zoom: +/- keys and mouse wheel (touch uses pinch).
     window.addEventListener('keydown', (e) => {
@@ -114,8 +128,74 @@ async function startWorld(
     window.addEventListener('wheel', (e) => adjustZoom(e.deltaY > 0 ? 0.15 : -0.15), {
       passive: true,
     });
-    const rover = await spawnMover(scene, 'models/space-kit/rover.glb', ROVER_LOOP, 6);
+    // Phase 1: ground only — ROVER_LOOP is empty until routes exist.
+    let rover: Mover | null = null;
+    if (ROVER_LOOP.length > 0) {
+      rover = await spawnMover(scene, 'models/space-kit/rover.glb', ROVER_LOOP, 6);
+    }
     setupBoard(() => wallet.credits);
+    // Phase 1 review controls (WORLD TEST only, debug UI — delete before launch).
+    // Phone has no URL bar, so the ?phase= / ?topdown= overrides get buttons.
+    let topView = topdown;
+    const dbgBar = document.createElement('div');
+    dbgBar.style.cssText =
+      'position:fixed;left:8px;bottom:8px;z-index:30;display:flex;gap:8px;';
+    const mkBtn = (label: string): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.style.cssText = 'padding:10px 14px;font-size:14px;opacity:0.9;';
+      dbgBar.appendChild(b);
+      return b;
+    };
+    const dayBtn = mkBtn('Day');
+    const nightBtn = mkBtn('Night');
+    const liveBtn = mkBtn('Live');
+    const topBtn = mkBtn('Top');
+    document.body.appendChild(dbgBar);
+    // Active-mode highlight: the tapped phase button goes full opacity +
+    // bold, the others dim. Otherwise Day-vs-Live-vs-Night is guesswork.
+    const phaseBtns = [dayBtn, nightBtn, liveBtn];
+    const markActive = (active: HTMLButtonElement): void => {
+      for (const b of phaseBtns) {
+        b.style.opacity = b === active ? '1' : '0.55';
+        b.style.fontWeight = b === active ? '700' : '400';
+      }
+    };
+    dayBtn.addEventListener('click', () => {
+      setForcedPhase(PHASE_DAY);
+      markActive(dayBtn);
+    });
+    nightBtn.addEventListener('click', () => {
+      setForcedPhase(PHASE_NIGHT);
+      markActive(nightBtn);
+    });
+    liveBtn.addEventListener('click', () => {
+      setForcedPhase(null);
+      markActive(liveBtn);
+    });
+    markActive(liveBtn); // default = live server time
+    topBtn.addEventListener('click', () => {
+      topView = !topView;
+      if (topView) {
+        scene.fog = null; // debug only: fog would white out a 260 m shot
+        camera.position.set(0, 260, 0.01);
+        // near = 50: ~0.08 mm precision at 260 m, so the 5–15 mm ground
+        // layers stop z-fighting (near = 0.5 gives ~8 mm — white bars).
+        camera.near = 50;
+        camera.updateProjectionMatrix();
+        camera.lookAt(0, 0, 0);
+      } else {
+        const bg = scene.background;
+        scene.fog = new THREE.Fog(
+          bg instanceof THREE.Color ? bg.getHex() : 0xf6b8a0,
+          FOG_NEAR,
+          FOG_FAR
+        );
+        camera.near = CAM_NEAR;
+        camera.updateProjectionMatrix();
+        snapFollowCamera(camera, player.group.position);
+      }
+    });
     const updateSky = attachSky(scene, refs);
     const clockLine = (): string => {
       const now = Date.now() + serverDelta;
@@ -160,8 +240,8 @@ async function startWorld(
         }
       }
       player.update(dt, move);
-      rover.update(dt);
-      updateFollowCamera(camera, p, dt);
+      rover?.update(dt);
+      if (!topdown && !topView) updateFollowCamera(camera, p, dt);
       prompts.update(camera, p);
       requestAnimationFrame(tick);
     };

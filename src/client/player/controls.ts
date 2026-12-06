@@ -23,6 +23,9 @@ export function setupControls(canvas: HTMLCanvasElement): Controls {
   const stick: MoveVec = { x: 0, y: 0 };
   const keys = { up: false, down: false, left: false, right: false };
   const disposers: (() => void)[] = [];
+  // Released on blur/hide (alt-tab): the matching keyup/pointerup never
+  // lands, so without this the colonist walks forever.
+  let releaseStick: () => void = () => {};
 
   // Keyboard.
   const keyMap: Record<string, 'up' | 'down' | 'left' | 'right'> = {
@@ -87,6 +90,7 @@ export function setupControls(canvas: HTMLCanvasElement): Controls {
       stick.y = 0;
       setKnob(0, 0);
     };
+    releaseStick = release;
     const ptrDown = (e: PointerEvent): void => {
       stickId = e.pointerId;
       joy.setPointerCapture(e.pointerId);
@@ -149,6 +153,28 @@ export function setupControls(canvas: HTMLCanvasElement): Controls {
     canvas.removeEventListener('pointermove', pinchMove);
     canvas.removeEventListener('pointercancel', pinchUp);
     window.removeEventListener('pointerup', pinchUp);
+  });
+
+  // Alt-tab mid-press: the keyup/pointerup fires into another app, so the
+  // held input would stick forever. Drop keys and stick on blur/hide.
+  const releaseKeys = (): void => {
+    keys.up = false;
+    keys.down = false;
+    keys.left = false;
+    keys.right = false;
+  };
+  const onBlur = (): void => {
+    releaseKeys();
+    releaseStick();
+  };
+  const onVis = (): void => {
+    if (document.hidden) onBlur();
+  };
+  window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVis);
+  disposers.push(() => {
+    window.removeEventListener('blur', onBlur);
+    document.removeEventListener('visibilitychange', onVis);
   });
 
   state.dispose = (): void => {

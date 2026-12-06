@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CAM_EDGE_MARGIN, CAM_LERP, CAM_OFFSET } from '../config';
-import { TOWN_RADIUS } from '../world/town';
+import { CAM_LERP, CAM_OFFSET } from '../config';
+import { CAM_TARGET_CLAMP_R } from '../world/town';
 
 // Fixed tilted follow camera: no rotation, target clamped to the town circle.
 
@@ -35,7 +35,7 @@ export function updateFollowCamera(
   dt: number
 ): void {
   const off = scaledOffset();
-  const lim = TOWN_RADIUS - CAM_EDGE_MARGIN;
+  const lim = CAM_TARGET_CLAMP_R;
   let tx = target.x;
   let tz = target.z;
   const d = Math.hypot(tx, tz);

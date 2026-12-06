@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadColonistBase, recolorColonist, suitFor } from '../colonist';
-import { makeAvatarCard, pixelate } from '../billboard';
+import { makeAvatarCard, prepareAvatarImage } from '../billboard';
 import type { MoveVec } from './controls';
 import { AVATAR_HEIGHT } from '../config';
 
@@ -18,15 +18,14 @@ import { AVATAR_HEIGHT } from '../config';
 // quick ~150ms paper-flip through zero width.
 
 const CARD_ART_HEIGHT = 7;
-const CARD_BASE_Y = CARD_ART_HEIGHT / 2 + 0.2;
+const CARD_BASE_Y = 0.2; // feet pivot: the card tilts to face the camera
 const FLIP_MS = 150;
 
 function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
   return texture;
 }
 
@@ -57,14 +56,14 @@ export async function spawnPlayer(
   let canvas: HTMLCanvasElement;
   if (opts.snoovatarUrl) {
     try {
-      canvas = pixelate(await loadImage(opts.snoovatarUrl)).canvas;
+      canvas = prepareAvatarImage(await loadImage(opts.snoovatarUrl)).canvas;
     } catch {
       const base = await loadColonistBase();
-      canvas = pixelate(recolorColonist(base, suitFor(opts.username))).canvas;
+      canvas = prepareAvatarImage(recolorColonist(base, suitFor(opts.username))).canvas;
     }
   } else {
     const base = await loadColonistBase();
-    canvas = pixelate(recolorColonist(base, suitFor(opts.username))).canvas;
+    canvas = prepareAvatarImage(recolorColonist(base, suitFor(opts.username))).canvas;
   }
   const card = makeAvatarCard(toTexture(canvas), opts.username, true);
   // Player blob shadow travels with the card (not part of town instancing).
