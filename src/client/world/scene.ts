@@ -22,6 +22,9 @@ const SECTION = 'WORLD TEST: town scene';
 export interface WorldRefs {
   colliders: { x: number; z: number; r: number }[];
   prompts: { building: Building; x: number; z: number; radius: number }[];
+  sun: THREE.DirectionalLight;
+  hemi: THREE.HemisphereLight;
+  setLampGlow: (v: number) => void;
 }
 
 const _pos = new THREE.Vector3();
@@ -104,7 +107,8 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
   scene.clear();
   scene.background = new THREE.Color(0xf6b8a0);
 
-  scene.add(new THREE.HemisphereLight(0xfff8ec, 0xb4532a, 0.85));
+  const hemi = new THREE.HemisphereLight(0xfff8ec, 0xb4532a, 0.85);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe0b3, 1.6);
   sun.position.set(20, 30, 10);
   scene.add(sun);
@@ -117,7 +121,13 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  const refs: WorldRefs = { colliders: [], prompts: [] };
+  const refs: WorldRefs = {
+    colliders: [],
+    prompts: [],
+    sun,
+    hemi,
+    setLampGlow: () => {},
+  };
   // Model key -> placement matrices.
   const placements = new Map<string, THREE.Matrix4[]>();
   const add = (key: string, m: THREE.Matrix4): void => {
@@ -174,6 +184,7 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
 
   // One InstancedMesh per mesh inside each unique model.
   const templateCache = new Map<string, THREE.Group>();
+  const lampMats: THREE.MeshLambertMaterial[] = [];
   for (const [key, matrices] of placements) {
     let template = templateCache.get(key);
     if (!template) {
@@ -183,6 +194,7 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
     }
     template.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
+      if (key === LAMP_GLOBE) lampMats.push(o.material as THREE.MeshLambertMaterial);
       const inst = new THREE.InstancedMesh(
         o.geometry,
         o.material,
@@ -198,15 +210,20 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
     });
   }
 
+  refs.setLampGlow = (v: number): void => {
+    for (const m of lampMats) m.emissiveIntensity = v;
+  };
+
   return refs;
 }
 
-export function reportWorldStats(renderer: THREE.WebGLRenderer): void {
+export function reportWorldStats(renderer: THREE.WebGLRenderer, extra: string[] = []): void {
   const info = renderer.info.render;
   setRiskSection(SECTION, [
     `placed: 16 buildings, ${ROADS.length} roads, ${GREENERY.length} scatter, ${LAMPS.length} lamps`,
     `draw calls: ${info.calls}, triangles: ${info.triangles}`,
     `pixelRatio: ${renderer.getPixelRatio()} (capped 1.5 in world scene)`,
+    ...extra,
     'target: < ~150 draw calls, 50-60 fps',
   ]);
 }

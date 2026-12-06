@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildWorld, reportWorldStats } from './world/scene';
+import { attachSky } from './world/sky';
 import { TOWN_HALF_EXTENT } from './world/town';
 import { PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
@@ -7,6 +8,7 @@ import { spawnPlayer } from './player/avatar';
 import { updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
 import { setRiskSection } from './risk-panel';
+import { EPOCH_MS, SOL_LENGTH_MS } from '../shared/time';
 
 // Phase 2 step 2 (temporary toggle, same pattern as PERF TEST).
 // One-way WORLD TEST button: swaps the planet scene for the town built
@@ -50,16 +52,28 @@ async function startWorld(
 
     const player = await spawnPlayer(scene);
     const controls = setupControls();
+    const updateSky = attachSky(scene, refs);
+    const clockLine = (): string => {
+      const now = Date.now();
+      const phase = updateSky(now);
+      const sol = Math.floor((now - EPOCH_MS) / SOL_LENGTH_MS) + 1;
+      const mins = Math.floor((((now - EPOCH_MS) / SOL_LENGTH_MS) % 1 + 1) % 1 * 24 * 60);
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      return `Sol ${sol} · ${hh}:${mm} (${phase}, server time lands step 5)`;
+    };
     const prompts = setupPrompts(refs, (name) => {
       setRiskSection('WORLD TEST: action', [
         `GO tapped: ${name} (jobs land Monday)`,
       ]);
     });
     let last = performance.now();
+    let lastPhase = '';
     const tick = (): void => {
       const now = performance.now();
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      lastPhase = clockLine();
       const { move } = controls;
       const p = player.group.position;
       p.x += move.x * PLAYER_SPEED * dt;
@@ -84,8 +98,8 @@ async function startWorld(
     };
     tick();
 
-    reportWorldStats(renderer);
-    setInterval(() => reportWorldStats(renderer), 3000);
+    reportWorldStats(renderer, [lastPhase]);
+    setInterval(() => reportWorldStats(renderer, [lastPhase]), 3000);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     setRiskSection('WORLD TEST: town scene', [
