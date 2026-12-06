@@ -36,8 +36,9 @@ async function startWorld(
     reportWorldStats(renderer);
     setInterval(() => reportWorldStats(renderer), 3000);
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
     setRiskSection('WORLD TEST: town scene', [
-      `RESULT: FAIL — ${err instanceof Error ? err.message : String(err)}`,
+      `RESULT: FAIL — ${msg.slice(0, 200)}`,
     ]);
   }
 }
