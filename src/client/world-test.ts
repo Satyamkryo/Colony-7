@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { buildWorld, reportWorldStats } from './world/scene';
 import { attachSky } from './world/sky';
-import { TOWN_HALF_EXTENT } from './world/town';
-import { PLAYER_RADIUS, PLAYER_SPEED } from './config';
+import { TOWN_RADIUS } from './world/town';
+import { CAM_FAR, CAM_FOV, CAM_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
-import { updateFollowCamera } from './player/camera';
+import { snapFollowCamera, updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
 import { setupBoard } from './ui/board';
 import { setRiskSection } from './risk-panel';
@@ -66,9 +66,11 @@ async function startWorld(
     // demo; it would cover the town and its links would steal touches.
     document.querySelector('.overlay')?.remove();
     const refs = await buildWorld(scene);
-    // Static tilted overview until the follow camera takes over below.
-    camera.position.set(0, 42, 40);
-    camera.lookAt(0, 0, 2);
+    // Medium-close follow camera (the planet demo used a wide 75° lens).
+    camera.fov = CAM_FOV;
+    camera.near = CAM_NEAR;
+    camera.far = CAM_FAR;
+    camera.updateProjectionMatrix();
 
     // Server backbone: identity, server-time delta, first colony snapshot.
     let serverDelta = 0;
@@ -101,6 +103,7 @@ async function startWorld(
       username: playerName,
       snoovatarUrl: playerSnoov,
     });
+    snapFollowCamera(camera, player.group.position);
     const controls = setupControls();
     setupBoard(() => wallet.credits);
     const updateSky = attachSky(scene, refs);
@@ -125,9 +128,12 @@ async function startWorld(
       const p = player.group.position;
       p.x += move.x * PLAYER_SPEED * dt;
       p.z += move.y * PLAYER_SPEED * dt;
-      const lim = TOWN_HALF_EXTENT - 1;
-      p.x = Math.max(-lim, Math.min(lim, p.x));
-      p.z = Math.max(-lim, Math.min(lim, p.z));
+      // Walkable area is a circle around the plaza.
+      const fromCentre = Math.hypot(p.x, p.z);
+      if (fromCentre > TOWN_RADIUS) {
+        p.x = (p.x / fromCentre) * TOWN_RADIUS;
+        p.z = (p.z / fromCentre) * TOWN_RADIUS;
+      }
       for (const c of refs.colliders) {
         const dx = p.x - c.x;
         const dz = p.z - c.z;

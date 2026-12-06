@@ -1,17 +1,17 @@
 // Colony 7 — all tunable client numbers live here. No magic numbers in logic.
 
-export const PLAYER_SPEED = 8;
-export const PLAYER_RADIUS = 0.9;
+export const PLAYER_SPEED = 7;
+export const PLAYER_RADIUS = 0.5;
 
 /** Colonist height on screen; avatar cards are scaled to this. */
 export const AVATAR_HEIGHT = 2.2;
 
-/** Camera offset from the player: high tilt (~50°), no rotation. */
-export const CAM_OFFSET = { x: 0, y: 36, z: 30 };
+/** Camera offset from the player: medium-close, ~50° tilt, no rotation. */
+export const CAM_OFFSET = { x: 0, y: 18, z: 15 };
 /** Follow smoothing (higher = snappier). */
 export const CAM_LERP = 5;
 /** Follow target stays this far inside the town edge. */
-export const CAM_EDGE_MARGIN = 8;
+export const CAM_EDGE_MARGIN = 6;
 export const CAM_FOV = 50;
 export const CAM_NEAR = 0.5;
 export const CAM_FAR = 400;
