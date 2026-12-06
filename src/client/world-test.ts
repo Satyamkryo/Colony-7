@@ -105,29 +105,15 @@ async function startWorld(
       snoovatarUrl: playerSnoov,
     });
     snapFollowCamera(camera, player.group.position);
-    const controls = setupControls();
-    // Dev-only zoom: Z+ / Z- buttons, +/- keys, mouse wheel.
-    const zoomBtn = (label: string, top: number, delta: number): void => {
-      const b = document.createElement('button');
-      b.textContent = label;
-      b.style.position = 'fixed';
-      b.style.right = '12px';
-      b.style.top = `${top}px`;
-      b.style.zIndex = '10';
-      b.style.minWidth = '48px';
-      b.style.minHeight = '48px';
-      b.style.fontSize = '18px';
-      b.style.fontWeight = '800';
-      b.addEventListener('click', () => adjustZoom(delta));
-      document.body.appendChild(b);
-    };
-    zoomBtn('Z+', 76, -0.15);
-    zoomBtn('Z-', 132, 0.15);
+    const controls = setupControls(renderer.domElement);
+    // Desktop zoom: +/- keys and mouse wheel (touch uses pinch).
     window.addEventListener('keydown', (e) => {
       if (e.key === '+' || e.key === '=') adjustZoom(-0.15);
       if (e.key === '-' || e.key === '_') adjustZoom(0.15);
     });
-    window.addEventListener('wheel', (e) => adjustZoom(e.deltaY > 0 ? 0.15 : -0.15));
+    window.addEventListener('wheel', (e) => adjustZoom(e.deltaY > 0 ? 0.15 : -0.15), {
+      passive: true,
+    });
     const rover = await spawnMover(scene, 'models/space-kit/rover.glb', ROVER_LOOP, 6);
     setupBoard(() => wallet.credits);
     const updateSky = attachSky(scene, refs);

@@ -9,8 +9,16 @@ const desired = new THREE.Vector3();
 /** Dev-only zoom (pinch lands with polish): scales the follow offset. */
 let zoom = 1;
 
+export function getZoom(): number {
+  return zoom;
+}
+
+export function setZoom(v: number): void {
+  zoom = Math.max(0.5, Math.min(2.5, v));
+}
+
 export function adjustZoom(delta: number): void {
-  zoom = Math.max(0.5, Math.min(2.5, zoom + delta));
+  setZoom(zoom + delta);
 }
 
 function scaledOffset(): { x: number; y: number; z: number } {

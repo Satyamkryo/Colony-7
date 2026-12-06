@@ -1,6 +1,7 @@
 // Colony 7 player controls (permanent game code).
 // Touch: virtual joystick (c7-joy) fixed bottom-left, shown only on touch
-// devices. Desktop: WASD / arrows. One normalized move vector per frame.
+// devices. Pinch on the canvas zooms the follow camera. Desktop: WASD /
+// arrows to move, wheel or +/- to zoom. One normalized move vector per frame.
 
 export interface MoveVec {
   x: number;
@@ -15,7 +16,9 @@ export interface Controls {
   dispose: () => void;
 }
 
-export function setupControls(): Controls {
+import { getZoom, setZoom } from './camera';
+
+export function setupControls(canvas: HTMLCanvasElement): Controls {
   const state: Controls = { move: { x: 0, y: 0 }, dispose: () => {} };
   const stick: MoveVec = { x: 0, y: 0 };
   const keys = { up: false, down: false, left: false, right: false };
@@ -107,6 +110,46 @@ export function setupControls(): Controls {
     });
     disposers.push(() => joy.remove());
   }
+
+  // Pinch-to-zoom on the canvas (joystick captures its own touches, so
+  // a pinch here is always two fingers on open ground).
+  const pinch = new Map<number, { x: number; y: number }>();
+  let pinchDist = 0;
+  let pinchZoom = 1;
+  const pinchDown = (e: PointerEvent): void => {
+    pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.size === 2) {
+      const [a, b] = [...pinch.values()];
+      if (a && b) {
+        pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        pinchZoom = getZoom();
+      }
+    }
+  };
+  const pinchMove = (e: PointerEvent): void => {
+    if (!pinch.has(e.pointerId)) return;
+    pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.size === 2) {
+      const [a, b] = [...pinch.values()];
+      if (a && b) {
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d > 0 && pinchDist > 0) setZoom((pinchZoom * pinchDist) / d);
+      }
+    }
+  };
+  const pinchUp = (e: PointerEvent): void => {
+    pinch.delete(e.pointerId);
+  };
+  canvas.addEventListener('pointerdown', pinchDown);
+  canvas.addEventListener('pointermove', pinchMove);
+  canvas.addEventListener('pointercancel', pinchUp);
+  window.addEventListener('pointerup', pinchUp);
+  disposers.push(() => {
+    canvas.removeEventListener('pointerdown', pinchDown);
+    canvas.removeEventListener('pointermove', pinchMove);
+    canvas.removeEventListener('pointercancel', pinchUp);
+    window.removeEventListener('pointerup', pinchUp);
+  });
 
   state.dispose = (): void => {
     disposers.forEach((d) => d());
