@@ -1,8 +1,8 @@
 // Shared on-screen panel for Day-1 risk tests (temporary scaffolding).
 // Each test owns a named section; updates merge instead of clobbering.
-// A HIDE button collapses the panel so the 3D scene can be inspected;
-// reload the post to bring it back.
+// HIDE/SHOW toggles the panel and stays that way; reload to reset.
 const sections = new Map<string, string[]>();
+let hidden = false;
 
 function ensureHideButton(): void {
   if (document.getElementById('risk-panel-hide')) return;
@@ -10,15 +10,16 @@ function ensureHideButton(): void {
   btn.id = 'risk-panel-hide';
   btn.textContent = 'HIDE';
   btn.addEventListener('click', () => {
-    document.getElementById('risk-panel')?.remove();
-    btn.remove();
+    hidden = !hidden;
+    btn.textContent = hidden ? 'SHOW' : 'HIDE';
+    if (hidden) document.getElementById('risk-panel')?.remove();
+    else render();
   });
   document.body.appendChild(btn);
 }
 
-export function setRiskSection(name: string, lines: string[]): void {
-  sections.set(name, lines);
-  ensureHideButton();
+function render(): void {
+  if (hidden) return;
   let el = document.getElementById('risk-panel') as HTMLDivElement | null;
   if (!el) {
     el = document.createElement('div');
@@ -28,4 +29,10 @@ export function setRiskSection(name: string, lines: string[]): void {
   el.textContent = [...sections.entries()]
     .map(([section, sectionLines]) => `${section}\n${sectionLines.join('\n')}`)
     .join('\n---\n');
+}
+
+export function setRiskSection(name: string, lines: string[]): void {
+  sections.set(name, lines);
+  ensureHideButton();
+  render();
 }
