@@ -92,9 +92,10 @@ export async function spawnPlayer(
     if (flipT > 0) {
       flipT = Math.max(0, flipT - dt);
       const p = 1 - flipT / (FLIP_MS / 1000);
-      group.scale.x = flipFrom * Math.cos(p * Math.PI);
+      // Mirror the card art only — the name tag stays readable.
+      cardMesh.scale.x = flipFrom * Math.cos(p * Math.PI);
     } else {
-      group.scale.x = facing;
+      cardMesh.scale.x = facing;
     }
 
     stepT += dt * (moving ? 11 : 2.5);
