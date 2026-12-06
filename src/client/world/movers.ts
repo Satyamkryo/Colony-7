@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadModel } from './loader';
 import { MODEL_SCALE } from './models';
+import { recolorModel } from './recolor';
 
 // Ambient movers (permanent game code): one cosmetic cargo rover loops the
 // ring road. Waypoint follower with face-along-travel; no player collision,
@@ -18,6 +19,7 @@ export async function spawnMover(
   blobR = 2
 ): Promise<Mover> {
   const template = await loadModel(modelKey);
+  recolorModel(template);
   const scale = MODEL_SCALE[modelKey] ?? 1;
   const box = new THREE.Box3().setFromObject(template);
   const inner = template;

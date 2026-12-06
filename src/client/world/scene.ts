@@ -5,13 +5,13 @@ import {
   FLOOR_RADIUS,
   GREENERY,
   LAMPS,
-  LAWNS,
   PLAZA,
   ROADS,
   promptWorldPos,
   type Building,
 } from './town';
 import { MODEL_SCALE, blobRadiusFor } from './models';
+import { recolorModel } from './recolor';
 import { loadModel } from './loader';
 import { setRiskSection } from '../risk-panel';
 import { FOG_FAR, FOG_NEAR, WORLD_CHUNK } from '../config';
@@ -24,11 +24,10 @@ import { FOG_FAR, FOG_NEAR, WORLD_CHUNK } from '../config';
 const SECTION = 'WORLD TEST: town scene';
 
 // Design-system palette (tokens.json).
-const C_CREAM_100 = 0xf6ead6; // plaza paving
-const C_CREAM_300 = 0xe6d2b3; // town floor
+const C_CREAM_100 = 0xf6ead6; // plaza paving + forecourts
 const C_CREAM_500 = 0xc9ad84; // roads, benches
 const C_CREAM_50 = 0xfff8ec; // road centre dashes
-const C_LEAF_500 = 0x4cbf5a; // lawns
+const C_LEAF_500 = 0x4cbf5a; // lawns + grass base
 const C_MARS_RUST = 0xb4532a; // outside the dome
 const C_INK_600 = 0x5b6473; // lamp poles
 const C_SUN_400 = 0xffc93c; // lamp globes
@@ -36,8 +35,8 @@ const C_MARS_SKY = 0xf6b8a0; // fog / background (day)
 
 // Ground layer heights (avoid z-fighting).
 const Y_FLOOR = 0.01;
-const Y_LAWN = 0.02;
 const Y_ROAD = 0.03;
+const Y_PAD = 0.035;
 const Y_PLAZA = 0.04;
 const Y_DASH = 0.05;
 const Y_BLOB = 0.06;
@@ -170,7 +169,7 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
   sun.position.set(20, 30, 10);
   scene.add(sun);
 
-  // Mars outside (rust), then the cream town floor on top.
+  // Mars outside (rust), then living grass inside the dome.
   const outside = new THREE.Mesh(
     new THREE.PlaneGeometry(FLOOR_RADIUS * 8, FLOOR_RADIUS * 8),
     new THREE.MeshLambertMaterial({ color: C_MARS_RUST })
@@ -179,7 +178,7 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
   scene.add(outside);
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(FLOOR_RADIUS, 96),
-    new THREE.MeshLambertMaterial({ color: C_CREAM_300 })
+    new THREE.MeshLambertMaterial({ color: C_LEAF_500 })
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = Y_FLOOR;
@@ -206,9 +205,6 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
 
   // Ground layers.
   add(PAVING, placementMatrix(PLAZA.pos[0], Y_PLAZA, PLAZA.pos[1], 0, PLAZA.r));
-  for (const lawn of LAWNS) {
-    add(LAWN, placementMatrix(lawn.pos[0], Y_LAWN, lawn.pos[1], 0, lawn.r));
-  }
   for (const r of ROADS) {
     const [ax, az] = r.a;
     const [bx, bz] = r.b;
@@ -248,7 +244,11 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
       );
     }
     // Buildings sit flat on the ground: no blob (big dark discs read as holes).
-    if (b.collision.r > 0) refs.colliders.push({ x: bx, z: bz, r: b.collision.r });
+    if (b.collision.r > 0) {
+      refs.colliders.push({ x: bx, z: bz, r: b.collision.r });
+      // Cream forecourt pad under each building.
+      add(PAVING, placementMatrix(bx, Y_PAD, bz, 0, b.collision.r + 2.5));
+    }
     for (const bl of b.blockers ?? []) {
       refs.colliders.push({
         x: bx + bl.dx * cos + bl.dz * sin,
@@ -294,6 +294,7 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
       const synthetic = key.startsWith('__');
       const group = synthetic ? syntheticTemplate(key) : await loadModel(key);
       group.updateMatrixWorld(true);
+      if (!synthetic) recolorModel(group);
       const norm = synthetic
         ? new THREE.Matrix4()
         : normaliseMatrix(group, key);
