@@ -3,6 +3,7 @@ import type { RiskSnoovatarResponse } from '../shared/api';
 import { makeAvatarCard, pixelate } from './billboard';
 import { loadRecoloredColonist, suitFor } from './colonist';
 import { setRiskSection } from './risk-panel';
+import { worldActive } from './world-test';
 
 // RISK TEST 1 (temporary scaffolding, removed after Day-1 tests pass).
 // Fetches the viewer's snoovatar URL, pixelates it, puts it on a billboard
@@ -92,9 +93,16 @@ export async function runSnoovatarRiskTest(scene: THREE.Scene): Promise<void> {
     lines.push('WebGL texture: uploaded OK');
 
     const card = makeAvatarCard(texture, data.username ?? '?', false);
-    // Centered in view for the Day-1 shape check (not the final position).
-    card.position.set(0, 0.5, 13);
-    scene.add(card);
+    if (worldActive) {
+      // Town took over while the image was loading: report the verdict,
+      // but keep the stray card out of the world scene.
+      lines.push('RESULT: card withheld (world scene active)');
+    } else {
+      // Centered in view for the Day-1 shape check (not the final position).
+      card.position.set(0, 0.5, 13);
+      scene.add(card);
+      lines.push('RESULT: card visible next to planet');
+    }
     const baseY = card.position.y;
     const start = performance.now();
     const bob = (): void => {

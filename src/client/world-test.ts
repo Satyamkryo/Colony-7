@@ -12,6 +12,10 @@ import { setRiskSection } from './risk-panel';
 // One-way WORLD TEST button: swaps the planet scene for the town built
 // from town.ts. Reload the post to go back.
 
+// Set once the town takes over the scene: late-arriving risk-test cards
+// (async image loads) must not add themselves to the world.
+export let worldActive = false;
+
 export function setupWorldTest(
   scene: THREE.Scene,
   renderer: THREE.WebGLRenderer,
@@ -35,6 +39,10 @@ async function startWorld(
 ): Promise<void> {
   try {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio ?? 1, 1.5));
+    worldActive = true;
+    // Template DOM overlay (title, counter, footer) belongs to the planet
+    // demo; it would cover the town and its links would steal touches.
+    document.querySelector('.overlay')?.remove();
     const refs = await buildWorld(scene);
     // Static tilted overview until the follow camera takes over below.
     camera.position.set(0, 42, 40);
