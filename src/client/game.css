@@ -202,6 +202,30 @@ body {
 }
 
 /* WORLD TEST toggle (temporary scaffolding, Phase 2 step 2) */
+/* Town Board HUD (permanent game UI) */
+#c7-board-hud {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+#c7-board-hud > * {
+  pointer-events: auto;
+}
+
+#c7-board-sheet {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 176px;
+  z-index: 10;
+  max-height: 44vh;
+  overflow-y: auto;
+}
+
 #risk-world-btn {
   position: fixed;
   right: 16px;

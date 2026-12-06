@@ -74,6 +74,12 @@ export interface Forecast {
   stormAt: number | null;
 }
 
+export interface CrewEntry {
+  username: string;
+  repairs: number;
+  day: string;
+}
+
 export interface ColonySnapshot {
   systems: Record<SystemId, LiveSystem>;
   forecast: Forecast;
@@ -81,6 +87,8 @@ export interface ColonySnapshot {
   robotsWorking: number;
   robotsBroken: number;
   crates: number;
+  crew: CrewEntry | null;
+  latestEvent: string | null;
   now: number;
   solPhase: number;
 }

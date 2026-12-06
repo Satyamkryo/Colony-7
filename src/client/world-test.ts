@@ -7,6 +7,7 @@ import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
 import { updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
+import { setupBoard } from './ui/board';
 import { setRiskSection } from './risk-panel';
 import { EPOCH_MS, SOL_LENGTH_MS } from '../shared/time';
 import type { InitResponse, ColonySnapshot } from '../shared/colony';
@@ -73,6 +74,7 @@ async function startWorld(
     let serverDelta = 0;
     let playerName = 'stranger';
     let playerSnoov: string | null = null;
+    const wallet = { credits: 0 };
     try {
       const res = await fetch('/api/init');
       if (res.ok) {
@@ -81,6 +83,7 @@ async function startWorld(
           serverDelta = init.colony.now - Date.now();
           playerName = init.player?.username ?? 'stranger';
           playerSnoov = init.player?.snoovatarUrl ?? null;
+          wallet.credits = init.player?.credits ?? 0;
           const sys = serverLines(init.colony);
           setRiskSection('WORLD TEST: server', [
             `you: ${playerName} · credits ${init.player?.credits ?? 0} · streak ${init.player?.streak ?? 0}`,
@@ -99,6 +102,7 @@ async function startWorld(
       snoovatarUrl: playerSnoov,
     });
     const controls = setupControls();
+    setupBoard(() => wallet.credits);
     const updateSky = attachSky(scene, refs);
     const clockLine = (): string => {
       const now = Date.now() + serverDelta;

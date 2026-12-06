@@ -193,6 +193,17 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
   }
   const crates = await pruneCrates(now);
   const treasury = parseInt((await redis.get('colony:treasury')) ?? '0', 10);
+  const crewRaw = await redis.hGetAll('colony:crew:last');
+  const latest = await redis.zRange('colony:events', 0, 0, { reverse: true, by: 'rank' });
+  let latestEvent: string | null = null;
+  const latestRow = latest[0];
+  if (latestRow) {
+    try {
+      latestEvent = (JSON.parse(latestRow.member) as { text: string }).text;
+    } catch {
+      latestEvent = null;
+    }
+  }
   return {
     systems,
     forecast: forecast.stormAt !== null && forecast.stormAt <= now
@@ -202,6 +213,15 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
     robotsWorking: working,
     robotsBroken: broken,
     crates,
+    crew:
+      crewRaw['username'] !== undefined
+        ? {
+            username: crewRaw['username'] ?? '?',
+            repairs: parseInt(crewRaw['repairs'] ?? '0', 10) || 0,
+            day: crewRaw['day'] ?? '',
+          }
+        : null,
+    latestEvent,
     now,
     solPhase: solPhase(now),
   };
