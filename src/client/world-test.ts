@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { buildWorld, reportWorldStats } from './world/scene';
+import { TOWN_HALF_EXTENT } from './world/town';
+import { PLAYER_RADIUS, PLAYER_SPEED } from './config';
+import { setupControls } from './player/controls';
+import { spawnPlayer } from './player/avatar';
+import { updateFollowCamera } from './player/camera';
+import { setupPrompts } from './player/prompts';
 import { setRiskSection } from './risk-panel';
 
 // Phase 2 step 2 (temporary toggle, same pattern as PERF TEST).
@@ -29,10 +35,47 @@ async function startWorld(
 ): Promise<void> {
   try {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio ?? 1, 1.5));
-    await buildWorld(scene);
-    // Static tilted overview until the follow camera lands in step 3.
+    const refs = await buildWorld(scene);
+    // Static tilted overview until the follow camera takes over below.
     camera.position.set(0, 42, 40);
     camera.lookAt(0, 0, 2);
+
+    const player = await spawnPlayer(scene);
+    const controls = setupControls();
+    const prompts = setupPrompts(refs, (name) => {
+      setRiskSection('WORLD TEST: action', [
+        `GO tapped: ${name} (jobs land Monday)`,
+      ]);
+    });
+    let last = performance.now();
+    const tick = (): void => {
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const { move } = controls;
+      const p = player.group.position;
+      p.x += move.x * PLAYER_SPEED * dt;
+      p.z += move.y * PLAYER_SPEED * dt;
+      const lim = TOWN_HALF_EXTENT - 1;
+      p.x = Math.max(-lim, Math.min(lim, p.x));
+      p.z = Math.max(-lim, Math.min(lim, p.z));
+      for (const c of refs.colliders) {
+        const dx = p.x - c.x;
+        const dz = p.z - c.z;
+        const d = Math.hypot(dx, dz);
+        const min = c.r + PLAYER_RADIUS;
+        if (d < min && d > 0.0001) {
+          p.x = c.x + (dx / d) * min;
+          p.z = c.z + (dz / d) * min;
+        }
+      }
+      player.update(dt, move);
+      updateFollowCamera(camera, p, dt);
+      prompts.update(camera, p);
+      requestAnimationFrame(tick);
+    };
+    tick();
+
     reportWorldStats(renderer);
     setInterval(() => reportWorldStats(renderer), 3000);
   } catch (err) {

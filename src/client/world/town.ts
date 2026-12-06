@@ -78,7 +78,11 @@ export interface RobotRoute {
 
 export const TOWN_HALF_EXTENT = 40;
 
-const M = (model: string, offset?: [number, number, number], rotationY = 0): PlacedModel => {
+const M = (
+  model: string,
+  offset?: [number, number, number],
+  rotationY = 0
+): PlacedModel => {
   const placed: PlacedModel = { model, rotationY };
   if (offset !== undefined) placed.offset = offset;
   return placed;

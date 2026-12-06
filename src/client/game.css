@@ -1,3 +1,7 @@
+/* Colony 7 UI tokens + components (design-system is the source of truth) */
+@import '../../design-system/tokens.css';
+@import '../../design-system/components.css';
+
 /* Global resets */
 * {
   box-sizing: border-box;
