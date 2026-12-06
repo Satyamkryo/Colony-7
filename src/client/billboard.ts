@@ -40,34 +40,38 @@ export function pixelate(img: HTMLImageElement | HTMLCanvasElement): {
 };
 export function makeNameTag(username: string, isLive: boolean): THREE.Mesh {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
+  c.width = 512;
+  c.height = 128;
   const ctx = c.getContext('2d');
   if (!ctx) throw new Error('no 2d context');
   ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
   if (typeof ctx.roundRect === 'function') {
     ctx.beginPath();
-    ctx.roundRect(0, 0, c.width, c.height, 32);
+    ctx.roundRect(0, 0, c.width, c.height, 64);
     ctx.fill();
   } else {
     ctx.fillRect(0, 0, c.width, c.height);
   }
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 30px sans-serif';
+  ctx.font = 'bold 60px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+  const label = username;
+  const labelX = isLive ? 296 : 256;
   if (isLive) {
     ctx.fillStyle = '#22c55e';
     ctx.beginPath();
-    ctx.arc(30, 32, 11, 0, Math.PI * 2);
+    ctx.arc(60, 64, 22, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
   }
-  ctx.fillText(username, isLive ? 148 : 128, 34);
+  ctx.strokeText(label, labelX, 68);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, labelX, 68);
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
   const tag = new THREE.Mesh(
-    new THREE.PlaneGeometry(5, 1.25),
+    new THREE.PlaneGeometry(5.5, 1.375),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true })
   );
   return tag;
@@ -82,16 +86,17 @@ export function makeAvatarCard(
   const group = new THREE.Group();
   const aspect = texture.image.width / texture.image.height;
   const height = 7;
+  // Ground-relative layout: feet rest on y=0, tag floats above the head.
   const card = new THREE.Mesh(
     new THREE.PlaneGeometry(height * aspect, height),
     // Clean cut-out: transparency preserved, hard alpha edge, no glow.
     new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5 })
   );
-  card.position.y = 1.2;
+  card.position.y = height / 2 + 0.2;
   group.add(card);
 
   const tag = makeNameTag(username, isLive);
-  tag.position.y = 1.2 + height / 2 + 0.9;
+  tag.position.y = card.position.y + height / 2 + 0.9;
   group.add(tag);
 
   const shadow = new THREE.Mesh(
@@ -103,7 +108,7 @@ export function makeAvatarCard(
     })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -3.4;
+  shadow.position.y = 0.05;
   group.add(shadow);
 
   return group;

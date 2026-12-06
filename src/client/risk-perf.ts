@@ -96,7 +96,7 @@ async function startPerfScene(
       const card = makeAvatarCard(texture, name, i === 0);
       const gx = (i % 5) * 9 - 18 + (Math.random() * 2 - 1);
       const gz = Math.floor(i / 5) * 9 - 13 + (Math.random() * 2 - 1);
-      card.position.set(gx, 0.5, gz);
+      card.position.set(gx, -4.2, gz);
       scene.add(card);
     }
 

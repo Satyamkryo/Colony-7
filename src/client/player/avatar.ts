@@ -16,7 +16,7 @@ import type { MoveVec } from './controls';
 // + slight lean, idle = gentle sway. Moving left mirrors the card with a
 // quick ~150ms paper-flip through zero width.
 
-const CARD_BASE_Y = 1.2;
+const CARD_BASE_Y = 7 / 2 + 0.2;
 const FLIP_MS = 150;
 
 function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {

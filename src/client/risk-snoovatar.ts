@@ -99,7 +99,8 @@ export async function runSnoovatarRiskTest(scene: THREE.Scene): Promise<void> {
       lines.push('RESULT: card withheld (world scene active)');
     } else {
       // Centered in view for the Day-1 shape check (not the final position).
-      card.position.set(0, 0.5, 13);
+      // Group origin is at the feet; the planet-scene ground sits at y=-4.
+      card.position.set(0, -4.2, 13);
       scene.add(card);
       lines.push('RESULT: card visible next to planet');
     }
