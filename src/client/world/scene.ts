@@ -12,6 +12,7 @@ import {
 import { loadModel } from './loader';
 import { MODEL_SCALE } from './models';
 import { setRiskSection } from '../risk-panel';
+import { WORLD_CHUNK } from '../config';
 
 // Phase 2 step 2: builds the town scene from town.ts data.
 // Draw-call budget (< ~150) is met by instancing: placements sharing a
@@ -140,12 +141,16 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
     hemi,
     setLampGlow: () => {},
   };
-  // Model key -> placement matrices.
-  const placements = new Map<string, THREE.Matrix4[]>();
+  // (model key, chunk) -> placement matrices.
+  const placements = new Map<string, { key: string; mats: THREE.Matrix4[] }>();
   const add = (key: string, m: THREE.Matrix4): void => {
-    const list = placements.get(key);
-    if (list) list.push(m);
-    else placements.set(key, [m]);
+    const x = m.elements[12] ?? 0;
+    const z = m.elements[14] ?? 0;
+    const cell = `${Math.floor(x / WORLD_CHUNK)},${Math.floor(z / WORLD_CHUNK)}`;
+    const id = `${key}|${cell}`;
+    const entry = placements.get(id);
+    if (entry) entry.mats.push(m);
+    else placements.set(id, { key, mats: [m] });
   };
 
   for (const b of BUILDINGS) {
@@ -194,11 +199,11 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
     add(BENCH_LEG, placementMatrix(bx + 0.9, 0.28, bz, 0));
   }
 
-  // One InstancedMesh per mesh inside each unique model.
+  // One InstancedMesh per mesh inside each unique model, per chunk.
   const templateCache = new Map<string, { group: THREE.Group; norm: THREE.Matrix4 }>();
   const lampMats: THREE.MeshLambertMaterial[] = [];
   const _m = new THREE.Matrix4();
-  for (const [key, matrices] of placements) {
+  for (const { key, mats } of placements.values()) {
     let t = templateCache.get(key);
     if (!t) {
       const synthetic = key.startsWith('__');
@@ -217,15 +222,15 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
       const inst = new THREE.InstancedMesh(
         o.geometry,
         o.material,
-        matrices.length
+        mats.length
       );
-      matrices.forEach((m, i) => {
+      mats.forEach((m, i) => {
         _m.copy(m).multiply(norm).multiply(o.matrixWorld);
         inst.setMatrixAt(i, _m);
       });
       inst.instanceMatrix.needsUpdate = true;
-      // Single bounds can't cover spread instances; town is always in view.
-      inst.frustumCulled = false;
+      // Bounds cover this chunk's instances only, so culling works per cell.
+      inst.computeBoundingSphere();
       scene.add(inst);
     });
   }
