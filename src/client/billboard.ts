@@ -40,38 +40,39 @@ export function pixelate(img: HTMLImageElement | HTMLCanvasElement): {
 };
 export function makeNameTag(username: string, isLive: boolean): THREE.Mesh {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 128;
+  c.width = 1024;
+  c.height = 256;
   const ctx = c.getContext('2d');
   if (!ctx) throw new Error('no 2d context');
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
   if (typeof ctx.roundRect === 'function') {
     ctx.beginPath();
-    ctx.roundRect(0, 0, c.width, c.height, 64);
+    ctx.roundRect(0, 0, c.width, c.height, 128);
     ctx.fill();
   } else {
     ctx.fillRect(0, 0, c.width, c.height);
   }
-  ctx.font = 'bold 60px sans-serif';
+  ctx.font = 'bold 104px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 16;
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
   const label = username;
-  const labelX = isLive ? 296 : 256;
+  const labelX = isLive ? 592 : 512;
   if (isLive) {
     ctx.fillStyle = '#22c55e';
     ctx.beginPath();
-    ctx.arc(60, 64, 22, 0, Math.PI * 2);
+    ctx.arc(120, 128, 40, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.strokeText(label, labelX, 68);
+  ctx.strokeText(label, labelX, 136);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(label, labelX, 68);
+  ctx.fillText(label, labelX, 136);
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   const tag = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.5, 1.375),
+    new THREE.PlaneGeometry(6.5, 1.625),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true })
   );
   return tag;
