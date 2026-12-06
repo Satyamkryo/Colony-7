@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  AIRLOCKS,
   BENCHES,
   BUILDINGS,
   FLOOR_RADIUS,
@@ -29,6 +30,7 @@ const C_CREAM_500 = 0xc9ad84; // roads, benches
 const C_CREAM_50 = 0xfff8ec; // road centre dashes
 const C_LEAF_500 = 0x4cbf5a; // lawns + grass base
 const C_MARS_RUST = 0xb4532a; // outside the dome
+const C_DOME_RING = 0x8a3b1f; // dome base ring, dark copper
 const C_INK_600 = 0x5b6473; // lamp poles
 const C_SUN_400 = 0xffc93c; // lamp globes
 const C_MARS_SKY = 0xf6b8a0; // fog / background (day)
@@ -76,6 +78,7 @@ const BENCH_TOP = '__bench-top';
 const BENCH_LEG = '__bench-leg';
 const BLOB = '__blob';
 const ROAD = '__road';
+const EDGE = '__edge';
 const DASH = '__dash';
 const LAWN = '__lawn';
 const PAVING = '__paving';
@@ -135,6 +138,9 @@ function syntheticTemplate(key: string): THREE.Group {
   } else if (key === ROAD) {
     // Unit square; instance scale stretches it to length × width.
     g.add(flatMesh(new THREE.PlaneGeometry(1, 1), C_CREAM_500));
+  } else if (key === EDGE) {
+    // Light border strip flanking the avenues, like the reference.
+    g.add(flatMesh(new THREE.PlaneGeometry(1, 1), C_CREAM_100));
   } else if (key === DASH) {
     g.add(flatMesh(new THREE.PlaneGeometry(1, 1), C_CREAM_50));
   } else if (key === LAWN) {
@@ -183,6 +189,14 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = Y_FLOOR;
   scene.add(floor);
+  // Dome base ring: the glass sits in this copper curb.
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(FLOOR_RADIUS - 2, FLOOR_RADIUS + 1.5, 128),
+    new THREE.MeshLambertMaterial({ color: C_DOME_RING })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = Y_FLOOR + 0.005;
+  scene.add(ring);
 
   const refs: WorldRefs = {
     colliders: [],
@@ -218,12 +232,52 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
     if (r.stripe) {
       const dirX = (bx - ax) / len;
       const dirZ = (bz - az) / len;
+      // Light borders both sides + dashes down the middle.
+      const nx = -dirZ;
+      const nz = dirX;
+      for (const side of [-1, 1]) {
+        add(
+          EDGE,
+          placementMatrix(
+            (ax + bx) / 2 + nx * side * (r.w / 2 + 0.5),
+            Y_ROAD,
+            (az + bz) / 2 + nz * side * (r.w / 2 + 0.5),
+            rot,
+            0.7,
+            1,
+            len + r.w
+          )
+        );
+      }
       for (let d = 2; d < len - 2; d += 5) {
         add(
           DASH,
           placementMatrix(ax + dirX * d, Y_DASH, az + dirZ * d, rot, 0.35, 1, 2.2)
         );
       }
+    }
+  }
+
+  // Airlock bays on the dome edge (decor only — outside walk range).
+  for (const bay of AIRLOCKS) {
+    const [ax, az] = bay.pos;
+    const cos = Math.cos(bay.rotationY);
+    const sin = Math.sin(bay.rotationY);
+    const at = (lx: number, lz: number): [number, number] => [
+      ax + lx * cos + lz * sin,
+      az - lx * sin + lz * cos,
+    ];
+    for (const lx of [-3, 0, 3]) {
+      const [fx, fz] = at(lx, 0);
+      add(
+        'models/space-station-kit/balcony-floor-center.glb',
+        placementMatrix(fx, 0, fz, bay.rotationY)
+      );
+      const [rx, rz] = at(lx, 1.4);
+      add(
+        'models/space-station-kit/balcony-rail-center.glb',
+        placementMatrix(rx, 0, rz, bay.rotationY)
+      );
     }
   }
 

@@ -57,6 +57,10 @@ export const MODEL_SCALE: Record<string, number> = {
   'models/space-kit/platform_large.glb': 6,
   'models/space-kit/satelliteDish_large.glb': 6, // ~4.9 m dish
   'models/space-kit/rocks_smallA.glb': 4,
+  'models/space-kit/crater.glb': 10, // ~20 m bowl, verify on device
+  'models/space-kit/craterLarge.glb': 14, // ~30 m bowl, verify on device
+  'models/space-kit/rock_largeA.glb': 4,
+  'models/space-kit/rock_largeB.glb': 4,
   'models/space-kit/rover.glb': 6,
 
   // Kenney Space Station Kit (furniture scale)

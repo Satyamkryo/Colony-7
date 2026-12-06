@@ -424,7 +424,9 @@ export const BUILDINGS: Building[] = [
   {
     id: 'landing-pad',
     name: 'Landing Pad',
-    pos: [72, 62],
+    // Outside the dome, south. Decor only until the rocket cutscene lands:
+    // unreachable on foot, so no prompt and no collider.
+    pos: [40, 168],
     rotationY: 0,
     models: [
       M('models/space-kit/platform_large.glb'),
@@ -436,9 +438,8 @@ export const BUILDINGS: Building[] = [
       M('models/space-kit/rocket_topA.glb', [0, 11, 0]),
       M('models/space-kit/satelliteDish_large.glb', [11, 0, 4]),
     ],
-    prompt: { dx: -11, dz: 0, radius: 5 },
-    collision: { kind: 'circle', r: 9 },
-    blockers: [{ dx: 11, dz: 4, r: 2 }],
+    prompt: { dx: 0, dz: 0, radius: 0 },
+    collision: { kind: 'circle', r: 0 },
   },
   {
     id: 'viewing-deck',
@@ -469,9 +470,10 @@ const SPUR_W = 4.5;
 const RING = 48;
 
 export const ROADS: RoadSeg[] = [
-  // North–south avenue: life support → plaza → viewing deck.
+  // North–south avenue: life support → plaza → viewing deck → dome edge.
   { a: [0, -59], b: [0, -PLAZA.r + 1], w: AVENUE_W, stripe: true },
   { a: [0, PLAZA.r - 1], b: [0, 87], w: AVENUE_W, stripe: true },
+  { a: [0, 87], b: [0, 138], w: AVENUE_W },
   // East–west avenue across the plaza.
   { a: [-80, 0], b: [-PLAZA.r + 1, 0], w: AVENUE_W, stripe: true },
   { a: [PLAZA.r - 1, 0], b: [80, 0], w: AVENUE_W, stripe: true },
@@ -491,7 +493,36 @@ export const ROADS: RoadSeg[] = [
   { a: [-36, RING], b: [-36, 58], w: SPUR_W }, // greenhouse
   { a: [40, RING], b: [40, 58], w: SPUR_W }, // cargo bay
   { a: [0, 32], b: [-17, 32], w: SPUR_W }, // med bay
+  // Radial spurs from the ring road out to each airlock bay.
+  { a: [Math.cos(2.62) * RING, Math.sin(2.62) * RING], b: [Math.cos(2.62) * 128, Math.sin(2.62) * 128], w: SPUR_W },
+  { a: [Math.cos(3.58) * RING, Math.sin(3.58) * RING], b: [Math.cos(3.58) * 128, Math.sin(3.58) * 128], w: SPUR_W },
+  { a: [Math.cos(4.54) * RING, Math.sin(4.54) * RING], b: [Math.cos(4.54) * 128, Math.sin(4.54) * 128], w: SPUR_W },
+  { a: [Math.cos(5.5) * RING, Math.sin(5.5) * RING], b: [Math.cos(5.5) * 128, Math.sin(5.5) * 128], w: SPUR_W },
+  { a: [Math.cos(0.17) * RING, Math.sin(0.17) * RING], b: [Math.cos(0.17) * 128, Math.sin(0.17) * 128], w: SPUR_W },
 ];
+
+// ── Airlock bays (dome edge, viewing-deck pattern, decor only) ──────
+// Five bays; the south sector stays open for the rocket landing pad.
+export interface Airlock {
+  pos: [number, number];
+  rotationY: number;
+}
+
+function buildAirlocks(): Airlock[] {
+  const out: Airlock[] = [];
+  // Degrees → radians. South (+z) is 90°; keep 55°–125° clear for rockets.
+  for (const deg of [150, 205, 260, 315, 10]) {
+    const a = (deg * PI) / 180;
+    out.push({
+      pos: [Math.cos(a) * 132, Math.sin(a) * 132],
+      // Local +z (rails) faces outward, local +x runs tangent to the ring.
+      rotationY: PI / 2 - a,
+    });
+  }
+  return out;
+}
+
+export const AIRLOCKS: Airlock[] = buildAirlocks();
 
 // ── Lawns (grass patches) ───────────────────────────────────────
 export const LAWNS: Disc[] = [
@@ -657,13 +688,12 @@ function buildGreenery(): Scatter[] {
     const z = Math.sin(a) * d;
     if (!isClear(x, z, 1) || !free(x, z, 0.6)) continue;
     const roll = rand();
-    if (roll < 0.55) put('models/nature-kit/grass_leafs.glb', x, z, 0.4, 0.8 + rand() * 0.6);
-    else if (roll < 0.8) put('models/nature-kit/plant_bushSmall.glb', x, z, 0.8, 0.9 + rand() * 0.4);
-    else if (roll < 0.92) put('models/nature-kit/rock_smallA.glb', x, z, 0.6, 0.8 + rand() * 0.6);
+    if (roll < 0.6) put('models/nature-kit/grass_leafs.glb', x, z, 0.4, 0.8 + rand() * 0.6);
+    else if (roll < 0.85) put('models/nature-kit/plant_bushSmall.glb', x, z, 0.8, 0.9 + rand() * 0.4);
     else put('models/nature-kit/plant_bushLarge.glb', x, z, 1, 0.9 + rand() * 0.3);
   }
 
-  // Tree belt beyond the walkable edge; gap in front of the viewing deck.
+  // Tree belt beyond the walkable edge; gaps for deck view + rocket pad.
   for (let i = 0; i < 420; i++) {
     const a = rand() * PI * 2;
     // Deck looks south (+z): leave its view open.
@@ -680,10 +710,29 @@ function buildGreenery(): Scatter[] {
   // Comms dishes behind the utility row.
   put('models/space-kit/satelliteDish_large.glb', -16, -80, 2.5, 1, 2);
   put('models/space-kit/satelliteDish_large.glb', 16, -80, 2.5, 1, 2);
-  // A few big boulders as landmarks.
-  put('models/quaternius/Rock_1.glb', -80, 12, 2, 1, 1.6);
-  put('models/quaternius/Rock_2.glb', 80, 28, 2, 1, 1.4);
-  put('models/quaternius/Rock_1.glb', 60, -72, 2, 1.2, 1.8);
+  // Outside Mars.
+  put('models/space-kit/craterLarge.glb', 150, 60, 14, 1);
+  put('models/space-kit/crater.glb', -170, -40, 9, 1);
+  put('models/space-kit/crater.glb', 90, 205, 9, 1);
+  put('models/space-kit/craterLarge.glb', -120, 185, 13, 1);
+  put('models/space-kit/crater.glb', 200, -120, 9, 1);
+  const OUT_ROCKS = [
+    'models/space-kit/rock_largeA.glb',
+    'models/space-kit/rock_largeB.glb',
+    'models/quaternius/Rock_1.glb',
+    'models/quaternius/Rock_2.glb',
+  ];
+  for (let i = 0; i < 60; i++) {
+    const a = rand() * PI * 2;
+    const d = 152 + Math.sqrt(rand()) * 90;
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    if (!free(x, z, 2.5)) continue;
+    const m = pick(rand, OUT_ROCKS);
+    // Big ejecta blocks near crater rims, pebbles elsewhere.
+    const s = rand() < 0.25 ? 1.5 + rand() * 1.5 : 0.5 + rand() * 0.8;
+    put(m, x, z, 2, s);
+  }
 
   return out;
 }
@@ -693,23 +742,30 @@ export const GREENERY: Scatter[] = buildGreenery();
 // ── Lamps ───────────────────────────────────────────────────────
 function buildLamps(): LampPost[] {
   const out: LampPost[] = [];
+  const push = (x: number, z: number): void => {
+    // Never on a road, inside a building, or on a prompt spot.
+    if (isClear(x, z, 1.5)) out.push({ pos: [x, z] });
+  };
   // Avenues: both sides every 16 m.
   for (let t = -80; t <= 86; t += 16) {
     for (const side of [-1, 1]) {
       const off = side * (AVENUE_W / 2 + 1.2);
-      if (Math.abs(t) > PLAZA.r + 2 && t > -58) out.push({ pos: [off, t] });
-      if (Math.abs(t) > PLAZA.r + 2 && Math.abs(t) <= 80) out.push({ pos: [t, off] });
+      if (Math.abs(t) > PLAZA.r + 2 && t > -58) push(off, t);
+      if (Math.abs(t) > PLAZA.r + 2 && Math.abs(t) <= 80) push(t, off);
     }
   }
   // Ring road: inner side every 24 m.
   for (let t = -RING + 12; t <= RING - 12; t += 24) {
     const inset = RING - RING_W / 2 - 1.2;
-    out.push({ pos: [t, -inset] }, { pos: [t, inset] }, { pos: [-inset, t] }, { pos: [inset, t] });
+    push(t, -inset);
+    push(t, inset);
+    push(-inset, t);
+    push(inset, t);
   }
   // Plaza ring.
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * PI * 2 + PI / 8;
-    out.push({ pos: [Math.cos(a) * (PLAZA.r - 1.5), Math.sin(a) * (PLAZA.r - 1.5)] });
+    push(Math.cos(a) * (PLAZA.r - 1.5), Math.sin(a) * (PLAZA.r - 1.5));
   }
   return out;
 }
@@ -719,22 +775,24 @@ export const LAMPS: LampPost[] = buildLamps();
 // ── Benches (code-built, decorative, no collision) ──────────────
 function buildBenches(): Bench[] {
   const out: Bench[] = [];
+  const push = (x: number, z: number, rotationY: number): void => {
+    if (isClear(x, z, 1.2)) out.push({ pos: [x, z], rotationY });
+  };
   // Plaza: eight benches facing the centre, off the avenue lines.
   for (const deg of [30, 60, 120, 150, 210, 240, 300, 330]) {
     const a = (deg * PI) / 180;
     const r = PLAZA.r - 6;
     // Seat runs tangent to the circle, facing inward.
-    out.push({ pos: [Math.cos(a) * r, Math.sin(a) * r], rotationY: -a + PI / 2 });
+    push(Math.cos(a) * r, Math.sin(a) * r, -a + PI / 2);
   }
-  // Park benches.
-  out.push(
-    { pos: [-25, -21], rotationY: 0 },
-    { pos: [25, -21], rotationY: 0 },
-    { pos: [25, 22], rotationY: 0 },
-    { pos: [-14, 41], rotationY: PI / 2 }
-  );
+  // Garden benches.
+  push(-25, -21, 0);
+  push(25, -21, 0);
+  push(25, 22, 0);
+  push(-14, 41, PI / 2);
   // Viewing deck benches looking out.
-  out.push({ pos: [-4, 86], rotationY: 0 }, { pos: [4, 86], rotationY: 0 });
+  push(-4, 86, 0);
+  push(4, 86, 0);
   return out;
 }
 
