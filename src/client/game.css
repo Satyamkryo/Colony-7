@@ -212,6 +212,19 @@ body {
   pointer-events: none;
 }
 
+/* Action prompt bubble: pin sizes so phone webviews can't inflate them. */
+.c7 .c7-prompt {
+  max-width: 78vw;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.c7 .c7-prompt__text {
+  font-size: 18px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
 #c7-board-hud > * {
   pointer-events: auto;
 }

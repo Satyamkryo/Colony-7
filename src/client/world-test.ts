@@ -113,8 +113,13 @@ async function startWorld(
       return `${fmtSol(now)} (${phase}, server time) · Δ${serverDelta}ms`;
     };
     const prompts = setupPrompts(refs, (name) => {
+      const nameEl = document.querySelector('[data-name]');
+      const size = nameEl
+        ? window.getComputedStyle(nameEl).fontSize
+        : 'unknown';
       setRiskSection('WORLD TEST: action', [
         `GO tapped: ${name} (jobs land Monday)`,
+        `bubble name computed size: ${size}`,
       ]);
     });
     let last = performance.now();
