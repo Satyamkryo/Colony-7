@@ -191,6 +191,23 @@ body {
   font-weight: 800;
 }
 
+/* WORLD TEST toggle (temporary scaffolding, Phase 2 step 2) */
+#risk-world-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 88px;
+  z-index: 10;
+  min-width: 96px;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: #f5d76e;
+  color: #082f2e;
+  border: 3px solid #082f2e;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
 /* RISK TEST 1 verdict panel (temporary scaffolding) */
 #risk-panel {
   position: fixed;

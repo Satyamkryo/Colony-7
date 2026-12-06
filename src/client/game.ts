@@ -8,6 +8,7 @@ import {
 import { runSnoovatarRiskTest } from './risk-snoovatar';
 import { runRedisRiskTest } from './risk-redis';
 import { setupPerfTest } from './risk-perf';
+import { setupWorldTest } from './world-test';
 
 const titleElement = document.getElementById('title') as HTMLHeadingElement;
 const counterValueElement = document.getElementById(
@@ -185,4 +186,5 @@ void fetchInitialCount();
 void runSnoovatarRiskTest(scene);
 void runRedisRiskTest();
 setupPerfTest(scene, renderer);
+setupWorldTest(scene, renderer, camera);
 animate();
