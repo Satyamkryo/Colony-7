@@ -32,6 +32,7 @@ export const MODEL_SCALE: Record<string, number> = {
   'models/quaternius/House_OpenBack.glb': 1.5,
   'models/quaternius/House_Single.glb': 1.5,
   'models/quaternius/GeodesicDome.glb': 1.1, // ~9.4 m dome
+  'models/quaternius/Roof_Antenna.glb': 1.8, // matches Building_L
   'models/quaternius/Roof_Radar.glb': 1.8, // matches Building_L
   'models/quaternius/Roof_VentL.glb': 1.8, // matches House_Long
   'models/quaternius/Roof_VentR.glb': 1.8,
@@ -44,6 +45,7 @@ export const MODEL_SCALE: Record<string, number> = {
 
   // Kenney Space Kit (1 source unit ≈ 1 tile)
   'models/space-kit/hangar_largeA.glb': 6, // 12 × 18 m, 6 m tall
+  'models/space-kit/hangar_roundB.glb': 5, // round tower mass, verify on device
   'models/space-kit/hangar_smallA.glb': 6, // 12 × 12 m
   'models/space-kit/hangar_roundGlass.glb': 5, // 16 × 14 m greenhouse
   'models/space-kit/machine_barrel.glb': 3.5,

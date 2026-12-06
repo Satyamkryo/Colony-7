@@ -323,7 +323,7 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
 export function reportWorldStats(renderer: THREE.WebGLRenderer, extra: string[] = []): void {
   const info = renderer.info.render;
   setRiskSection(SECTION, [
-    `placed: 16 buildings, ${ROADS.length} roads, ${GREENERY.length} scatter, ${LAMPS.length} lamps`,
+    `placed: ${BUILDINGS.length} buildings, ${ROADS.length} roads, ${GREENERY.length} scatter, ${LAMPS.length} lamps`,
     `draw calls: ${info.calls}, triangles: ${info.triangles}`,
     `pixelRatio: ${renderer.getPixelRatio()} (capped 1.5 in world scene)`,
     ...extra,

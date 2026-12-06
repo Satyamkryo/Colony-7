@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { buildWorld, reportWorldStats } from './world/scene';
 import { attachSky } from './world/sky';
-import { TOWN_RADIUS } from './world/town';
+import { spawnMover } from './world/movers';
+import { ROVER_LOOP, TOWN_RADIUS } from './world/town';
 import { CAM_FAR, CAM_FOV, CAM_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
@@ -105,6 +106,7 @@ async function startWorld(
     });
     snapFollowCamera(camera, player.group.position);
     const controls = setupControls();
+    const rover = await spawnMover(scene, 'models/space-kit/rover.glb', ROVER_LOOP, 6);
     setupBoard(() => wallet.credits);
     const updateSky = attachSky(scene, refs);
     const clockLine = (): string => {
@@ -150,6 +152,7 @@ async function startWorld(
         }
       }
       player.update(dt, move);
+      rover.update(dt);
       updateFollowCamera(camera, p, dt);
       prompts.update(camera, p);
       requestAnimationFrame(tick);

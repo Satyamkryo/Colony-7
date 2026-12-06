@@ -28,9 +28,13 @@ export type BuildingId =
   | 'hab-b'
   | 'hab-c'
   | 'hab-d'
+  | 'hab-e'
+  | 'hab-f'
+  | 'hab-g'
   | 'cafe'
   | 'med-bay'
   | 'storage'
+  | 'landing-pad'
   | 'viewing-deck';
 
 export interface PlacedModel {
@@ -134,10 +138,13 @@ export const BUILDINGS: Building[] = [
     rotationY: 0,
     models: [
       M('models/quaternius/Building_L.glb'),
-      // Sits on the corner block the radar was modelled for.
-      M('models/quaternius/Roof_Radar.glb', [-3.6, 7.3, 4.0]),
+      // Round side-tower + antenna crown so it reads as HQ, not a block.
+      M('models/space-kit/hangar_roundB.glb', [8.5, 0, -2]),
+      M('models/quaternius/Roof_Antenna.glb', [8.5, 9, -2]),
+      M('models/space-kit/hangar_roundGlass.glb', [0, 7.8, -1]),
       // Town Board screen facing the plaza.
       M('models/space-station-kit/display-wall-wide.glb', [0, 0, 9.5]),
+      M('models/space-kit/satelliteDish_large.glb', [9.5, 0, 5]),
     ],
     prompt: { dx: 0, dz: 13, radius: 5 },
     collision: { kind: 'circle', r: 8 },
@@ -179,9 +186,13 @@ export const BUILDINGS: Building[] = [
       M('models/space-kit/machine_generatorLarge.glb', [0, 0, 5]),
       M('models/space-kit/pipe_straight.glb', [-4, 0, 5], PI / 2),
       M('models/space-kit/pipe_corner.glb', [4, 0, 5]),
+      // Tank farm annex.
+      M('models/space-kit/machine_barrelLarge.glb', [-9, 0, 4]),
+      M('models/space-kit/machine_barrelLarge.glb', [9, 0, 4]),
+      M('models/space-kit/pipe_straight.glb', [0, 0, 9], PI / 2),
     ],
     prompt: { dx: 0, dz: 11, radius: 5 },
-    collision: { kind: 'circle', r: 9 },
+    collision: { kind: 'circle', r: 10 },
   },
   {
     id: 'life-support',
@@ -236,6 +247,24 @@ export const BUILDINGS: Building[] = [
     prompt: { dx: 6, dz: 0, radius: 4 },
     collision: { kind: 'circle', r: 4.5 },
   },
+  {
+    id: 'hab-e',
+    name: 'Hab Pod E',
+    pos: [-64, 42],
+    rotationY: PI / 2,
+    models: [M('models/quaternius/House_Cylinder.glb')],
+    prompt: { dx: 6, dz: 0, radius: 4 },
+    collision: { kind: 'circle', r: 4.5 },
+  },
+  {
+    id: 'hab-f',
+    name: 'Hab Pod F',
+    pos: [-84, -34],
+    rotationY: PI / 4,
+    models: [M('models/quaternius/House_Single.glb')],
+    prompt: { dx: 4, dz: 4, radius: 4 },
+    collision: { kind: 'circle', r: 4.5 },
+  },
 
   // ── East ──────────────────────────────────────────────────────
   {
@@ -263,6 +292,15 @@ export const BUILDINGS: Building[] = [
     rotationY: -PI / 2,
     models: [M('models/quaternius/House_Single.glb')],
     prompt: { dx: -5.5, dz: 0, radius: 4 },
+    collision: { kind: 'circle', r: 4.5 },
+  },
+  {
+    id: 'hab-g',
+    name: 'Hab Pod G',
+    pos: [78, 4],
+    rotationY: -PI / 2,
+    models: [M('models/quaternius/House_Cylinder.glb')],
+    prompt: { dx: -6, dz: 0, radius: 4 },
     collision: { kind: 'circle', r: 4.5 },
   },
   {
@@ -310,9 +348,15 @@ export const BUILDINGS: Building[] = [
       M('models/nature-kit/crops_wheatStageB.glb', [0, 0, -10]),
       M('models/nature-kit/crops_cornStageC.glb', [3.2, 0, -10]),
       M('models/nature-kit/crops_cornStageC.glb', [4.8, 0, -10]),
+      // Second glasshouse + wheat rows (food = life-support story).
+      M('models/space-kit/hangar_roundGlass.glb', [17, 0, 2]),
+      M('models/nature-kit/crops_dirtRow.glb', [13, 0, -10]),
+      M('models/nature-kit/crops_dirtRow.glb', [21, 0, -10]),
+      M('models/nature-kit/crops_wheatStageB.glb', [13, 0, -10]),
+      M('models/nature-kit/crops_wheatStageB.glb', [21, 0, -10]),
     ],
     prompt: { dx: 8, dz: -11, radius: 5 },
-    collision: { kind: 'circle', r: 8.5 },
+    collision: { kind: 'circle', r: 11 },
   },
   {
     id: 'cargo-bay',
@@ -326,9 +370,30 @@ export const BUILDINGS: Building[] = [
       M('models/quaternius/Pickup_Crate.glb', [-6.6, 0, 7.6], PI / 9),
       M('models/space-station-kit/container-wide.glb', [8, 0, 7]),
       M('models/space-station-kit/container-tall.glb', [9.6, 0, 7]),
+      // Overflow stacks for rocket crates.
+      M('models/space-station-kit/container-flat.glb', [-9, 0, -6]),
+      M('models/space-station-kit/container-wide.glb', [9.5, 0, -6]),
     ],
     prompt: { dx: 0, dz: -12, radius: 5 },
-    collision: { kind: 'circle', r: 10 },
+    collision: { kind: 'circle', r: 11 },
+  },
+  {
+    id: 'landing-pad',
+    name: 'Landing Pad',
+    pos: [72, 62],
+    rotationY: 0,
+    models: [
+      M('models/space-kit/platform_large.glb'),
+      // Parked rocket, stacked parts (offsets are guesses — verify on device).
+      M('models/space-kit/rocket_baseA.glb', [0, 0.5, 0]),
+      M('models/space-kit/rocket_sidesA.glb', [0, 4, 0]),
+      M('models/space-kit/rocket_fuelA.glb', [0, 7.5, 0]),
+      M('models/space-kit/rocket_finsA.glb', [0, 2, 0]),
+      M('models/space-kit/rocket_topA.glb', [0, 11, 0]),
+      M('models/space-kit/satelliteDish_large.glb', [11, 0, 4]),
+    ],
+    prompt: { dx: -11, dz: 0, radius: 5 },
+    collision: { kind: 'circle', r: 9 },
   },
   {
     id: 'viewing-deck',
@@ -385,19 +450,13 @@ export const ROADS: RoadSeg[] = [
 
 // ── Lawns (grass patches) ───────────────────────────────────────
 export const LAWNS: Disc[] = [
-  // Four parks between the avenues and the ring.
+  // Parks between the avenues and the ring.
   { pos: [-25, -30], r: 12 },
-  { pos: [25, -30], r: 12 },
-  { pos: [25, 31], r: 12 },
   { pos: [-25, 33], r: 13 },
   // Plaza flower beds.
   { pos: [-14, -12], r: 3 },
   { pos: [14, -12], r: 3 },
-  { pos: [-10, 11], r: 3 },
-  { pos: [10, 11], r: 3 },
   // Green strips in the outer districts.
-  { pos: [-70, -40], r: 10 },
-  { pos: [70, -44], r: 10 },
   { pos: [-66, 46], r: 11 },
   { pos: [0, -82], r: 9 },
   { pos: [-14, 70], r: 8 },
@@ -644,6 +703,14 @@ export const ROBOT_ROUTES: RobotRoute[] = [
   { id: 'bot-3', waypoints: [[-56, -14], [-RING, -14], [-RING, 22], [-55, 22]] },
   { id: 'bot-4', waypoints: [[40, 57], [40, RING], [RING, 44], [60, 44]] },
   { id: 'bot-5', waypoints: [[-36, 57], [-36, RING], [0, RING], [0, 80]] },
+];
+
+/** Solo cargo rover loop: the ring road, cosmetic only (no jobs yet). */
+export const ROVER_LOOP: [number, number][] = [
+  [-RING, -RING],
+  [RING, -RING],
+  [RING, RING],
+  [-RING, RING],
 ];
 
 export function promptWorldPos(b: Building): [number, number] {
