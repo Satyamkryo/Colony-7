@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WorldRefs } from '../world/scene';
+import { PROMPT_BUBBLE_Y } from '../config';
 
 // Interaction prompts (permanent game code).
 // Nearest prompt in range wins: a c7-prompt bubble floats over the building
@@ -78,7 +79,8 @@ export function setupPrompts(
     const p = refs.prompts[best];
     if (!p) return;
     if (nameEl) nameEl.textContent = p.building.name;
-    _v.set(p.building.pos[0], 7, p.building.pos[1]).project(camera);
+    // Float over the prompt spot (big buildings can be off-screen at this zoom).
+    _v.set(p.x, PROMPT_BUBBLE_Y, p.z).project(camera);
     if (_v.z > 1) {
       bubble.style.display = 'none';
     } else {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { loadColonistBase, recolorColonist, suitFor } from '../colonist';
 import { makeAvatarCard, pixelate } from '../billboard';
 import type { MoveVec } from './controls';
+import { AVATAR_HEIGHT } from '../config';
 
 // Colony 7 player avatar (permanent game code).
 // Identity resolves at spawn: snoovatar URL (re-checked every game open by
@@ -16,7 +17,8 @@ import type { MoveVec } from './controls';
 // + slight lean, idle = gentle sway. Moving left mirrors the card with a
 // quick ~150ms paper-flip through zero width.
 
-const CARD_BASE_Y = 7 / 2 + 0.2;
+const CARD_ART_HEIGHT = 7;
+const CARD_BASE_Y = CARD_ART_HEIGHT / 2 + 0.2;
 const FLIP_MS = 150;
 
 function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
@@ -68,6 +70,8 @@ export async function spawnPlayer(
   // Player blob shadow travels with the card (not part of town instancing).
   const group = new THREE.Group();
   const inner = card;
+  // Card art is built 7 units tall; scale the whole card + tag to real size.
+  inner.scale.setScalar(AVATAR_HEIGHT / CARD_ART_HEIGHT);
   group.add(inner);
   group.position.set(0, 0, 10);
   scene.add(group);
