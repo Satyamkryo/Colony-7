@@ -2,17 +2,19 @@ import * as THREE from 'three';
 import {
   BENCHES,
   BUILDINGS,
+  FLOOR_RADIUS,
   GREENERY,
   LAMPS,
+  LAWNS,
+  PLAZA,
   ROADS,
-  TOWN_HALF_EXTENT,
   promptWorldPos,
   type Building,
 } from './town';
+import { MODEL_SCALE, blobRadiusFor } from './models';
 import { loadModel } from './loader';
-import { MODEL_SCALE } from './models';
 import { setRiskSection } from '../risk-panel';
-import { WORLD_CHUNK } from '../config';
+import { FOG_FAR, FOG_NEAR, WORLD_CHUNK } from '../config';
 
 // Phase 2 step 2: builds the town scene from town.ts data.
 // Draw-call budget (< ~150) is met by instancing: placements sharing a
@@ -20,6 +22,25 @@ import { WORLD_CHUNK } from '../config';
 // Returns colliders + prompt spots for step 3 (player + interaction).
 
 const SECTION = 'WORLD TEST: town scene';
+
+// Design-system palette (tokens.json).
+const C_CREAM_100 = 0xf6ead6; // plaza paving
+const C_CREAM_300 = 0xe6d2b3; // town floor
+const C_CREAM_500 = 0xc9ad84; // roads, benches
+const C_CREAM_50 = 0xfff8ec; // road centre dashes
+const C_LEAF_500 = 0x4cbf5a; // lawns
+const C_MARS_RUST = 0xb4532a; // outside the dome
+const C_INK_600 = 0x5b6473; // lamp poles
+const C_SUN_400 = 0xffc93c; // lamp globes
+const C_MARS_SKY = 0xf6b8a0; // fog / background (day)
+
+// Ground layer heights (avoid z-fighting).
+const Y_FLOOR = 0.01;
+const Y_LAWN = 0.02;
+const Y_ROAD = 0.03;
+const Y_PLAZA = 0.04;
+const Y_DASH = 0.05;
+const Y_BLOB = 0.06;
 
 export interface WorldRefs {
   colliders: { x: number; z: number; r: number }[];
@@ -39,11 +60,13 @@ function placementMatrix(
   y: number,
   z: number,
   rotationY: number,
-  s = 1
+  sx = 1,
+  sy = sx,
+  sz = sx
 ): THREE.Matrix4 {
   _pos.set(x, y, z);
   _quat.setFromAxisAngle(_up, rotationY);
-  _scale.set(s, s, s);
+  _scale.set(sx, sy, sz);
   return new THREE.Matrix4().compose(_pos, _quat, _scale);
 }
 
@@ -53,23 +76,33 @@ const LAMP_GLOBE = '__lamp-globe';
 const BENCH_TOP = '__bench-top';
 const BENCH_LEG = '__bench-leg';
 const BLOB = '__blob';
+const ROAD = '__road';
+const DASH = '__dash';
+const LAWN = '__lawn';
+const PAVING = '__paving';
+
+function flatMesh(geo: THREE.BufferGeometry, color: number): THREE.Mesh {
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+  m.rotation.x = -Math.PI / 2;
+  return m;
+}
 
 function syntheticTemplate(key: string): THREE.Group {
   const g = new THREE.Group();
   if (key === LAMP_POLE) {
     g.add(
       new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.16, 3.4, 8),
-        new THREE.MeshLambertMaterial({ color: 0x5b6473 })
+        new THREE.CylinderGeometry(0.1, 0.14, 4, 8),
+        new THREE.MeshLambertMaterial({ color: C_INK_600 })
       )
     );
   } else if (key === LAMP_GLOBE) {
     g.add(
       new THREE.Mesh(
-        new THREE.SphereGeometry(0.45, 12, 12),
+        new THREE.SphereGeometry(0.35, 12, 12),
         new THREE.MeshLambertMaterial({
-          color: 0xffc93c,
-          emissive: 0xffc93c,
+          color: C_SUN_400,
+          emissive: C_SUN_400,
           emissiveIntensity: 0.9,
         })
       )
@@ -77,15 +110,15 @@ function syntheticTemplate(key: string): THREE.Group {
   } else if (key === BENCH_TOP) {
     g.add(
       new THREE.Mesh(
-        new THREE.BoxGeometry(2.2, 0.18, 0.7),
-        new THREE.MeshLambertMaterial({ color: 0xc9ad84 })
+        new THREE.BoxGeometry(2, 0.12, 0.6),
+        new THREE.MeshLambertMaterial({ color: C_CREAM_500 })
       )
     );
   } else if (key === BENCH_LEG) {
     g.add(
       new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.55, 0.7),
-        new THREE.MeshLambertMaterial({ color: 0xc9ad84 })
+        new THREE.BoxGeometry(0.14, 0.45, 0.6),
+        new THREE.MeshLambertMaterial({ color: C_INK_600 })
       )
     );
   } else if (key === BLOB) {
@@ -94,12 +127,21 @@ function syntheticTemplate(key: string): THREE.Group {
       new THREE.MeshBasicMaterial({
         color: 0x000000,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.22,
         depthWrite: false,
       })
     );
     m.rotation.x = -Math.PI / 2;
     g.add(m);
+  } else if (key === ROAD) {
+    // Unit square; instance scale stretches it to length × width.
+    g.add(flatMesh(new THREE.PlaneGeometry(1, 1), C_CREAM_500));
+  } else if (key === DASH) {
+    g.add(flatMesh(new THREE.PlaneGeometry(1, 1), C_CREAM_50));
+  } else if (key === LAWN) {
+    g.add(flatMesh(new THREE.CircleGeometry(1, 40), C_LEAF_500));
+  } else if (key === PAVING) {
+    g.add(flatMesh(new THREE.CircleGeometry(1, 64), C_CREAM_100));
   }
   return g;
 }
@@ -118,21 +160,30 @@ function normaliseMatrix(template: THREE.Object3D, key: string): THREE.Matrix4 {
 export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
   setRiskSection(SECTION, ['loading models…']);
   scene.clear();
-  scene.background = new THREE.Color(0xf6b8a0);
+  scene.background = new THREE.Color(C_MARS_SKY);
+  // Fog doubles as the sky: fades the far ground so the edge never shows.
+  scene.fog = new THREE.Fog(C_MARS_SKY, FOG_NEAR, FOG_FAR);
 
-  const hemi = new THREE.HemisphereLight(0xfff8ec, 0xb4532a, 0.85);
+  const hemi = new THREE.HemisphereLight(0xfff8ec, C_MARS_RUST, 0.85);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe0b3, 1.6);
   sun.position.set(20, 30, 10);
   scene.add(sun);
 
-  const groundSize = TOWN_HALF_EXTENT * 2 + 30;
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(groundSize, groundSize),
-    new THREE.MeshLambertMaterial({ color: 0xc98a5a })
+  // Mars outside (rust), then the cream town floor on top.
+  const outside = new THREE.Mesh(
+    new THREE.PlaneGeometry(FLOOR_RADIUS * 8, FLOOR_RADIUS * 8),
+    new THREE.MeshLambertMaterial({ color: C_MARS_RUST })
   );
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
+  outside.rotation.x = -Math.PI / 2;
+  scene.add(outside);
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(FLOOR_RADIUS, 96),
+    new THREE.MeshLambertMaterial({ color: C_CREAM_300 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = Y_FLOOR;
+  scene.add(floor);
 
   const refs: WorldRefs = {
     colliders: [],
@@ -153,6 +204,33 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
     else placements.set(id, { key, mats: [m] });
   };
 
+  // Ground layers.
+  add(PAVING, placementMatrix(PLAZA.pos[0], Y_PLAZA, PLAZA.pos[1], 0, PLAZA.r));
+  for (const lawn of LAWNS) {
+    add(LAWN, placementMatrix(lawn.pos[0], Y_LAWN, lawn.pos[1], 0, lawn.r));
+  }
+  for (const r of ROADS) {
+    const [ax, az] = r.a;
+    const [bx, bz] = r.b;
+    const len = Math.hypot(bx - ax, bz - az);
+    const rot = Math.atan2(bx - ax, bz - az);
+    // Extend by half the width so joins and corners close up.
+    add(
+      ROAD,
+      placementMatrix((ax + bx) / 2, Y_ROAD, (az + bz) / 2, rot, r.w, 1, len + r.w)
+    );
+    if (r.stripe) {
+      const dirX = (bx - ax) / len;
+      const dirZ = (bz - az) / len;
+      for (let d = 2; d < len - 2; d += 5) {
+        add(
+          DASH,
+          placementMatrix(ax + dirX * d, Y_DASH, az + dirZ * d, rot, 0.35, 1, 2.2)
+        );
+      }
+    }
+  }
+
   for (const b of BUILDINGS) {
     const [bx, bz] = b.pos;
     const cos = Math.cos(b.rotationY);
@@ -169,34 +247,34 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
         )
       );
     }
-    add(BLOB, placementMatrix(bx, 0.02, bz, 0, b.collision.r + 0.8));
-    refs.colliders.push({ x: bx, z: bz, r: b.collision.r });
+    // Buildings sit flat on the ground: no blob (big dark discs read as holes).
+    if (b.collision.r > 0) refs.colliders.push({ x: bx, z: bz, r: b.collision.r });
     const [px, pz] = promptWorldPos(b);
     refs.prompts.push({ building: b, x: px, z: pz, radius: b.prompt.radius });
   }
 
-  for (const r of ROADS) {
-    add(r.model, placementMatrix(r.pos[0], 0.01, r.pos[1], r.rotationY));
-  }
-
   for (const s of GREENERY) {
-    add(
-      s.model,
-      placementMatrix(s.pos[0], 0, s.pos[1], s.rotationY, s.s ?? 1)
-    );
-    add(BLOB, placementMatrix(s.pos[0], 0.02, s.pos[1], 0, 0.9));
+    const scale = s.s ?? 1;
+    add(s.model, placementMatrix(s.pos[0], 0, s.pos[1], s.rotationY, scale));
+    const blob = blobRadiusFor(s.model) * scale;
+    if (blob > 0) add(BLOB, placementMatrix(s.pos[0], Y_BLOB, s.pos[1], 0, blob));
+    if (s.solid !== undefined) refs.colliders.push({ x: s.pos[0], z: s.pos[1], r: s.solid });
   }
 
   for (const lamp of LAMPS) {
-    add(LAMP_POLE, placementMatrix(lamp.pos[0], 1.7, lamp.pos[1], 0));
-    add(LAMP_GLOBE, placementMatrix(lamp.pos[0], 3.6, lamp.pos[1], 0));
-    add(BLOB, placementMatrix(lamp.pos[0], 0.02, lamp.pos[1], 0, 0.5));
+    add(LAMP_POLE, placementMatrix(lamp.pos[0], 2, lamp.pos[1], 0));
+    add(LAMP_GLOBE, placementMatrix(lamp.pos[0], 4.2, lamp.pos[1], 0));
+    add(BLOB, placementMatrix(lamp.pos[0], Y_BLOB, lamp.pos[1], 0, 0.5));
   }
 
-  for (const [bx, bz] of BENCHES) {
-    add(BENCH_TOP, placementMatrix(bx, 0.62, bz, 0));
-    add(BENCH_LEG, placementMatrix(bx - 0.9, 0.28, bz, 0));
-    add(BENCH_LEG, placementMatrix(bx + 0.9, 0.28, bz, 0));
+  for (const bench of BENCHES) {
+    const [bx, bz] = bench.pos;
+    const c = Math.cos(bench.rotationY);
+    const s = Math.sin(bench.rotationY);
+    add(BENCH_TOP, placementMatrix(bx, 0.5, bz, bench.rotationY));
+    for (const lx of [-0.8, 0.8]) {
+      add(BENCH_LEG, placementMatrix(bx + lx * c, 0.22, bz - lx * s, bench.rotationY));
+    }
   }
 
   // One InstancedMesh per mesh inside each unique model, per chunk.

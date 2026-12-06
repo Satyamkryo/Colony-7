@@ -1,9 +1,17 @@
 // Colony 7 — town layout (DATA ONLY, no scene code).
-// Phase 2 step 1: every building, road, plant, lamp, fence, robot route
-// and collision shape lives here. The world builder (step 2) reads this
-// file; nothing is hard-coded in scene code.
-// Units are metres-ish on the 2D nav plane: x → east, z → south.
-// Dome edge (viewing deck, cargo bay) is south at high +z.
+// Every building, road, lawn, plant, lamp, bench, robot route and collision
+// shape lives here. The world builder (scene.ts) reads this file.
+// Units are real metres on the 2D nav plane: x → east, z → south.
+// Model sizes come from models.ts (normalised, 1 unit = 1 m).
+//
+// Layout (~190 m playable circle):
+//   north  utilities: Power Station, Life Support Hub, Oxygen Plant
+//   centre plaza: Command Tower + Town Board, Shop, Café
+//   west   Robot Repair Shop, Hab Pod C
+//   east   Hab Pods A / B / D, Storage Yard
+//   south  Greenhouse, Med Bay, Cargo Bay, Viewing Deck at the dome edge
+// Two avenues cross at the plaza, a square ring road links the districts,
+// short spurs reach each building. A tree belt past the edge hides the end.
 
 export type SystemId = 'power' | 'oxygen' | 'life' | 'network';
 
@@ -28,12 +36,14 @@ export type BuildingId =
 export interface PlacedModel {
   /** Path under public/, e.g. 'models/space-kit/hangar_smallA.glb'. */
   model: string;
+  /** Local offset in metres, rotated with the building. */
   offset?: [number, number, number];
   rotationY?: number;
 }
 
 export interface CollisionCircle {
   kind: 'circle';
+  /** 0 = walkable (no collider). */
   r: number;
 }
 
@@ -47,27 +57,42 @@ export interface Building {
   pos: [number, number];
   rotationY: number;
   models: PlacedModel[];
-  /** Where the player stands to get the prompt: offset from pos + radius. */
+  /** Where the player stands to get the prompt: world offset from pos + radius. */
   prompt: { dx: number; dz: number; radius: number };
   collision: CollisionCircle;
 }
 
-export interface RoadPiece {
-  model: string;
+export interface RoadSeg {
+  a: [number, number];
+  b: [number, number];
+  /** Full width in metres. */
+  w: number;
+  /** Dashed centre line. */
+  stripe?: boolean;
+}
+
+export interface Disc {
   pos: [number, number];
-  rotationY: number;
+  r: number;
 }
 
 export interface Scatter {
   model: string;
   pos: [number, number];
   rotationY: number;
-  /** Uniform scale multiplier. */
+  /** Uniform scale multiplier on top of the model's real size. */
   s?: number;
+  /** Trunk/footprint collider radius; omitted = walk-through. */
+  solid?: number;
 }
 
 export interface LampPost {
   pos: [number, number];
+}
+
+export interface Bench {
+  pos: [number, number];
+  rotationY: number;
 }
 
 export interface RobotRoute {
@@ -76,7 +101,19 @@ export interface RobotRoute {
   waypoints: [number, number][];
 }
 
-export const TOWN_HALF_EXTENT = 40;
+/** Player can walk anywhere within this radius of the plaza centre. */
+export const TOWN_RADIUS = 95;
+/** Kept for older imports; the town is a circle now. */
+export const TOWN_HALF_EXTENT = TOWN_RADIUS;
+/** Town floor (cream) disc radius; Mars rust ground beyond, hidden by trees + fog. */
+export const FLOOR_RADIUS = 145;
+/** Tree belt that walls the town in. */
+export const BELT_INNER = 101;
+export const BELT_OUTER = 140;
+
+export const PLAZA: Disc = { pos: [0, 0], r: 22 };
+
+const PI = Math.PI;
 
 const M = (
   model: string,
@@ -89,325 +126,524 @@ const M = (
 };
 
 export const BUILDINGS: Building[] = [
+  // ── Centre plaza ───────────────────────────────────────────────
   {
     id: 'command-tower',
     name: 'Command Tower',
-    pos: [0, 0],
+    pos: [0, -10],
     rotationY: 0,
     models: [
       M('models/quaternius/Building_L.glb'),
-      M('models/quaternius/Roof_Radar.glb', [0, 4.2, 0]),
-      M('models/space-station-kit/display-wall-wide.glb', [0, 1.2, 3.4]),
+      // Sits on the corner block the radar was modelled for.
+      M('models/quaternius/Roof_Radar.glb', [-3.6, 7.3, 4.0]),
+      // Town Board screen facing the plaza.
+      M('models/space-station-kit/display-wall-wide.glb', [0, 0, 9.5]),
     ],
-    prompt: { dx: 0, dz: 5.5, radius: 4 },
+    prompt: { dx: 0, dz: 13, radius: 5 },
+    collision: { kind: 'circle', r: 8 },
+  },
+  {
+    id: 'shop',
+    name: 'Shop',
+    pos: [20, 16],
+    rotationY: -PI / 4,
+    models: [M('models/quaternius/House_Open.glb')],
+    prompt: { dx: -5, dz: -5, radius: 4 },
     collision: { kind: 'circle', r: 4.5 },
   },
+  {
+    id: 'cafe',
+    name: 'Café',
+    pos: [-20, 16],
+    rotationY: PI / 4,
+    models: [
+      M('models/quaternius/House_OpenBack.glb'),
+      M('models/space-station-kit/table.glb', [0, 0, 6]),
+      M('models/space-station-kit/chair-armrest.glb', [-1.6, 0, 6], PI / 2),
+      M('models/space-station-kit/chair-armrest.glb', [1.6, 0, 6], -PI / 2),
+    ],
+    prompt: { dx: 5, dz: -5, radius: 4 },
+    collision: { kind: 'circle', r: 4.5 },
+  },
+
+  // ── North: utilities (storm targets) ───────────────────────────
   {
     id: 'power-station',
     name: 'Power Station',
     system: 'power',
-    pos: [-18, -10],
-    rotationY: Math.PI / 2,
+    pos: [-36, -66],
+    rotationY: 0,
     models: [
-      M('models/quaternius/SolarPanel_Structure.glb'),
-      M('models/space-kit/machine_generatorLarge.glb', [3.5, 0, 1]),
-      M('models/space-kit/pipe_straight.glb', [3.5, 0, -2.5]),
-      M('models/space-kit/pipe_corner.glb', [1.5, 0, -2.5]),
+      M('models/quaternius/SolarPanel_Structure.glb', [-4.5, 0, -3]),
+      M('models/quaternius/SolarPanel_Structure.glb', [4.5, 0, -3]),
+      M('models/space-kit/machine_generatorLarge.glb', [0, 0, 5]),
+      M('models/space-kit/pipe_straight.glb', [-4, 0, 5], PI / 2),
+      M('models/space-kit/pipe_corner.glb', [4, 0, 5]),
     ],
-    prompt: { dx: 3.5, dz: 3.5, radius: 4 },
-    collision: { kind: 'circle', r: 4 },
-  },
-  {
-    id: 'oxygen-plant',
-    name: 'Oxygen Plant',
-    system: 'oxygen',
-    pos: [18, -12],
-    rotationY: -Math.PI / 2,
-    models: [
-      M('models/space-kit/machine_barrelLarge.glb', [-1.5, 0, 0]),
-      M('models/space-kit/machine_barrelLarge.glb', [1.5, 0, 0]),
-      M('models/space-kit/machine_wireless.glb', [0, 0, 2.5]),
-    ],
-    prompt: { dx: 0, dz: 4, radius: 4 },
-    collision: { kind: 'circle', r: 3.5 },
+    prompt: { dx: 0, dz: 11, radius: 5 },
+    collision: { kind: 'circle', r: 9 },
   },
   {
     id: 'life-support',
     name: 'Life Support Hub',
     system: 'life',
-    pos: [0, -22],
-    rotationY: 0,
+    pos: [0, -68],
+    rotationY: PI / 2,
     models: [
       M('models/quaternius/House_Long.glb'),
-      M('models/quaternius/Roof_VentL.glb', [-1, 3.4, 0]),
-      M('models/quaternius/Roof_VentR.glb', [1, 3.4, 0]),
+      M('models/quaternius/Roof_VentL.glb', [-2.4, 5.5, 3.8]),
+      M('models/quaternius/Roof_VentR.glb', [2.4, 5.5, 3.8]),
     ],
-    prompt: { dx: 0, dz: 4.5, radius: 4 },
-    collision: { kind: 'circle', r: 4 },
+    prompt: { dx: 0, dz: 10, radius: 5 },
+    collision: { kind: 'circle', r: 8 },
   },
+  {
+    id: 'oxygen-plant',
+    name: 'Oxygen Plant',
+    system: 'oxygen',
+    pos: [36, -66],
+    rotationY: 0,
+    models: [
+      M('models/space-kit/machine_barrelLarge.glb', [-5.5, 0, -2]),
+      M('models/space-kit/machine_barrelLarge.glb', [0, 0, -3]),
+      M('models/space-kit/machine_barrelLarge.glb', [5.5, 0, -2]),
+      M('models/space-kit/machine_wireless.glb', [0, 0, 4.5]),
+    ],
+    prompt: { dx: 0, dz: 10, radius: 5 },
+    collision: { kind: 'circle', r: 8.5 },
+  },
+
+  // ── West ──────────────────────────────────────────────────────
   {
     id: 'repair-shop',
     name: 'Robot Repair Shop',
-    pos: [-20, 10],
-    rotationY: Math.PI / 2,
+    pos: [-66, -14],
+    rotationY: PI / 2,
     models: [
       M('models/space-kit/hangar_smallA.glb'),
-      M('models/space-station-kit/table-large.glb', [0, 0, 1]),
+      M('models/space-station-kit/table-large.glb', [0, 0, 8]),
+      M('models/space-kit/rover.glb', [3, 0, 9], 0.4),
     ],
-    prompt: { dx: 0, dz: 4.5, radius: 4 },
-    collision: { kind: 'circle', r: 4.5 },
-  },
-  {
-    id: 'cargo-bay',
-    name: 'Cargo Bay',
-    pos: [16, 26],
-    rotationY: Math.PI,
-    models: [
-      M('models/space-kit/hangar_largeA.glb'),
-      M('models/quaternius/Pickup_Crate.glb', [-4, 0, 2]),
-      M('models/quaternius/Pickup_Crate.glb', [-2, 0, 3], Math.PI / 4),
-      M('models/space-station-kit/container-wide.glb', [4.5, 0, 1.5]),
-    ],
-    prompt: { dx: -3, dz: 4.5, radius: 4.5 },
-    collision: { kind: 'circle', r: 5 },
-  },
-  {
-    id: 'greenhouse',
-    name: 'Greenhouse',
-    pos: [-14, 24],
-    rotationY: 0,
-    models: [
-      M('models/space-kit/hangar_roundGlass.glb'),
-      M('models/nature-kit/crops_dirtRow.glb', [-3, 0, 3]),
-      M('models/nature-kit/crops_cornStageC.glb', [-1, 0, 3.5]),
-      M('models/nature-kit/crops_wheatStageB.glb', [1.5, 0, 3.5]),
-      M('models/nature-kit/flower_redA.glb', [3.5, 0, 2.5]),
-      M('models/nature-kit/flower_yellowA.glb', [4.5, 0, 3]),
-      M('models/nature-kit/flower_purpleA.glb', [2.5, 0, 3.5]),
-    ],
-    prompt: { dx: 0, dz: 5, radius: 4 },
-    collision: { kind: 'circle', r: 4.5 },
-  },
-  {
-    id: 'shop',
-    name: 'Shop',
-    pos: [14, 8],
-    rotationY: -Math.PI / 2,
-    models: [M('models/quaternius/House_Open.glb')],
-    prompt: { dx: 0, dz: 4, radius: 3.5 },
-    collision: { kind: 'circle', r: 3.5 },
-  },
-  {
-    id: 'hab-a',
-    name: 'Hab Pod A',
-    pos: [-8, -8],
-    rotationY: Math.PI / 4,
-    models: [M('models/quaternius/House_Cylinder.glb')],
-    prompt: { dx: 0, dz: 3.5, radius: 3 },
-    collision: { kind: 'circle', r: 3 },
-  },
-  {
-    id: 'hab-b',
-    name: 'Hab Pod B',
-    pos: [8, -6],
-    rotationY: -Math.PI / 4,
-    models: [M('models/quaternius/House_Cylinder.glb')],
-    prompt: { dx: 0, dz: 3.5, radius: 3 },
-    collision: { kind: 'circle', r: 3 },
+    prompt: { dx: 10, dz: 0, radius: 5 },
+    collision: { kind: 'circle', r: 7.5 },
   },
   {
     id: 'hab-c',
     name: 'Hab Pod C',
-    pos: [-27, -2],
-    rotationY: Math.PI / 2,
+    pos: [-62, 22],
+    rotationY: PI / 2,
     models: [M('models/quaternius/House_Cylinder.glb')],
-    prompt: { dx: 2.5, dz: 2.5, radius: 3 },
-    collision: { kind: 'circle', r: 3 },
+    prompt: { dx: 6, dz: 0, radius: 4 },
+    collision: { kind: 'circle', r: 4.5 },
+  },
+
+  // ── East ──────────────────────────────────────────────────────
+  {
+    id: 'hab-a',
+    name: 'Hab Pod A',
+    pos: [58, -26],
+    rotationY: -PI / 2,
+    models: [M('models/quaternius/House_Cylinder.glb')],
+    prompt: { dx: -6, dz: 0, radius: 4 },
+    collision: { kind: 'circle', r: 4.5 },
+  },
+  {
+    id: 'hab-b',
+    name: 'Hab Pod B',
+    pos: [72, -12],
+    rotationY: -PI / 2,
+    models: [M('models/quaternius/House_Cylinder.glb')],
+    prompt: { dx: 0, dz: 6, radius: 4 },
+    collision: { kind: 'circle', r: 4.5 },
   },
   {
     id: 'hab-d',
     name: 'Hab Pod D',
-    pos: [27, 0],
-    rotationY: -Math.PI / 2,
+    pos: [60, 20],
+    rotationY: -PI / 2,
     models: [M('models/quaternius/House_Single.glb')],
-    prompt: { dx: -2.5, dz: 2.5, radius: 3 },
-    collision: { kind: 'circle', r: 3 },
-  },
-  {
-    id: 'cafe',
-    name: 'Café',
-    pos: [-6, 14],
-    rotationY: Math.PI / 6,
-    models: [
-      M('models/quaternius/House_OpenBack.glb'),
-      M('models/space-station-kit/table.glb', [3, 0, 2]),
-      M('models/space-station-kit/chair-armrest.glb', [4.2, 0, 2], Math.PI),
-      M('models/space-station-kit/chair-armrest.glb', [1.8, 0, 2.6], Math.PI / 3),
-    ],
-    prompt: { dx: 3, dz: 4, radius: 3.5 },
-    collision: { kind: 'circle', r: 3.5 },
-  },
-  {
-    id: 'med-bay',
-    name: 'Med Bay',
-    pos: [8, 18],
-    rotationY: 0,
-    // Open-air triage corner: no shell model in the approved set.
-    models: [
-      M('models/space-station-kit/bed-single.glb', [0, 0, 0]),
-      M('models/space-station-kit/computer.glb', [2.5, 0, -1]),
-      M('models/nature-kit/pot_small.glb', [-2, 0, 1.5]),
-    ],
-    prompt: { dx: 0, dz: 3.5, radius: 3.5 },
-    collision: { kind: 'circle', r: 3 },
+    prompt: { dx: -5.5, dz: 0, radius: 4 },
+    collision: { kind: 'circle', r: 4.5 },
   },
   {
     id: 'storage',
     name: 'Storage Yard',
-    pos: [25, 21],
+    pos: [66, 44],
     rotationY: 0,
     models: [
-      M('models/space-station-kit/container-tall.glb', [0, 0, 0]),
-      M('models/space-station-kit/container-flat.glb', [3, 0, 1]),
+      M('models/space-station-kit/container-tall.glb', [-1.6, 0, -1]),
+      M('models/space-station-kit/container-tall.glb', [0, 0, -1]),
+      M('models/space-station-kit/container-flat.glb', [2, 0, 1.5]),
+      M('models/space-station-kit/container-wide.glb', [-1.5, 0, 2]),
     ],
-    prompt: { dx: 0, dz: 3.5, radius: 3.5 },
-    collision: { kind: 'circle', r: 3 },
+    prompt: { dx: -5, dz: 0, radius: 4 },
+    collision: { kind: 'circle', r: 4 },
+  },
+
+  // ── South (dome edge) ─────────────────────────────────────────
+  {
+    id: 'med-bay',
+    name: 'Med Bay',
+    pos: [-24, 32],
+    rotationY: 0,
+    models: [
+      M('models/quaternius/GeodesicDome.glb'),
+      M('models/space-station-kit/bed-single.glb', [5.5, 0, 3]),
+      M('models/nature-kit/pot_small.glb', [-5.5, 0, 3]),
+    ],
+    prompt: { dx: 7, dz: 0, radius: 4 },
+    collision: { kind: 'circle', r: 5.5 },
+  },
+  {
+    id: 'greenhouse',
+    name: 'Greenhouse',
+    pos: [-36, 70],
+    rotationY: 0,
+    models: [
+      M('models/space-kit/hangar_roundGlass.glb'),
+      // Crop beds in front, facing the spur road.
+      M('models/nature-kit/crops_dirtRow.glb', [-4, 0, -10]),
+      M('models/nature-kit/crops_dirtRow.glb', [0, 0, -10]),
+      M('models/nature-kit/crops_dirtRow.glb', [4, 0, -10]),
+      M('models/nature-kit/crops_cornStageC.glb', [-4.8, 0, -10]),
+      M('models/nature-kit/crops_cornStageC.glb', [-3.2, 0, -10]),
+      M('models/nature-kit/crops_wheatStageB.glb', [0, 0, -10]),
+      M('models/nature-kit/crops_cornStageC.glb', [3.2, 0, -10]),
+      M('models/nature-kit/crops_cornStageC.glb', [4.8, 0, -10]),
+    ],
+    prompt: { dx: 8, dz: -11, radius: 5 },
+    collision: { kind: 'circle', r: 8.5 },
+  },
+  {
+    id: 'cargo-bay',
+    name: 'Cargo Bay',
+    pos: [40, 70],
+    rotationY: PI,
+    models: [
+      M('models/space-kit/hangar_largeA.glb'),
+      M('models/quaternius/Pickup_Crate.glb', [-8, 0, 7]),
+      M('models/quaternius/Pickup_Crate.glb', [-8, 0, 8.4], PI / 5),
+      M('models/quaternius/Pickup_Crate.glb', [-6.6, 0, 7.6], PI / 9),
+      M('models/space-station-kit/container-wide.glb', [8, 0, 7]),
+      M('models/space-station-kit/container-tall.glb', [9.6, 0, 7]),
+    ],
+    prompt: { dx: 0, dz: -12, radius: 5 },
+    collision: { kind: 'circle', r: 10 },
   },
   {
     id: 'viewing-deck',
     name: 'Viewing Deck',
-    pos: [0, 36],
+    pos: [0, 89],
     rotationY: 0,
     models: [
-      M('models/space-station-kit/balcony-floor-center.glb'),
-      M('models/space-station-kit/balcony-rail-center.glb', [0, 0, 2.5]),
+      M('models/space-station-kit/balcony-floor-center.glb', [-6, 0, 0]),
+      M('models/space-station-kit/balcony-floor-center.glb', [-3, 0, 0]),
+      M('models/space-station-kit/balcony-floor-center.glb', [0, 0, 0]),
+      M('models/space-station-kit/balcony-floor-center.glb', [3, 0, 0]),
+      M('models/space-station-kit/balcony-floor-center.glb', [6, 0, 0]),
+      M('models/space-station-kit/balcony-rail-center.glb', [-6, 0, 1.4]),
+      M('models/space-station-kit/balcony-rail-center.glb', [-3, 0, 1.4]),
+      M('models/space-station-kit/balcony-rail-center.glb', [0, 0, 1.4]),
+      M('models/space-station-kit/balcony-rail-center.glb', [3, 0, 1.4]),
+      M('models/space-station-kit/balcony-rail-center.glb', [6, 0, 1.4]),
     ],
-    prompt: { dx: 0, dz: -2.5, radius: 3.5 },
-    collision: { kind: 'circle', r: 2.5 },
+    prompt: { dx: 0, dz: -3, radius: 5 },
+    collision: { kind: 'circle', r: 0 },
   },
 ];
 
-// Main crossroads through the plaza + spurs to the dome edge.
-// Piece size ≈ 6 units; rotations are multiples of 90°.
-const STRAIGHT = 'models/space-kit/terrain_roadStraight.glb';
-const CORNER = 'models/space-kit/terrain_roadCorner.glb';
-const CROSS = 'models/space-kit/terrain_roadCross.glb';
-const SPLIT = 'models/space-kit/terrain_roadSplit.glb';
-const END = 'models/space-kit/terrain_roadEnd.glb';
+// ── Roads ───────────────────────────────────────────────────────
+const AVENUE_W = 8;
+const RING_W = 6;
+const SPUR_W = 4.5;
+const RING = 48;
 
-function road(model: string, x: number, z: number, rotationY = 0): RoadPiece {
-  return { model, pos: [x, z], rotationY };
-}
-
-export const ROADS: RoadPiece[] = [
-  // East–west main street (z = 4).
-  road(END, -33, 4, Math.PI / 2),
-  road(STRAIGHT, -27, 4, Math.PI / 2),
-  road(STRAIGHT, -21, 4, Math.PI / 2),
-  road(STRAIGHT, -15, 4, Math.PI / 2),
-  road(STRAIGHT, -9, 4, Math.PI / 2),
-  road(CROSS, 0, 4),
-  road(STRAIGHT, 9, 4, Math.PI / 2),
-  road(STRAIGHT, 15, 4, Math.PI / 2),
-  road(STRAIGHT, 21, 4, Math.PI / 2),
-  road(STRAIGHT, 27, 4, Math.PI / 2),
-  road(END, 33, 4, -Math.PI / 2),
-  // North–south spine (x = 0): tower plaza to life support.
-  road(SPLIT, 0, -2, Math.PI),
-  road(STRAIGHT, 0, -8),
-  road(STRAIGHT, 0, -14),
-  road(END, 0, -19, Math.PI),
-  // South spur: plaza to greenhouse, cargo, deck.
-  road(CROSS, 0, 10),
-  road(STRAIGHT, 0, 16),
-  road(SPLIT, 0, 22, 0),
-  road(STRAIGHT, -7, 22, Math.PI / 2),
-  road(CORNER, -13, 22, 0),
-  road(END, -13, 27, 0),
-  road(STRAIGHT, 7, 22, Math.PI / 2),
-  road(CORNER, 13, 22, Math.PI / 2),
-  road(END, 13, 27, 0),
-  road(STRAIGHT, 0, 28),
-  road(END, 0, 33, 0),
-  // East spur to the shop.
-  road(STRAIGHT, 6, 4, Math.PI / 2),
+export const ROADS: RoadSeg[] = [
+  // North–south avenue: life support → plaza → viewing deck.
+  { a: [0, -59], b: [0, -PLAZA.r + 1], w: AVENUE_W, stripe: true },
+  { a: [0, PLAZA.r - 1], b: [0, 87], w: AVENUE_W, stripe: true },
+  // East–west avenue across the plaza.
+  { a: [-80, 0], b: [-PLAZA.r + 1, 0], w: AVENUE_W, stripe: true },
+  { a: [PLAZA.r - 1, 0], b: [80, 0], w: AVENUE_W, stripe: true },
+  // Square ring road linking the districts.
+  { a: [-RING, -RING], b: [RING, -RING], w: RING_W },
+  { a: [RING, -RING], b: [RING, RING], w: RING_W },
+  { a: [RING, RING], b: [-RING, RING], w: RING_W },
+  { a: [-RING, RING], b: [-RING, -RING], w: RING_W },
+  // Spurs to each building's door.
+  { a: [-36, -RING], b: [-36, -56], w: SPUR_W }, // power
+  { a: [36, -RING], b: [36, -57], w: SPUR_W }, // oxygen
+  { a: [-RING, -14], b: [-57, -14], w: SPUR_W }, // repair shop
+  { a: [-RING, 22], b: [-56, 22], w: SPUR_W }, // hab C
+  { a: [RING, -26], b: [53, -26], w: SPUR_W }, // hab A
+  { a: [RING, 20], b: [54, 20], w: SPUR_W }, // hab D
+  { a: [RING, 44], b: [61, 44], w: SPUR_W }, // storage
+  { a: [-36, RING], b: [-36, 58], w: SPUR_W }, // greenhouse
+  { a: [40, RING], b: [40, 58], w: SPUR_W }, // cargo bay
+  { a: [0, 32], b: [-17, 32], w: SPUR_W }, // med bay
 ];
 
-// Trees, bushes, rocks, pots and fences dressing the town edges.
-export function scatter(
-  model: string,
-  x: number,
-  z: number,
-  rotationY = 0,
-  s?: number
-): Scatter {
-  const out: Scatter = { model, pos: [x, z], rotationY };
-  if (s !== undefined) out.s = s;
+// ── Lawns (grass patches) ───────────────────────────────────────
+export const LAWNS: Disc[] = [
+  // Four parks between the avenues and the ring.
+  { pos: [-25, -30], r: 12 },
+  { pos: [25, -30], r: 12 },
+  { pos: [25, 31], r: 12 },
+  { pos: [-25, 33], r: 13 },
+  // Plaza flower beds.
+  { pos: [-14, -12], r: 3 },
+  { pos: [14, -12], r: 3 },
+  { pos: [-10, 11], r: 3 },
+  { pos: [10, 11], r: 3 },
+  // Green strips in the outer districts.
+  { pos: [-70, -40], r: 10 },
+  { pos: [70, -44], r: 10 },
+  { pos: [-66, 46], r: 11 },
+  { pos: [0, -82], r: 9 },
+  { pos: [-14, 70], r: 8 },
+  { pos: [16, 72], r: 8 },
+];
+
+// ── Deterministic scatter generator ─────────────────────────────
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function distToSeg(px: number, pz: number, s: RoadSeg): number {
+  const [ax, az] = s.a;
+  const [bx, bz] = s.b;
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2));
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+/** True if (x, z) keeps `pad` metres clear of roads, plaza and buildings. */
+export function isClear(x: number, z: number, pad: number): boolean {
+  if (Math.hypot(x - PLAZA.pos[0], z - PLAZA.pos[1]) < PLAZA.r + pad) return false;
+  for (const r of ROADS) if (distToSeg(x, z, r) < r.w / 2 + pad) return false;
+  for (const b of BUILDINGS) {
+    const br = Math.max(b.collision.r, 4);
+    if (Math.hypot(x - b.pos[0], z - b.pos[1]) < br + pad + 1) return false;
+    const px = b.pos[0] + b.prompt.dx;
+    const pz = b.pos[1] + b.prompt.dz;
+    if (Math.hypot(x - px, z - pz) < b.prompt.radius + pad) return false;
+  }
+  return true;
+}
+
+const TREES = [
+  'models/nature-kit/tree_default.glb',
+  'models/nature-kit/tree_oak.glb',
+  'models/nature-kit/tree_detailed.glb',
+];
+const FLOWERS = [
+  'models/nature-kit/flower_redA.glb',
+  'models/nature-kit/flower_yellowA.glb',
+  'models/nature-kit/flower_purpleA.glb',
+];
+const TREE_TRUNK = 0.7;
+
+function pick<T>(rand: () => number, list: T[]): T {
+  const v = list[Math.floor(rand() * list.length)];
+  if (v === undefined) throw new Error('empty pick list');
+  return v;
+}
+
+function buildGreenery(): Scatter[] {
+  const rand = mulberry32(7);
+  const out: Scatter[] = [];
+  const placed: { x: number; z: number; r: number }[] = [];
+  const free = (x: number, z: number, r: number): boolean =>
+    placed.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r);
+  const put = (
+    model: string,
+    x: number,
+    z: number,
+    r: number,
+    s: number,
+    solid?: number
+  ): void => {
+    const item: Scatter = { model, pos: [x, z], rotationY: rand() * PI * 2, s };
+    if (solid !== undefined) item.solid = solid;
+    out.push(item);
+    placed.push({ x, z, r });
+  };
+  const tryPlace = (
+    cx: number,
+    cz: number,
+    spread: number,
+    tries: number,
+    pad: number,
+    fn: (x: number, z: number) => void
+  ): void => {
+    for (let i = 0; i < tries; i++) {
+      const a = rand() * PI * 2;
+      const d = Math.sqrt(rand()) * spread;
+      const x = cx + Math.cos(a) * d;
+      const z = cz + Math.sin(a) * d;
+      if (Math.hypot(x, z) > TOWN_RADIUS - 2) continue;
+      if (!isClear(x, z, pad) || !free(x, z, pad)) continue;
+      fn(x, z);
+      return;
+    }
+  };
+
+  // Parks: trees around the edge, bushes + flowers inside.
+  for (const lawn of LAWNS) {
+    const [cx, cz] = lawn.pos;
+    const big = lawn.r >= 8;
+    const trees = big ? Math.round(lawn.r / 2.4) : 0;
+    for (let i = 0; i < trees; i++) {
+      tryPlace(cx, cz, lawn.r - 1, 12, 2.2, (x, z) =>
+        put(pick(rand, TREES), x, z, 2.2, 0.85 + rand() * 0.35, TREE_TRUNK)
+      );
+    }
+    const bushes = big ? 5 : 1;
+    for (let i = 0; i < bushes; i++) {
+      tryPlace(cx, cz, lawn.r - 0.5, 10, 0.9, (x, z) =>
+        put(
+          rand() < 0.5
+            ? 'models/nature-kit/plant_bushLarge.glb'
+            : 'models/nature-kit/plant_bushSmall.glb',
+          x,
+          z,
+          0.9,
+          0.9 + rand() * 0.4
+        )
+      );
+    }
+    const flowers = big ? 10 : 7;
+    for (let i = 0; i < flowers; i++) {
+      tryPlace(cx, cz, lawn.r - 0.3, 8, 0.25, (x, z) =>
+        put(pick(rand, FLOWERS), x, z, 0.25, 0.9 + rand() * 0.5)
+      );
+    }
+  }
+
+  // Street trees along both avenues (outside the lamp line).
+  for (let t = -80; t <= 86; t += 16) {
+    for (const side of [-1, 1]) {
+      const sx = side * 8.5;
+      const zs = t + 8;
+      if (Math.abs(zs) > PLAZA.r + 4 && isClear(sx, zs, 1.5) && free(sx, zs, 2)) {
+        put(pick(rand, TREES), sx, zs, 2, 0.9, TREE_TRUNK);
+      }
+      const xs = t + 8;
+      const sz = side * 8.5;
+      if (Math.abs(xs) > PLAZA.r + 4 && Math.abs(xs) < 82 && isClear(xs, sz, 1.5) && free(xs, sz, 2)) {
+        put(pick(rand, TREES), xs, sz, 2, 0.9, TREE_TRUNK);
+      }
+    }
+  }
+
+  // Loose grass tufts, rocks and bushes filling open ground in town.
+  for (let i = 0; i < 260; i++) {
+    const a = rand() * PI * 2;
+    const d = Math.sqrt(rand()) * (TOWN_RADIUS - 3);
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    if (!isClear(x, z, 1) || !free(x, z, 0.6)) continue;
+    const roll = rand();
+    if (roll < 0.55) put('models/nature-kit/grass_leafs.glb', x, z, 0.4, 0.8 + rand() * 0.6);
+    else if (roll < 0.8) put('models/nature-kit/plant_bushSmall.glb', x, z, 0.8, 0.9 + rand() * 0.4);
+    else if (roll < 0.92) put('models/nature-kit/rock_smallA.glb', x, z, 0.6, 0.8 + rand() * 0.6);
+    else put('models/nature-kit/plant_bushLarge.glb', x, z, 1, 0.9 + rand() * 0.3);
+  }
+
+  // Tree belt beyond the walkable edge; gap in front of the viewing deck.
+  for (let i = 0; i < 420; i++) {
+    const a = rand() * PI * 2;
+    // Deck looks south (+z): leave its view open.
+    const fromSouth = Math.abs(Math.atan2(Math.cos(a), Math.sin(a)));
+    if (fromSouth < 0.2) continue;
+    const d = BELT_INNER + rand() * (BELT_OUTER - BELT_INNER);
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    if (!free(x, z, 1.8)) continue;
+    if (rand() < 0.8) put(pick(rand, TREES), x, z, 1.8, 0.9 + rand() * 0.5);
+    else put('models/nature-kit/plant_bushLarge.glb', x, z, 1, 1.2 + rand() * 0.6);
+  }
+
+  // Comms dishes behind the utility row.
+  put('models/space-kit/satelliteDish_large.glb', -16, -80, 2.5, 1, 2);
+  put('models/space-kit/satelliteDish_large.glb', 16, -80, 2.5, 1, 2);
+  // A few big boulders as landmarks.
+  put('models/quaternius/Rock_1.glb', -80, 12, 2, 1, 1.6);
+  put('models/quaternius/Rock_2.glb', 80, 28, 2, 1, 1.4);
+  put('models/quaternius/Rock_1.glb', 60, -72, 2, 1.2, 1.8);
+
   return out;
 }
 
-export const GREENERY: Scatter[] = [
-  scatter('models/nature-kit/tree_default.glb', -33, -14, 0.4),
-  scatter('models/nature-kit/tree_oak.glb', 33, -16, 2.1),
-  scatter('models/nature-kit/tree_detailed.glb', -35, 18, 1.2),
-  scatter('models/nature-kit/tree_default.glb', 34, 14, 2.8),
-  scatter('models/nature-kit/tree_oak.glb', -24, -20, 0.9),
-  scatter('models/nature-kit/tree_default.glb', 24, -22, 1.7),
-  scatter('models/nature-kit/tree_detailed.glb', -11, -16, 2.4),
-  scatter('models/nature-kit/tree_default.glb', 11, -18, 0.2),
-  scatter('models/nature-kit/plant_bushLarge.glb', -4, -4, 0),
-  scatter('models/nature-kit/plant_bushLarge.glb', 5, -3, 1.1),
-  scatter('models/nature-kit/plant_bushSmall.glb', -3, 7, 2.2),
-  scatter('models/nature-kit/plant_bushSmall.glb', 4, 7, 0.5),
-  scatter('models/nature-kit/plant_bushLarge.glb', -17, 18, 1.9),
-  scatter('models/nature-kit/plant_bushSmall.glb', 11, 13, 2.7),
-  scatter('models/nature-kit/pot_small.glb', -2.5, 3, 0),
-  scatter('models/nature-kit/pot_small.glb', 2.5, 3, 1.3),
-  scatter('models/nature-kit/grass_leafs.glb', -6, -12, 0.7),
-  scatter('models/nature-kit/grass_leafs.glb', 7, -14, 1.9),
-  scatter('models/nature-kit/grass_leafs.glb', -22, 4, 0.3),
-  scatter('models/nature-kit/grass_leafs.glb', 22, 12, 2.5),
-  scatter('models/space-kit/rocks_smallA.glb', -30, 28, 0.8),
-  scatter('models/quaternius/Rock_1.glb', 30, 30, 1.5),
-  scatter('models/quaternius/Rock_2.glb', -32, -26, 2.2),
-  scatter('models/space-kit/rocks_smallA.glb', 28, -28, 0.1),
-  // Greenhouse fence run.
-  scatter('models/nature-kit/fence_simple.glb', -19, 24, Math.PI / 2),
-  scatter('models/nature-kit/fence_simple.glb', -19, 29, Math.PI / 2),
-  scatter('models/nature-kit/fence_corner.glb', -19, 31, 0),
-  scatter('models/nature-kit/fence_simple.glb', -14, 31, 0),
-  scatter('models/nature-kit/fence_simple.glb', -9, 31, 0),
-];
+export const GREENERY: Scatter[] = buildGreenery();
 
-// Lamp posts (code-built pole + sun-400 globe) lighting the main routes.
-export const LAMPS: LampPost[] = [
-  { pos: [-12, 1] },
-  { pos: [12, 1] },
-  { pos: [-12, 7] },
-  { pos: [12, 7] },
-  { pos: [-3, -6] },
-  { pos: [3, -6] },
-  { pos: [-3, 19] },
-  { pos: [3, 19] },
-  { pos: [-16, 22] },
-  { pos: [16, 22] },
-];
+// ── Lamps ───────────────────────────────────────────────────────
+function buildLamps(): LampPost[] {
+  const out: LampPost[] = [];
+  // Avenues: both sides every 16 m.
+  for (let t = -80; t <= 86; t += 16) {
+    for (const side of [-1, 1]) {
+      const off = side * (AVENUE_W / 2 + 1.2);
+      if (Math.abs(t) > PLAZA.r + 2 && t > -58) out.push({ pos: [off, t] });
+      if (Math.abs(t) > PLAZA.r + 2 && Math.abs(t) <= 80) out.push({ pos: [t, off] });
+    }
+  }
+  // Ring road: inner side every 24 m.
+  for (let t = -RING + 12; t <= RING - 12; t += 24) {
+    const inset = RING - RING_W / 2 - 1.2;
+    out.push({ pos: [t, -inset] }, { pos: [t, inset] }, { pos: [-inset, t] }, { pos: [inset, t] });
+  }
+  // Plaza ring.
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * PI * 2 + PI / 8;
+    out.push({ pos: [Math.cos(a) * (PLAZA.r - 1.5), Math.sin(a) * (PLAZA.r - 1.5)] });
+  }
+  return out;
+}
 
-// Bench spots (code-built); purely decorative, no collision.
-export const BENCHES: [number, number][] = [
-  [-5, 6.5],
-  [5, 6.5],
-  [-3.5, 25],
-];
+export const LAMPS: LampPost[] = buildLamps();
 
-// Six robots on looping chore routes between work sites.
+// ── Benches (code-built, decorative, no collision) ──────────────
+function buildBenches(): Bench[] {
+  const out: Bench[] = [];
+  // Plaza: eight benches facing the centre, off the avenue lines.
+  for (const deg of [30, 60, 120, 150, 210, 240, 300, 330]) {
+    const a = (deg * PI) / 180;
+    const r = PLAZA.r - 6;
+    // Seat runs tangent to the circle, facing inward.
+    out.push({ pos: [Math.cos(a) * r, Math.sin(a) * r], rotationY: -a + PI / 2 });
+  }
+  // Park benches.
+  out.push(
+    { pos: [-25, -21], rotationY: 0 },
+    { pos: [25, -21], rotationY: 0 },
+    { pos: [25, 22], rotationY: 0 },
+    { pos: [-14, 41], rotationY: PI / 2 }
+  );
+  // Viewing deck benches looking out.
+  out.push({ pos: [-4, 86], rotationY: 0 }, { pos: [4, 86], rotationY: 0 });
+  return out;
+}
+
+export const BENCHES: Bench[] = buildBenches();
+
+// ── Robots (six chore loops along the roads) ────────────────────
 export const ROBOT_ROUTES: RobotRoute[] = [
-  { id: 'bot-0', waypoints: [[-18, -4], [-10, -4], [-10, 4], [-18, 4]] },
-  { id: 'bot-1', waypoints: [[18, -6], [10, -6], [10, 4], [18, 4]] },
-  { id: 'bot-2', waypoints: [[-6, -22], [-6, -14], [6, -14], [6, -22]] },
-  { id: 'bot-3', waypoints: [[-20, 16], [-12, 16], [-12, 24], [-20, 24]] },
-  { id: 'bot-4', waypoints: [[10, 26], [10, 18], [20, 18], [20, 26]] },
-  { id: 'bot-5', waypoints: [[-6, 0], [6, 0], [6, 10], [-6, 10]] },
+  { id: 'bot-0', waypoints: [[-RING, -RING], [RING, -RING], [RING, RING], [-RING, RING]] },
+  { id: 'bot-1', waypoints: [[0, -56], [0, -26], [-36, -RING], [-36, -55]] },
+  { id: 'bot-2', waypoints: [[0, -56], [36, -RING], [36, -55], [0, -26]] },
+  { id: 'bot-3', waypoints: [[-56, -14], [-RING, -14], [-RING, 22], [-55, 22]] },
+  { id: 'bot-4', waypoints: [[40, 57], [40, RING], [RING, 44], [60, 44]] },
+  { id: 'bot-5', waypoints: [[-36, 57], [-36, RING], [0, RING], [0, 80]] },
 ];
 
 export function promptWorldPos(b: Building): [number, number] {
