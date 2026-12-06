@@ -124,38 +124,20 @@ function lerpKey(phase: number): Key {
   };
 }
 
+// The follow camera never shows the horizon, so there is no sky dome or
+// stars: the time-of-day colour drives the background and the fog, which
+// tints the far ground (peach morning, pink day, red sunset, navy night).
 export function attachSky(
   scene: THREE.Scene,
   refs: WorldRefs
 ): (nowMs: number) => SolPhaseName {
-  const starGeo = new THREE.BufferGeometry();
-  const count = 250;
-  const pos = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const e = Math.random() * Math.PI * 0.45 + 0.05;
-    const r = 180;
-    pos[i * 3] = Math.cos(a) * Math.cos(e) * r;
-    pos[i * 3 + 1] = Math.sin(e) * r;
-    pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r;
-  }
-  starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const starMat = new THREE.PointsMaterial({
-    color: 0xffffff,
-    size: 1.4,
-    sizeAttenuation: false,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-  });
-  const stars = new THREE.Points(starGeo, starMat);
-  scene.add(stars);
-
   const skyColor = new THREE.Color();
   return (nowMs: number): SolPhaseName => {
     const phase = solPhase(nowMs);
     const k = lerpKey(phase);
-    scene.background = skyColor.setHex(k.sky);
+    skyColor.setHex(k.sky);
+    scene.background = skyColor;
+    if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(skyColor);
     refs.hemi.color.setHex(k.hemiSky);
     refs.hemi.groundColor.setHex(k.hemiGround);
     refs.hemi.intensity = k.hemiI;
@@ -163,7 +145,6 @@ export function attachSky(
     refs.sun.intensity = k.sunI;
     refs.sun.position.set(k.sunPos[0], k.sunPos[1], k.sunPos[2]);
     refs.setLampGlow(k.lamps);
-    starMat.opacity = k.stars;
     return phaseName(phase);
   };
 }
