@@ -10,6 +10,7 @@ import {
   type Building,
 } from './town';
 import { loadModel } from './loader';
+import { MODEL_SCALE } from './models';
 import { setRiskSection } from '../risk-panel';
 
 // Phase 2 step 2: builds the town scene from town.ts data.
@@ -102,6 +103,17 @@ function syntheticTemplate(key: string): THREE.Group {
   return g;
 }
 
+/** Centre the model's footprint on its pivot, base on y = 0, real-size scale. */
+function normaliseMatrix(template: THREE.Object3D, key: string): THREE.Matrix4 {
+  const s = MODEL_SCALE[key] ?? 1;
+  const box = new THREE.Box3().setFromObject(template);
+  const cx = (box.min.x + box.max.x) / 2;
+  const cz = (box.min.z + box.max.z) / 2;
+  return new THREE.Matrix4()
+    .makeScale(s, s, s)
+    .multiply(new THREE.Matrix4().makeTranslation(-cx, -box.min.y, -cz));
+}
+
 export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
   setRiskSection(SECTION, ['loading models…']);
   scene.clear();
@@ -183,16 +195,23 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
   }
 
   // One InstancedMesh per mesh inside each unique model.
-  const templateCache = new Map<string, THREE.Group>();
+  const templateCache = new Map<string, { group: THREE.Group; norm: THREE.Matrix4 }>();
   const lampMats: THREE.MeshLambertMaterial[] = [];
+  const _m = new THREE.Matrix4();
   for (const [key, matrices] of placements) {
-    let template = templateCache.get(key);
-    if (!template) {
-      template = key.startsWith('__') ? syntheticTemplate(key) : await loadModel(key);
-      template.updateMatrixWorld(true);
-      templateCache.set(key, template);
+    let t = templateCache.get(key);
+    if (!t) {
+      const synthetic = key.startsWith('__');
+      const group = synthetic ? syntheticTemplate(key) : await loadModel(key);
+      group.updateMatrixWorld(true);
+      const norm = synthetic
+        ? new THREE.Matrix4()
+        : normaliseMatrix(group, key);
+      t = { group, norm };
+      templateCache.set(key, t);
     }
-    template.traverse((o) => {
+    const { group, norm } = t;
+    group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       if (key === LAMP_GLOBE) lampMats.push(o.material as THREE.MeshLambertMaterial);
       const inst = new THREE.InstancedMesh(
@@ -201,7 +220,8 @@ export async function buildWorld(scene: THREE.Scene): Promise<WorldRefs> {
         matrices.length
       );
       matrices.forEach((m, i) => {
-        inst.setMatrixAt(i, m.clone().multiply(o.matrixWorld));
+        _m.copy(m).multiply(norm).multiply(o.matrixWorld);
+        inst.setMatrixAt(i, _m);
       });
       inst.instanceMatrix.needsUpdate = true;
       // Single bounds can't cover spread instances; town is always in view.
