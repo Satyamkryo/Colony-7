@@ -1,4 +1,4 @@
-import type { ColonyResponse, ColonySnapshot, SystemId } from '../../shared/colony';
+import type { ColonyResponse, ColonySnapshot, LiveSystem, SystemId } from '../../shared/colony';
 import type { TaskAssignment } from '../../shared/jobs';
 import { EPOCH_MS, SOL_LENGTH_MS } from '../../shared/time';
 import { icon, iconSpan, type IconName } from './icons';
@@ -21,6 +21,28 @@ function fmtSol(now: number): string {
   const hh = String(Math.floor(mins / 60)).padStart(2, '0');
   const mm = String(mins % 60).padStart(2, '0');
   return `Sol ${sol} · ${hh}:${mm}`;
+}
+
+/**
+ * Bar value mapping: the snapshot carries live `computed` health per system.
+ * Older snapshots (or a renamed field) may carry plain `health` instead —
+ * accept either, and never render NaN: unparseable means "unknown", not 0.
+ */
+function sysValue(s: LiveSystem | undefined): number | null {
+  if (!s) return null;
+  const raw =
+    typeof s.computed === 'number'
+      ? s.computed
+      : typeof (s as unknown as { health?: unknown }).health === 'number'
+        ? (s as unknown as { health: number }).health
+        : null;
+  if (raw === null || !Number.isFinite(raw)) return null;
+  return Math.round(raw);
+}
+
+function faultLabel(fault: string): string {
+  if (fault === 'none') return 'OK';
+  return fault.charAt(0).toUpperCase() + fault.slice(1);
 }
 
 export interface BoardHandle {
@@ -84,10 +106,11 @@ export function setupBoard(
       iconSpan('credits', 28) + `<span class="c7-num">${shown}</span>`;
     chips.innerHTML = SYS_META.map(({ id, icon: ic }) => {
       const s = snap?.systems[id];
-      const v = s ? Math.round(s.computed) : null;
+      const v = sysValue(s);
       const cls = v === null ? '' : v < 25 ? 'is-critical' : v < 60 ? 'is-low' : '';
       return (
-        `<span class="c7-hud__sys">${icon(ic, 20)}` +
+        `<span class="c7-hud__sys">` +
+        `${icon(ic, 20)}` +
         `<b class="${cls}">${v === null ? '–' : v}</b></span>`
       );
     }).join('');
@@ -101,20 +124,21 @@ export function setupBoard(
     const bars = `<div style="display:grid;gap:12px;margin:8px 0">` + SYS_META.map(({ id, name, icon }) => {
       const s = snap?.systems[id];
       if (!s) return '';
-      const v = Math.round(s.computed);
+      const v = sysValue(s) ?? 0;
       const fill = v < 25 ? 'is-critical' : v < 60 ? 'is-low' : '';
       const chip =
         s.fault === 'none'
-          ? `<span class="c7-chip c7-chip--ok">ok</span>`
-          : `<span class="c7-chip c7-chip--${s.fault}">${s.fault}</span>`;
+          ? `<span class="c7-chip c7-chip--ok">OK</span>`
+          : `<span class="c7-chip c7-chip--${s.fault}">${faultLabel(s.fault)}</span>`;
       return `<div class="c7-sysbar"><div class="c7-sysbar__name">${iconSpan(icon, 24)}<span>${name}</span></div>${chip}<div class="c7-sysbar__track"><div class="c7-sysbar__fill ${fill}" style="width:${v}%"></div></div><div class="c7-sysbar__value">${v}</div></div>`;
     }).join('') + `</div>`;
-    const fc = snap.forecast.severity
-      ? `${iconSpan('storm', 24)} ${snap.forecast.severity} storm incoming`
-      : 'calm skies. No storm on the scope';
+    const sev = snap.forecast.severity || null;
+    const fc = sev
+      ? `${iconSpan('storm', 24)} ${faultLabel(sev)} storm incoming`
+      : 'Calm skies. No storm on the scope.';
     const crew = snap.crew
       ? `${iconSpan('star', 24)} Yesterday: ${snap.crew.username} (${snap.crew.repairs} repairs)`
-      : 'no crew yet. Be the first';
+      : 'No crew yet. Be the first to fix something.';
     const crewTop =
       snap.crewTop.length > 0
         ? `<div class="c7-result__rows" style="margin:8px 0;color:var(--ink-900)">` +
@@ -129,7 +153,7 @@ export function setupBoard(
         : '';
     sheet.innerHTML =
       `<div class="c7-board__scroll c7-scroll">` +
-      `<h2 class="c7-panel__title">Town Board</h2>` +
+      `<h2 class="c7-panel__title" style="padding-top:4px;overflow:visible">Town Board</h2>` +
       `<p class="c7-muted">${fmtSol(snap.now)}</p>` +
       bars +
       `<p>${fc}</p>` +

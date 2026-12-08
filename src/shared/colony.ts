@@ -86,6 +86,30 @@ export interface CrewRow {
   repairs: number;
 }
 
+/**
+ * Normalize a persisted forecast row: Redis stores '' for "no storm"
+ * (hSet has no nulls), so '' must read back as null — never as a
+ * severity. Without this every fresh colony carries severity '' which
+ * is neither null nor a real storm, breaking empty-state copy and
+ * firing bogus storm toasts.
+ */
+export function normalizeForecast(raw: {
+  severity?: unknown;
+  stormAt?: unknown;
+}): Forecast {
+  const sev = typeof raw.severity === 'string' && raw.severity ? raw.severity : null;
+  const at =
+    typeof raw.stormAt === 'number' && Number.isFinite(raw.stormAt)
+      ? raw.stormAt
+      : typeof raw.stormAt === 'string' && raw.stormAt !== ''
+        ? parseInt(raw.stormAt, 10)
+        : null;
+  return {
+    severity: (sev as StormSeverity) ?? null,
+    stormAt: typeof at === 'number' && Number.isFinite(at) ? at : null,
+  };
+}
+
 export interface ColonySnapshot {
   systems: Record<SystemId, LiveSystem>;
   forecast: Forecast;

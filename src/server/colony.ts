@@ -3,6 +3,7 @@ import {
   computeSystem,
   defaultSystem,
   lifeExtraDrain,
+  normalizeForecast,
   robotCutFor,
   SYSTEM_IDS,
   type ColonySnapshot,
@@ -124,11 +125,9 @@ async function activePlayersToday(now: number): Promise<number> {
 
 export async function loadForecast(): Promise<Forecast> {
   const raw = await redis.hGetAll('colony:forecast');
-  const stormAt = raw['stormAt'] !== undefined ? parseInt(raw['stormAt'] ?? '0', 10) : null;
-  return {
-    severity: (raw['severity'] as StormSeverity) ?? null,
-    stormAt: stormAt !== null && Number.isFinite(stormAt) ? stormAt : null,
-  };
+  // '' means "no storm" in Redis (see normalizeForecast): never leak it
+  // into the snapshot as a severity.
+  return normalizeForecast({ severity: raw['severity'], stormAt: raw['stormAt'] });
 }
 
 async function saveForecast(f: Forecast): Promise<void> {
