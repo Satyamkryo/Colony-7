@@ -120,6 +120,43 @@ Inner lots at bearings 210, 270, 330 are parks (no buildings).
 
 Multi-part buildings (power, oxygen, cargo, greenhouse): keep part offsets local to the building, rotated with it; the whole group faces the centre.
 
+### 6.1 Which models each building uses (FINAL — reviewer-set)
+
+KayKit path: `assets-source/3d/KayKit_Space_Base_Bits/KayKit_Space_Base_Bits_1.0_FREE/Assets/gltf/` → copy each used `.gltf` + `.bin` + `spacebits_texture.png` into `public/models/kaykit/`.
+
+**KayKit rules**
+- **No footprint recentring for KayKit.** Their pivots are already centred (bbox centre within 0.1 source units); recentring by bbox shifts pods off their roofs because door bulges skew the box. For any path under `models/kaykit/`: ground only (`-box.min.y`), keep pivot x/z.
+- **Front = +z** for all `basemodule_*` (the door bulge is on +z: bbox centre z is +0.05 to +0.10). Exception: `basemodule_D` is wider on x (2.44) than z (2.14) because of side tanks. Look at it: if its door is on ±x, set `FRONT_OFFSET` ±π/2 so the door faces the centre. Report which.
+- **Roofs** (`roofmodule_*`): same rotationY as the pod under them, local offset `[0, 0.9 × podScale, 0]` (pod top is 1.0 source unit, roof sinks 0.1 into it as designed). Roofs use the same scale as their pod.
+- **Depots / containers / cargo**: no meaningful front. Rotate so the stacked crates sit on the side away from the road.
+
+**Scale reference**: pods at scale 5 → ~11 m wide, 5 m tall; a 2.2 m colonist fits the door.
+
+| Building | Pieces (local offset x, y, z in metres; extra rotY) | Scale | collision r |
+|---|---|---|---|
+| command-tower | KayKit `basemodule_E` (the gold-dome pod) at [0,0,0]; KayKit `lights` at [-9,0,6] and [9,0,6]; Kenney `display-wall-wide` (Town Board) at [0,0,10] | E: 7 (~15.5 m wide, 11.5 m tall); lights: 5 | 8.5 |
+| life-support | KayKit `basemodule_D` + `roofmodule_base` at [0, 4.95, 0] | 5.5 | 6.5 |
+| hab-a | `basemodule_A` + `roofmodule_solarpanels` at [0, 4.5, 0] | 5 | 6 |
+| hab-b | `basemodule_B` + `roofmodule_cargo_A` at [0, 4.5, 0] | 5 | 6 |
+| hab-c | `basemodule_C` + `roofmodule_cargo_B` at [0, 4.5, 0] | 5 | 6 |
+| hab-d | `basemodule_A` + `roofmodule_cargo_C` at [0, 4.5, 0], roof extra rotY π/2 | 5 | 6 |
+| repair-shop | `basemodule_garage`; `spacetruck` at [4, 0, 9], rotY 0.3 | garage 5.5; truck 5 | 7 |
+| shop | `basemodule_C`; `cargo_A` at [3, 0, 6] and [4.3, 0, 6.6] rotY 0.4 | pod 4.5; cargo 4 | 5 |
+| power-station | `solarpanel` ×4 at [-3.2,0,-5], [3.2,0,-5], [-3.2,0,-1.5], [3.2,0,-1.5]; `windturbine_tall` ×2 at [-7,0,5], [7,0,5] | panels 6; turbines 5 (15 m tall) | 9 |
+| cargo-bay | `cargodepot_A` at [0,0,0]; `cargo_A_stacked` at [8,0,5]; `cargo_B_packed` at [-7.5,0,6] and [-6,0,7.2] rotY 0.5 | depot 6; stacked 4; packed 4 | 9 |
+| storage | `cargodepot_B` at [0,0,0]; `containers_A` [-4,0,6], `containers_B` [-1.5,0,6.5], `containers_C` [1.5,0,6.5], `containers_D` [4,0,6] | depot 5; containers 5 | 6 |
+| oxygen-plant | Kenney (keep current) | as now | 8.5 |
+| greenhouse | Kenney `hangar_roundGlass` + crops (keep current) | as now | 8.5 |
+| med-bay | Quaternius `GeodesicDome` + Kenney `bed-single` (keep current) | as now | 5.5 |
+| cafe | Quaternius `House_OpenBack` + table/chairs (keep current) | as now | 4.5 |
+| viewing-deck | Kenney balcony floor/rail (keep current) | as now | 0 |
+| comms dishes | Kenney `satelliteDish_large` ×2 (keep current) | as now | 2 each |
+| farm plots | Kenney crops + fence (keep current) | as now | 0 |
+| **Outside (Phase 4)** | `landingpad_large` + `lander_A`, `lander_B` SE r≈130; `drill_structure` + `terrain_mining` NW r≈140 (ice mine); `rocks_A/B`, `rock_A/B` r 105–180 | pad 8; landers 6; drill 6; rocks 4–8 | – |
+| **Greenery** | Kenney nature kit only | per `models.ts` | – |
+
+Offsets are local (rotated with the building, which faces the centre via `faceCentre` + `FRONT_OFFSET`). If anything clips a road, a lot edge or another piece, report it with a screenshot; don't move it yourself.
+
 ## 7. Greenery, lamps, benches (no randomness)
 
 Deterministic, rule-based placement. No scatter outside lots; nothing on asphalt or sidewalks.
@@ -158,3 +195,63 @@ Report: top-down screenshot (temporary debug camera, y = 260, looking straight d
 - Don't invent positions, sizes or colours not in this file. If something doesn't fit, report it with a screenshot.
 - Don't touch server code, Town Board, billboard/tag, or prompts logic beyond reading the new slot data.
 - Don't commit without the reviewer's OK. No AI co-author lines in commits.
+
+---
+
+## 11. Realistic look (Phase 4: after Phase 3 is approved)
+
+Goal: grounded, Surviving-Mars-like realism. Muted, slightly desaturated colours; the realism comes mostly from lighting (§11.1), then materials (§11.2), then the ground texture (§11.3). Add this palette to `design-system/tokens.json` under a new `world` group first, then reference only those tokens.
+
+### 11.1 Renderer + lighting
+- `renderer.outputColorSpace = SRGBColorSpace`, `toneMapping = ACESFilmicToneMapping`, `toneMappingExposure = 1.0`.
+- All world materials `MeshStandardMaterial` (no Lambert). `scene.environment` = RoomEnvironment PMREM (from §8), `environmentIntensity` 0.6.
+- Sun: warm `#FFE3C2`, intensity 2.4, from ~40° elevation. Hemi: top colour `#D9A27A`, ground `#7A3A22`, 0.6.
+- Shadows (try, keep only if perf holds): sun `castShadow`, shadow map 1024 (2048 desktop), shadow camera ±40 m box that follows the player, `bias -0.0005`. Buildings + trees cast, ground/roads/lots receive. Drop the blob shadows under anything that casts a real one. If phone fps < 50, turn shadows off on mobile only.
+- Fog + background colour by phase (there is no sky mesh; this only tints distant ground and fills the clear colour): day `#D9A27A`, sunset `#8FA6B8` (Mars sunsets are bluish), night `#1C1F2E`. Night hemi 0.7 with ground `#3A2A4A`, sun (moonlight) `#8FA8D8` 0.45.
+
+### 11.2 Material palette (roughness / metalness)
+| Role | Hex | Rough | Metal |
+|---|---|---|---|
+| Asphalt | #3E4248 | 0.95 | 0 |
+| Road paint (dashes) | #E9E4D6 | 0.8 | 0 |
+| Sidewalk concrete (dome floor) | #D8D2C4 | 0.9 | 0 |
+| Plaza paving | #CFC6B4 | 0.85 | 0 |
+| Lawn | #5E8F3E | 1.0 | 0 |
+| Dome ring metal | #9C6B4A | 0.45 | 0.6 |
+| Ring wall / airlocks dark | #3B4048 | 0.6 | 0.3 |
+| Hull white (main building colour) | #E6E3DC | 0.6 | 0 |
+| Panel grey | #A9ADB2 | 0.55 | 0.1 |
+| Dark trim | #3B4048 | 0.6 | 0.2 |
+| Bare metal (frames, pipes, tanks) | #8A8F96 | 0.4 | 0.7 |
+| Mission orange (accent, max ~10 % of a building) | #D9692B | 0.6 | 0 |
+| Hazard yellow (stripes, small details only) | #D8A31A | 0.6 | 0 |
+| Window glass | #6E8FA6 | 0.1 | 0.2 (opacity 0.85) |
+| Greenhouse glass | #9FC3B8 | 0.1 | 0 (opacity 0.4, depthWrite false) |
+| Solar cell | #1F2B3D | 0.25 | 0.3 |
+| Foliage / foliage light | #3F6B2E / #6FA24A | 0.9 | 0 |
+| Bark | #5A4230 | 1.0 | 0 |
+| Lamp pole / light | #4A4F57 / emissive #FFD9A0 | 0.5 / – | 0.4 / – |
+
+Rule of thumb for buildings: 70 % hull white, 20 % panel grey + dark trim, 10 % orange/yellow accents. No saturated blue, teal or bright yellow walls.
+
+**Recolour the current packs (Kenney + Quaternius, no KayKit):** these models use plain per-material colours, not texture atlases, so recolour by material.
+1. Write `tools/list-materials.mjs`: for every GLB in `public/models/`, print each material name and its current base colour. Send the list to the reviewer.
+2. The reviewer maps each material name to a role in the table above.
+3. Put that mapping in `world/palette.ts` as `MATERIAL_ROLE: Record<materialName, role>`. `loader.ts` applies role colour, roughness and metalness on load. Anything unmapped keeps its colour but gets metalness 0 / roughness 0.8 and is logged once.
+Do not edit the GLB files.
+
+**KayKit (Space Base Bits FREE) buildings:** these sample colour from one atlas PNG (`Assets/textures`), so recolour the atlas, not materials.
+1. Use the `gltf/` versions (copy each used `.gltf` + its `.bin` + the atlas PNG into `public/models/kaykit/`). Add them to `MODEL_SCALE` like the other packs.
+2. Write `tools/list-atlas-swatches.mjs`: print every distinct swatch colour in the atlas with its pixel region and save a contact sheet PNG. Send it to the reviewer, who maps each swatch to a role.
+3. Write `tools/recolour-atlas.mjs`: repaint each swatch region with its mapped hex into `public/models/kaykit/colony7_atlas.png`. Point the KayKit materials at it. Keep the original atlas untouched.
+
+### 11.3 Mars ground texture (outside the dome only)
+Source (CC0): **"Arid ground textures" by pansapiens, OpenGameArt** — use `red_earth_03` (albedo) + `red_earth_03_n` (normal). Alternative: Poly Haven `red_sandstone_pavement` (CC0, too paved-looking up close, fine at distance).
+- Downscale to **1024 × 1024** albedo (JPG q80) and **512 × 512** normal (PNG) → `public/textures/mars/`. Keep total under 600 KB.
+- `wrapS/T = RepeatWrapping`, repeat every **10 m** (`repeat = planeSize / 10`). `colorSpace = SRGBColorSpace` on albedo only. `anisotropy = renderer.capabilities.getMaxAnisotropy()` capped at 4.
+- Tint toward Mars: material `color = #C77A4E` multiplies the texture so it reads ochre-rust, not Earth-brown.
+- Kill visible tiling: in `onBeforeCompile`, multiply albedo by a low-frequency value noise (period ~70 m, ±12 %) — or a second sample of the same texture at 1/7 scale blended 30 %.
+- Scatter 40–60 rocks (Kenney/KayKit rocks recoloured basalt `#5E3524`) outside the ring between r 105 and 180 for depth.
+- Credit line in README (optional for CC0, but do it): "Arid ground textures by pansapiens (OpenGameArt, CC0)".
+
+Report for Phase 4: same district screenshots, day + sunset + night, fps on phone with shadows on and off.

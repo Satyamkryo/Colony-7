@@ -16,89 +16,100 @@ interface Key {
   sunColor: number;
   sunI: number;
   sunPos: [number, number, number];
-  /** RoomEnvironment wash (§8.2): full in day, near-zero at night. */
+  /** RoomEnvironment wash (Part A1 as tuned: full in day, ~gone at night). */
   env: number;
+  /** Fog near/far for this phase — Mars nights close in. */
+  fog: [number, number];
   lamps: number;
   stars: number;
 }
 
+/** Damage-haze multiplier (M3): 1 = clear, <1 = fog closes in. */
+export const fogState = { near: 1, far: 1 };
+
 const KEYS: Key[] = [
   {
     t: 0.0,
-    sky: 0xf6ead6,
-    hemiSky: 0xfdf6e3,
-    hemiGround: 0xb4532a,
-    hemiI: 0.8,
-    sunColor: 0xffd9b0,
-    sunI: 1.2,
-    sunPos: [35, 12, 8],
-    env: 0.5,
-    lamps: 0.15,
+    sky: 0xc8a47e,
+    hemiSky: 0xd9a27a,
+    hemiGround: 0x7a3a22,
+    hemiI: 0.7,
+    sunColor: 0xffe3c2,
+    sunI: 2.7,
+    sunPos: [25, 30, 15],
+    env: 0.6,
+    fog: [60, 160],
+    lamps: 0,
     stars: 0,
   },
   {
     t: 0.25,
-    sky: 0xf6b8a0,
-    hemiSky: 0xfff8ec,
-    hemiGround: 0xb4532a,
-    hemiI: 0.5,
-    sunColor: 0xffe0b3,
-    sunI: 0.7,
-    sunPos: [20, 30, 10],
-    env: 0.4,
-    lamps: 0.15,
+    sky: 0xc8a47e,
+    hemiSky: 0xd9a27a,
+    hemiGround: 0x7a3a22,
+    hemiI: 0.7,
+    sunColor: 0xffe3c2,
+    sunI: 2.7,
+    sunPos: [25, 30, 15],
+    env: 0.6,
+    fog: [60, 160],
+    lamps: 0,
     stars: 0,
   },
   {
     t: 0.5,
-    sky: 0xe2725b,
-    hemiSky: 0xf6b8a0,
-    hemiGround: 0x7a3a22,
-    hemiI: 0.6,
-    sunColor: 0xfff3d6,
-    sunI: 0.9,
-    sunPos: [-35, 6, 12],
-    env: 0.3,
-    lamps: 0.6,
-    stars: 0.15,
+    sky: 0x8c6a55,
+    hemiSky: 0xb08a78,
+    hemiGround: 0x5a3226,
+    hemiI: 0.4,
+    sunColor: 0xffb98a,
+    sunI: 1.6,
+    sunPos: [-40, 10, 12],
+    env: 0.25,
+    fog: [50, 140],
+    lamps: 0.5,
+    stars: 0.1,
   },
   {
     t: 0.62,
-    sky: 0x0c1626,
-    hemiSky: 0x2c4068,
-    hemiGround: 0x1a0b2e,
-    hemiI: 0.15,
+    sky: 0x1a1614,
+    hemiSky: 0x2a2a3a,
+    hemiGround: 0x3a2a4a,
+    hemiI: 0.22,
     sunColor: 0x8fa8d8,
-    sunI: 0.08,
-    sunPos: [-10, 30, -15],
+    sunI: 0.45,
+    sunPos: [10, 30, -15],
     env: 0.06,
+    fog: [35, 110],
     lamps: 1.2,
     stars: 1,
   },
   {
     t: 0.88,
-    sky: 0x0c1626,
-    hemiSky: 0x2c4068,
-    hemiGround: 0x1a0b2e,
-    hemiI: 0.15,
+    sky: 0x1a1614,
+    hemiSky: 0x2a2a3a,
+    hemiGround: 0x3a2a4a,
+    hemiI: 0.22,
     sunColor: 0x8fa8d8,
-    sunI: 0.08,
+    sunI: 0.45,
     sunPos: [10, 30, -15],
     env: 0.06,
+    fog: [35, 110],
     lamps: 1.2,
     stars: 1,
   },
   {
     t: 1.0,
-    sky: 0xf6ead6,
-    hemiSky: 0xfdf6e3,
-    hemiGround: 0xb4532a,
-    hemiI: 0.8,
-    sunColor: 0xffd9b0,
-    sunI: 1.2,
-    sunPos: [35, 12, 8],
-    env: 0.5,
-    lamps: 0.15,
+    sky: 0xc8a47e,
+    hemiSky: 0xd9a27a,
+    hemiGround: 0x7a3a22,
+    hemiI: 0.7,
+    sunColor: 0xffe3c2,
+    sunI: 2.7,
+    sunPos: [25, 30, 15],
+    env: 0.6,
+    fog: [60, 160],
+    lamps: 0,
     stars: 0,
   },
 ];
@@ -122,6 +133,10 @@ function lerpKey(phase: number): Key {
     hemiI: k0.hemiI + (k1.hemiI - k0.hemiI) * f,
     sunColor: _a.setHex(k0.sunColor).lerp(_b.setHex(k1.sunColor), f).getHex(),
     sunI: k0.sunI + (k1.sunI - k0.sunI) * f,
+    fog: [
+      k0.fog[0] + ((k1.fog[0] ?? k0.fog[0]) - k0.fog[0]) * f,
+      k0.fog[1] + ((k1.fog[1] ?? k0.fog[1]) - k0.fog[1]) * f,
+    ],
     sunPos: [
       k0.sunPos[0] + (k1.sunPos[0] - k0.sunPos[0]) * f,
       k0.sunPos[1] + (k1.sunPos[1] - k0.sunPos[1]) * f,
@@ -167,7 +182,11 @@ export function attachSky(
     const k = lerpKey(phase);
     skyColor.setHex(k.sky);
     scene.background = skyColor;
-    if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(skyColor);
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.color.copy(skyColor);
+      scene.fog.near = k.fog[0] * fogState.near;
+      scene.fog.far = k.fog[1] * fogState.far;
+    }
     refs.hemi.color.setHex(k.hemiSky);
     refs.hemi.groundColor.setHex(k.hemiGround);
     refs.hemi.intensity = k.hemiI;

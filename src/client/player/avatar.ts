@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadColonistBase, recolorColonist, suitFor } from '../colonist';
-import { makeAvatarCard, prepareAvatarImage } from '../billboard';
+import { makeAvatarCard, prepareAvatarImage, updateTagScale } from '../billboard';
 import type { MoveVec } from './controls';
 import { AVATAR_HEIGHT } from '../config';
 
@@ -31,7 +31,7 @@ function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
 
 export interface PlayerAvatar {
   group: THREE.Group;
-  update: (dt: number, move: MoveVec) => void;
+  update: (dt: number, move: MoveVec, camera?: THREE.Camera, daylight?: number) => void;
 }
 
 export interface SpawnOptions {
@@ -76,12 +76,26 @@ export async function spawnPlayer(
   scene.add(group);
 
   const cardMesh = inner.children[0] as THREE.Mesh;
+  // Unlit card + tag (MeshBasic) would glow at night: dim them with the
+  // shared daylight factor (1 day → 0.3 deep night). Hue is preserved —
+  // the multiplier is gray.
+  const dimMats = inner.children
+    .slice(0, 2)
+    .map((o) => (o as THREE.Mesh).material as THREE.MeshBasicMaterial);
   let facing: 1 | -1 = 1;
   let flipT = 0;
   let flipFrom: 1 | -1 = 1;
   let stepT = 0;
 
-  const update = (dt: number, move: MoveVec): void => {
+  const update = (
+    dt: number,
+    move: MoveVec,
+    camera?: THREE.Camera,
+    daylight = 1
+  ): void => {
+    if (camera) updateTagScale(inner, camera);
+    const f = Math.min(1, Math.max(0.3, daylight));
+    for (const m of dimMats) m.color.setScalar(f);
     const moving = Math.hypot(move.x, move.y) > 0.05;
     if (move.x > 0.05 && facing !== 1) {
       flipFrom = facing;

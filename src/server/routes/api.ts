@@ -11,6 +11,7 @@ import {
   recentVisitors,
   recordVisit,
 } from '../colony';
+import { completeJob, startJob } from '../jobs';
 
 type ErrorResponse = {
   status: 'error';
@@ -112,6 +113,76 @@ api.get('/colony', async (c) => {
     return c.json<ErrorResponse>(
       { status: 'error', message: 'colony snapshot failed' },
       500
+    );
+  }
+});
+
+api.post('/job/start', async (c) => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) {
+      return c.json<ErrorResponse>(
+        { status: 'error', message: 'login required for jobs' },
+        401
+      );
+    }
+    const body = (await c.req.json().catch(() => null)) as {
+      type?: unknown;
+      system?: unknown;
+    } | null;
+    const now = await effectiveNow();
+    const res = await startJob(username, body?.type, body?.system, now);
+    return c.json(res);
+  } catch (error) {
+    console.error('API Job Start Error:', error);
+    return c.json<ErrorResponse>(
+      {
+        status: 'error',
+        message: error instanceof Error ? error.message : 'job start failed',
+      },
+      400
+    );
+  }
+});
+
+api.post('/job/complete', async (c) => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) {
+      return c.json<ErrorResponse>(
+        { status: 'error', message: 'login required for jobs' },
+        401
+      );
+    }
+    const body = (await c.req.json().catch(() => null)) as {
+      jobId?: unknown;
+      stars?: unknown;
+      durationMs?: unknown;
+    } | null;
+    if (typeof body?.jobId !== 'string') {
+      return c.json<ErrorResponse>(
+        { status: 'error', message: 'jobId is required' },
+        400
+      );
+    }
+    const now = await effectiveNow();
+    const res = await completeJob(
+      username,
+      body.jobId,
+      body?.stars,
+      body?.durationMs,
+      now
+    );
+    return c.json(res);
+  } catch (error) {
+    console.error('API Job Complete Error:', error);
+    return c.json<ErrorResponse>(
+      {
+        status: 'error',
+        message:
+          error instanceof Error ? error.message : 'job complete failed',
+      },
+      400
     );
   }
 });

@@ -38,7 +38,7 @@ async function fetchInitialCount(): Promise<void> {
     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
     const data = (await response.json()) as InitResponse;
     if (data.type === 'colony-init') {
-      counterValueElement.textContent = String(data.colony.treasury);
+      counterValueElement.textContent = String(data.colony.crates);
       // Template counter routes die with the planet demo; keep the guard green.
       currentPostId = 'colony';
       titleElement.textContent = `Hey ${data.player?.username ?? 'stranger'} 👋`;

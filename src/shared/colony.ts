@@ -80,14 +80,20 @@ export interface CrewEntry {
   day: string;
 }
 
+export interface CrewRow {
+  username: string;
+  repairs: number;
+}
+
 export interface ColonySnapshot {
   systems: Record<SystemId, LiveSystem>;
   forecast: Forecast;
-  treasury: number;
   robotsWorking: number;
   robotsBroken: number;
   crates: number;
   crew: CrewEntry | null;
+  /** Today's top repairers, newest first — the ranked Crew board. */
+  crewTop: CrewRow[];
   latestEvent: string | null;
   now: number;
   solPhase: number;

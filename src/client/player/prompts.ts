@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import type { WorldRefs } from '../world/scene';
-import { PROMPT_BUBBLE_Y } from '../config';
+import type { Building } from '../world/town';
 
 // Interaction prompts (permanent game code).
 // Nearest prompt in range wins: a c7-prompt bubble floats over the building
 // (projected to screen) and a round GO button appears bottom-right.
-// Tapping either fires onAction. Jobs land Monday; until then taps are
-// reported back so the chain is verifiable on-device.
+// Tapping either fires onAction with the building (jobs engine, Monday M2).
 
 export interface PromptHandle {
   update: (camera: THREE.Camera, playerPos: THREE.Vector3) => void;
@@ -17,7 +16,7 @@ const _v = new THREE.Vector3();
 
 export function setupPrompts(
   refs: WorldRefs,
-  onAction: (buildingName: string) => void
+  onAction: (building: Building) => void
 ): PromptHandle {
   const bubble = document.createElement('div');
   bubble.className = 'c7 c7-prompt';
@@ -45,7 +44,7 @@ export function setupPrompts(
   const fire = (): void => {
     if (current < 0) return;
     const p = refs.prompts[current];
-    if (p) onAction(p.building.name);
+    if (p) onAction(p.building);
   };
   goBtn.addEventListener('click', fire);
   // Tapping the bubble starts the job too (design-system ActionPrompt).
@@ -80,7 +79,7 @@ export function setupPrompts(
     if (!p) return;
     if (nameEl) nameEl.textContent = p.building.name;
     // Float over the prompt spot (big buildings can be off-screen at this zoom).
-    _v.set(p.x, PROMPT_BUBBLE_Y, p.z).project(camera);
+    _v.set(p.x, p.y, p.z).project(camera);
     if (_v.z > 1) {
       bubble.style.display = 'none';
     } else {

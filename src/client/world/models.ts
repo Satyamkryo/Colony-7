@@ -75,6 +75,34 @@ export const MODEL_SCALE: Record<string, number> = {
   'models/space-station-kit/display-wall-wide.glb': 5, // 3 m town board
   'models/space-station-kit/table-large.glb': 1.9,
   'models/space-station-kit/table.glb': 1.9,
+
+  // KayKit Space Base Bits FREE (source units ~ metres; §6.1 FINAL).
+  // Per-placement `scale` in town.ts replaces these where a building rescales
+  // a shared piece (shop pod 4.5 vs hab-c pod 5). Defaults = pod scale.
+  'models/kaykit/basemodule_E.glb': 7,
+  'models/kaykit/lights.glb': 5,
+  'models/kaykit/basemodule_D.glb': 5.5,
+  'models/kaykit/roofmodule_base.glb': 5.5,
+  'models/kaykit/basemodule_A.glb': 5,
+  'models/kaykit/roofmodule_solarpanels.glb': 5,
+  'models/kaykit/basemodule_B.glb': 5,
+  'models/kaykit/roofmodule_cargo_A.glb': 5,
+  'models/kaykit/basemodule_C.glb': 5,
+  'models/kaykit/roofmodule_cargo_B.glb': 5,
+  'models/kaykit/roofmodule_cargo_C.glb': 5,
+  'models/kaykit/basemodule_garage.glb': 5.5,
+  'models/kaykit/spacetruck.glb': 5,
+  'models/kaykit/cargo_A.glb': 4,
+  'models/kaykit/solarpanel.glb': 6,
+  'models/kaykit/windturbine_tall.glb': 5,
+  'models/kaykit/cargodepot_A.glb': 6,
+  'models/kaykit/cargo_A_stacked.glb': 4,
+  'models/kaykit/cargo_B_packed.glb': 4,
+  'models/kaykit/cargodepot_B.glb': 5,
+  'models/kaykit/containers_A.glb': 5,
+  'models/kaykit/containers_B.glb': 5,
+  'models/kaykit/containers_C.glb': 5,
+  'models/kaykit/containers_D.glb': 5,
 };
 
 /** Blob shadow radius (metres) for scatter props; 0 = no blob. */

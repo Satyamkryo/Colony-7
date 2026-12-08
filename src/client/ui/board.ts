@@ -3,7 +3,7 @@ import { EPOCH_MS, SOL_LENGTH_MS } from '../../shared/time';
 
 // Town Board (permanent game code).
 // HUD top bar (credits pill + board toggle) plus the board sheet itself:
-// system bars, forecast, treasury, crew, latest report. Polls /api/colony
+// system bars, forecast, crew, latest report. Polls /api/colony
 // every 10 s; the sheet renders on open and on each poll while open.
 
 const SYS_META: { id: SystemId; name: string; icon: string }[] = [
@@ -71,15 +71,27 @@ export function setupBoard(credits: () => number): BoardHandle {
       ? `🌩 ${snap.forecast.severity} storm incoming`
       : '🌤 no storm on the scope';
     const crew = snap.crew
-      ? `🏆 ${snap.crew.username} (${snap.crew.repairs} repairs)`
-      : '🏆 no crew yet today';
+      ? `🏆 Yesterday: ${snap.crew.username} (${snap.crew.repairs} repairs)`
+      : '🏆 no crew yet — be the first';
+    const crewTop =
+      snap.crewTop.length > 0
+        ? `<div class="c7-result__rows" style="margin:8px 0">` +
+          snap.crewTop
+            .map(
+              (r, i) =>
+                `<div class="c7-result__row"><span>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} ${r.username}</span>` +
+                `<span class="c7-num">${r.repairs}</span></div>`
+            )
+            .join('') +
+          `</div>`
+        : '';
     sheet.innerHTML =
       `<h2 class="c7-panel__title">Town Board</h2>` +
       `<p class="c7-muted">${fmtSol(snap.now)}</p>` +
       bars +
-      `<p>💰 Treasury: <span class="c7-num">${snap.treasury}</span></p>` +
       `<p>${fc}</p>` +
       `<p>${crew}</p>` +
+      crewTop +
       `<p class="c7-muted">${snap.latestEvent ?? 'All quiet on Sol 1.'}</p>`;
   };
 

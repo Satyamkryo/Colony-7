@@ -36,7 +36,11 @@ export const CREDITS = {
 export const STAR_MULT = [1, 1, 1.25, 1.5] as const;
 /** Diminishing returns: jobs 1–5 / 6–10 / 11+ per day. */
 export const DIMINISHING = [1, 0.5, 0.2] as const;
-export const TAX_RATE = 0.2;
+
+/** Anti-cheat floor: completions faster than this are rejected. */
+export const JOB_MIN_MS = 5000;
+/** Started-but-unfinished jobs expire (single claim, no hoarding). */
+export const JOB_TTL_MS = 15 * 60 * 1000;
 
 /** Event odds per 15-min tick. */
 export const TICK_P = {

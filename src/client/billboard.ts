@@ -37,6 +37,13 @@ export function prepareAvatarImage(
 const TILT_X = -Math.atan2(CAM_OFFSET.y, CAM_OFFSET.z);
 const TILT_COS = Math.cos(TILT_X);
 const TILT_SIN = Math.sin(TILT_X);
+
+// Reference follow distance (default zoom): tags read ~1:1 here.
+// Farther than this, the tag grows in world units so its screen size
+// stays constant; closer keeps scale 1 (proportional to the character).
+export const TAG_REF_DIST = Math.hypot(CAM_OFFSET.y, CAM_OFFSET.z);
+const TAG_MAX_SCALE = 3.5;
+const _tagWorld = new THREE.Vector3();
 export function makeNameTag(username: string, isLive: boolean): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = 1024;
@@ -104,6 +111,10 @@ export function makeAvatarCard(
   const tagDist = height + 0.9;
   tag.position.set(0, 0.2 + tagDist * TILT_COS, tagDist * TILT_SIN);
   group.add(tag);
+  // Tag compensation state: updateTagScale grows tag + lifts it along the
+  // tilted up-axis so the bottom edge stays just above the head.
+  group.userData.tag = tag;
+  group.userData.tagDist = tagDist;
 
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(2.1, 24),
@@ -118,4 +129,26 @@ export function makeAvatarCard(
   group.add(shadow);
 
   return group;
+}
+
+/**
+ * Keep the name tag at a constant screen size: scale it by camera distance
+ * relative to the default follow distance, clamped 1–3.5×. The card art
+ * itself stays world-locked (proportional to the character up close).
+ */
+export function updateTagScale(
+  cardGroup: THREE.Group,
+  camera: THREE.Camera
+): void {
+  const tag = cardGroup.userData.tag as THREE.Mesh | undefined;
+  const tagDist =
+    typeof cardGroup.userData.tagDist === 'number'
+      ? (cardGroup.userData.tagDist as number)
+      : 0;
+  if (!tag || !tagDist) return;
+  cardGroup.getWorldPosition(_tagWorld);
+  const dist = camera.position.distanceTo(_tagWorld);
+  const s = Math.min(TAG_MAX_SCALE, Math.max(1, dist / TAG_REF_DIST));
+  tag.scale.setScalar(s);
+  tag.position.set(0, 0.2 + tagDist * s * TILT_COS, tagDist * s * TILT_SIN);
 }

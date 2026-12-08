@@ -1,0 +1,277 @@
+// Monday M2: job flow (permanent game code).
+// GO → openJob(buildingId): start on the server, play the minigame in a
+// modal, complete on the server, show the c7 result card. Non-job
+// buildings get a Vela quip instead of a game.
+
+import type { JobCompleteResponse, JobStartResponse } from '../../shared/jobs';
+import type { JobType } from '../../shared/jobs';
+import type { SystemId } from '../../shared/colony';
+import { playMini } from './minigames';
+
+const BUILDING_JOB: Record<string, JobType> = {
+  'power-station': 'reroute',
+  'oxygen-plant': 'filterSwap',
+  'life-support': 'balance',
+  'repair-shop': 'reboot',
+  'cargo-bay': 'delivery',
+};
+
+const JOB_TITLE: Record<JobType, string> = {
+  reroute: 'Reroute the grid',
+  filterSwap: 'Swap the filters',
+  balance: 'Balance life support',
+  reboot: 'Reboot the bot',
+  delivery: 'Run the delivery',
+};
+
+const VELA_QUIPS = [
+  'Nothing to fix here. Admire the craftsmanship instead.',
+  'This one hums along fine. The others, not so much.',
+  'No work order on this building. Check the struggling ones.',
+];
+
+function modal(): { root: HTMLElement; close: () => void } {
+  const overlay = document.createElement('div');
+  overlay.className = 'c7';
+  overlay.style.cssText =
+    'position:fixed;inset:0;z-index:50;display:grid;place-items:center;' +
+    'background:rgba(12,22,38,0.55);padding:16px;';
+  const panel = document.createElement('div');
+  panel.className = 'c7 c7-panel';
+  panel.style.cssText = 'width:360px;max-width:94vw;max-height:86vh;overflow:auto;';
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+  return { root: panel, close: () => overlay.remove() };
+}
+
+function velaSay(root: HTMLElement, text: string): void {
+  const v = document.createElement('div');
+  v.className = 'c7 c7-vela';
+  v.style.marginBottom = '12px';
+  v.innerHTML =
+    `<div class="c7-vela__portrait" style="display:grid;place-items:center;` +
+    `font-size:44px;font-weight:800;background:var(--mars-sky)">V</div>` +
+    `<div class="c7-vela__box"><div class="c7-vela__name">Vela</div>` +
+    `<p class="c7-vela__text"></p></div>`;
+  const t = v.querySelector('.c7-vela__text');
+  if (t) t.textContent = text;
+  root.appendChild(v);
+}
+
+function starsRow(n: number): string {
+  let out = '';
+  for (let i = 0; i < 3; i++) {
+    out += `<span style="font-size:34px;color:${i < n ? 'var(--sun-400)' : 'var(--cream-300)'}">★</span>`;
+  }
+  return `<div style="display:flex;justify-content:center;gap:6px;margin:8px 0">${out}</div>`;
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json()) as T | { status: string; message: string };
+  if (!res.ok) {
+    throw new Error(
+      (data as { message?: string }).message ?? `request failed: ${path}`
+    );
+  }
+  return data as T;
+}
+
+export interface JobsApi {
+  openJob: (buildingId: string, buildingName: string) => void;
+}
+
+export interface JobOpts {
+  onCredits: (net: number) => void;
+  onSystemHealed?: () => void;
+  sfx?: (n: 'tap' | 'good' | 'bad') => void;
+  onDeck?: () => void;
+}
+
+export function setupJobs(opts: JobOpts): JobsApi {
+  const openJob = (buildingId: string, buildingName: string): void => {
+    opts.sfx?.('tap');
+    if (buildingId === 'viewing-deck') {
+      opts.onDeck?.();
+      return;
+    }
+    const type = BUILDING_JOB[buildingId];
+    if (!type) {
+      const { root, close } = modal();
+      velaSay(
+        root,
+        VELA_QUIPS[Math.floor(Math.random() * VELA_QUIPS.length)] ??
+          'Nothing to fix here.'
+      );
+      const b = document.createElement('button');
+      b.className = 'c7 c7-btn';
+      b.style.width = '100%';
+      b.textContent = 'Back to work';
+      b.addEventListener('click', close);
+      root.appendChild(b);
+      return;
+    }
+    const { root, close } = modal();
+    velaSay(
+      root,
+      type === 'delivery'
+        ? 'Crates are piling up at the Cargo Bay. Pick the right one and haul it over.'
+        : `${buildingName} needs hands. ${JOB_TITLE[type]} — make it fast, make it clean.`
+    );
+    const startBtn = document.createElement('button');
+    startBtn.className = 'c7 c7-btn';
+    startBtn.style.width = '100%';
+    startBtn.textContent = `Start: ${JOB_TITLE[type]}`;
+    root.appendChild(startBtn);
+    startBtn.addEventListener('click', () => {
+      void runJob(root, close, type, buildingName, opts);
+    });
+  };
+  return { openJob };
+}
+
+async function runJob(
+  root: HTMLElement,
+  close: () => void,
+  type: JobType,
+  buildingName: string,
+  opts: JobOpts
+): Promise<void> {
+  root.innerHTML = '';
+  // Delivery picks its destination BEFORE start: the server locks the
+  // system (and its difficulty) when the job is issued.
+  let dest: SystemId = 'power';
+  if (type === 'delivery') {
+    dest = await pickDestination(root, null);
+    root.innerHTML = `<p class="c7-muted">Calling it in…</p>`;
+  } else {
+    root.innerHTML = `<p class="c7-muted">Calling it in…</p>`;
+  }
+  let start: JobStartResponse;
+  try {
+    const body: { type: JobType; system?: SystemId } = { type };
+    if (type === 'delivery') body.system = dest;
+    start = await post<JobStartResponse>('/api/job/start', body);
+  } catch (e) {
+    root.innerHTML = '';
+    velaSay(
+      root,
+      e instanceof Error ? e.message : 'The work order fell through.'
+    );
+    const b = document.createElement('button');
+    b.className = 'c7 c7-btn';
+    b.style.width = '100%';
+    b.textContent = 'Back to work';
+    b.addEventListener('click', close);
+    root.appendChild(b);
+    return;
+  }
+
+  // Destination is final: server locked it at start.
+  if (type === 'delivery' && start.system) dest = start.system;
+
+  root.innerHTML = '';
+  const t0 = performance.now();
+  const { stars } = await playMini(type, root, {
+    difficulty: start.difficulty,
+    seed: start.seed,
+    dest,
+  });
+  const durationMs = Math.round(performance.now() - t0);
+
+  let done: JobCompleteResponse;
+  try {
+    done = await post<JobCompleteResponse>('/api/job/complete', {
+      jobId: start.jobId,
+      stars,
+      durationMs,
+    });
+  } catch (e) {
+    root.innerHTML = '';
+    velaSay(
+      root,
+      e instanceof Error ? e.message : 'The report got lost in a dust storm.'
+    );
+    const b = document.createElement('button');
+    b.className = 'c7 c7-btn';
+    b.style.width = '100%';
+    b.textContent = 'Back to work';
+    b.addEventListener('click', close);
+    root.appendChild(b);
+    return;
+  }
+
+  if (!done.failed) {
+    opts.onCredits(done.net);
+    opts.onSystemHealed?.();
+  }
+  opts.sfx?.(done.failed ? 'bad' : done.stars >= 2 ? 'good' : 'tap');
+  showResult(root, close, type, buildingName, done);
+}
+
+function pickDestination(
+  root: HTMLElement,
+  def: SystemId | null
+): Promise<SystemId> {
+  return new Promise((resolve) => {
+    root.innerHTML =
+      `<div class="c7-label" style="margin-bottom:8px">Where to?</div>` +
+      `<div style="display:flex;gap:10px"></div>`;
+    const row = root.querySelector('div:last-child') as HTMLElement;
+    const picks: SystemId[] = ['power', 'oxygen', 'life'];
+    // Default first so one tap always works.
+    picks.sort((a) => (a === (def ?? 'power') ? -1 : 0));
+    for (const s of picks) {
+      const b = document.createElement('button');
+      b.className = 'c7 c7-btn';
+      b.style.flex = '1';
+      b.textContent = s === 'power' ? '⚡ Power' : s === 'oxygen' ? '💨 Oxygen' : '❤️ Life';
+      b.addEventListener('click', () => resolve(s));
+      row.appendChild(b);
+    }
+  });
+}
+
+function showResult(
+  root: HTMLElement,
+  close: () => void,
+  type: JobType,
+  buildingName: string,
+  done: JobCompleteResponse
+): void {
+  root.innerHTML =
+    `<div class="c7 c7-result" style="width:100%">` +
+    `<p class="c7-result__head">${done.failed ? 'Blown it' : JOB_TITLE[type]}</p>` +
+    starsRow(done.failed ? 0 : done.stars) +
+    `<div class="c7-result__rows">` +
+    (done.failed
+      ? `<div class="c7-result__row"><span>No pay for a blown job</span><span class="c7-num">0 🪙</span></div>`
+      : `<div class="c7-result__row"><span>🪙 Earned</span><span class="c7-num">+${done.net}</span></div>` +
+        `<div class="c7-result__row"><span>🔥 Streak</span><span class="c7-num">${done.streak} day${done.streak === 1 ? '' : 's'}</span></div>` +
+        (done.systemHealth !== null
+          ? `<div class="c7-result__row"><span>🩺 System</span><span class="c7-num">${done.systemHealth.toFixed(0)}%</span></div>`
+          : `<div class="c7-result__row"><span>🤖 Bot</span><span class="c7-num">back online</span></div>`) +
+        `<div class="c7-result__row"><span>📋 Today</span><span class="c7-num">${done.jobsToday} job${done.jobsToday === 1 ? '' : 's'}</span></div>`) +
+    `</div></div>`;
+  velaSay(
+    root,
+    done.failed
+      ? 'That was rough. Shake the dust off and go again — the colony only pays for finished work.'
+      : done.stars >= 3
+        ? 'Three stars. Don\u2019t let it go to your head.'
+        : done.stars === 2
+          ? 'Solid work. The colony notices.'
+          : 'Done is done. Barely counts, but it counts.'
+  );
+  void buildingName;
+  const b = document.createElement('button');
+  b.className = 'c7 c7-btn';
+  b.style.width = '100%';
+  b.textContent = 'Back to work';
+  b.addEventListener('click', close);
+  root.appendChild(b);
+}

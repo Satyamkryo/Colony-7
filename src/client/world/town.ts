@@ -6,6 +6,8 @@
 // Phase 2 fills BUILDINGS (§6) and FRONT_OFFSET; Phase 3 fills
 // greenery, lamps and benches (§7).
 
+import { faceCentre } from './layout';
+
 export type SystemId = 'power' | 'oxygen' | 'life' | 'network';
 
 export type BuildingId =
@@ -13,9 +15,12 @@ export type BuildingId =
   | 'power-station'
   | 'oxygen-plant'
   | 'life-support'
+  | 'comms-dishes'
   | 'repair-shop'
   | 'cargo-bay'
   | 'greenhouse'
+  | 'greenhouse-fields'
+  | 'farm-plots'
   | 'shop'
   | 'hab-a'
   | 'hab-b'
@@ -28,6 +33,9 @@ export type BuildingId =
   | 'med-bay'
   | 'storage'
   | 'landing-pad'
+  | 'park-150'
+  | 'park-210'
+  | 'park-270'
   | 'viewing-deck';
 
 export interface PlacedModel {
@@ -36,6 +44,11 @@ export interface PlacedModel {
   /** Local offset in metres, rotated with the building. */
   offset?: [number, number, number];
   rotationY?: number;
+  /**
+   * Effective scale for this placement: REPLACES MODEL_SCALE[model], never
+   * multiplies it. Omit to use the MODEL_SCALE default.
+   */
+  scale?: number;
 }
 
 export interface CollisionCircle {
@@ -119,6 +132,66 @@ export const INNER_RING_OUT = 53.5;
 export const OUTER_RING_IN = 82.5;
 export const OUTER_RING_OUT = 89.5;
 
+// ── Mars exterior (Part C): craters + tyre tracks ────────────────────
+export interface MarsCrater {
+  x: number;
+  z: number;
+  r: number;
+}
+
+/** 12 shader-only craters, r 3–12 m, placed r 130–500 (fixed list). */
+export const MARS_CRATERS: MarsCrater[] = [
+  { x: 150, z: -80, r: 6 },
+  { x: -190, z: 120, r: 9 },
+  { x: 260, z: 200, r: 5 },
+  { x: -90, z: -260, r: 12 },
+  { x: 320, z: -150, r: 7 },
+  { x: 90, z: 330, r: 4 },
+  { x: -330, z: -40, r: 10 },
+  { x: 210, z: -320, r: 6 },
+  { x: -260, z: -210, r: 8 },
+  { x: 430, z: 90, r: 11 },
+  { x: -140, z: 420, r: 5 },
+  { x: 60, z: -440, r: 7 },
+];
+
+/**
+ * Tyre tracks (Part C6): 5 fixed waypoints per airlock, leaving radially
+ * then curving. The 135°/225° pair bends south and merges at (0, 195).
+ * Lengths 125–150 m, ends r 195–221. Endpoints move to the landing pad /
+ * ice mine when those get placed.
+ */
+export const TRACK_WPS: [number, number][][] = [
+  [
+    [71.4, -71.4],
+    [95, -95],
+    [120, -110],
+    [150, -120],
+    [180, -128],
+  ],
+  [
+    [71.4, 71.4],
+    [64, 105],
+    [50, 140],
+    [25, 170],
+    [0, 195],
+  ],
+  [
+    [-71.4, 71.4],
+    [-64, 105],
+    [-50, 140],
+    [-25, 170],
+    [0, 195],
+  ],
+  [
+    [-71.4, -71.4],
+    [-95, -95],
+    [-122, -108],
+    [-152, -118],
+    [-182, -126],
+  ],
+];
+
 // ── Lawn lots (§4): 12 lots = 6 sectors × 2 bands ─────────────────
 export interface LawnLot {
   rIn: number;
@@ -152,11 +225,526 @@ export const TOWN_HALF_EXTENT = TOWN_RADIUS;
 /** Follow-camera target clamp. */
 export const CAM_TARGET_CLAMP_R = 90;
 
-// ── Building slots (§6 — Phase 2, empty in Phase 1) ───────────────
-export const BUILDINGS: Building[] = [];
+// ── Building slots (§6 — positions; §6.1 — pieces/offsets/scales, FINAL) ─
+// rotationY = faceCentre(pos) + FRONT_OFFSET[pod]. All KayKit fronts are
+// +z (door bulge/verge on +z), so every offset below is 0 — the table stays
+// so a screenshot correction is a one-line change, never a re-place.
+// Road-facing flips (faceRoadOut = +π): inner-ring buildings sit inside the
+// r = 50 ring road, so centre-facing turns their backs to it. Flipped
+// buildings use promptOut (prompt on the road side) and their local annexes
+// (cafe table, shop crates) swing to the road side with them.
 
-/** Per-model front correction (radians); filled in Phase 2 by looking. */
-export const FRONT_OFFSET: Record<string, number> = {};
+/** Per-model front correction (radians, §0). All KayKit fronts measured +z
+ * (door bulge / cab / panel face on +z), so every entry is 0 — the table
+ * stays so a screenshot correction is a one-number change. `basemodule_D`
+ * is the symmetric one (side tanks make x wider than z); its door reads
+ * +z like the family (flush, no stoop protrusion), offset 0 pending the
+ * district screenshots. */
+export const FRONT_OFFSET: Record<string, number> = {
+  'models/kaykit/basemodule_A.glb': 0,
+  'models/kaykit/basemodule_B.glb': 0,
+  'models/kaykit/basemodule_C.glb': 0,
+  'models/kaykit/basemodule_D.glb': 0,
+  'models/kaykit/basemodule_E.glb': 0,
+  'models/kaykit/basemodule_garage.glb': 0,
+  'models/kaykit/solarpanel.glb': 0,
+};
+
+/** rotationY that turns a pod's +z front toward the dome centre (§0). */
+function facePod(x: number, z: number, pod: string): number {
+  return faceCentre(x, z) + (FRONT_OFFSET[pod] ?? 0);
+}
+
+const M = (
+  model: string,
+  offset?: [number, number, number],
+  rotationY = 0,
+  scale?: number
+): PlacedModel => {
+  const placed: PlacedModel = { model, rotationY };
+  if (offset !== undefined) placed.offset = offset;
+  if (scale !== undefined) placed.scale = scale;
+  return placed;
+};
+
+/** Prompt spot toward the centre at collision.r + 3 (§6). */
+function promptFor(
+  pos: [number, number],
+  collisionR: number
+): { dx: number; dz: number; radius: number } {
+  const d = Math.hypot(pos[0], pos[1]) || 1;
+  const dist = collisionR + 3;
+  return {
+    dx: (-pos[0] / d) * dist,
+    dz: (-pos[1] / d) * dist,
+    radius: collisionR >= 5.5 ? 5 : 4,
+  };
+}
+
+/** Prompt spot on the road side (away from the centre) for flipped buildings. */
+function promptOut(pos: [number, number], collisionR: number): { dx: number; dz: number; radius: number } {
+  const inward = promptFor(pos, collisionR);
+  return { dx: -inward.dx, dz: -inward.dz, radius: inward.radius };
+}
+
+/**
+ * Phase 3 park template (§7, greenery only — benches/lamps need models we
+ * don't have yet). Local frame: +z faces the dome centre (rotationY =
+ * faceCentre), so bushes sit on the plaza side. Conservative ring (r7):
+ * the spec's edge-hugging ring would spill onto sidewalks at the narrow
+ * inner corner; this stays safely on-lot and stays editable live.
+ */
+function parkModels(): PlacedModel[] {
+  return [
+    // 7 trees, ring r7 (trunks get r0.7 blockers — see parkTrunks).
+    M('models/nature-kit/tree_oak.glb', [0, 0, 7], 0.4),
+    M('models/nature-kit/tree_detailed.glb', [5.4, 0, 4.4], 2.1),
+    M('models/nature-kit/tree_default.glb', [6.8, 0, -1.6], 1.2),
+    M('models/nature-kit/tree_oak.glb', [3.1, 0, -6.3], 2.8),
+    M('models/nature-kit/tree_detailed.glb', [-3.1, 0, -6.3], 0.9),
+    M('models/nature-kit/tree_default.glb', [-6.8, 0, -1.6], 1.9),
+    M('models/nature-kit/tree_oak.glb', [-5.4, 0, 4.4], 2.5),
+    // 4 flower clusters × 3 at r4.
+    M('models/nature-kit/flower_redA.glb', [2.8, 0, 2.8]),
+    M('models/nature-kit/flower_yellowA.glb', [3.8, 0, 2.8]),
+    M('models/nature-kit/flower_purpleA.glb', [3.2, 0, 3.7]),
+    M('models/nature-kit/flower_yellowA.glb', [2.8, 0, -2.8]),
+    M('models/nature-kit/flower_purpleA.glb', [3.8, 0, -2.8]),
+    M('models/nature-kit/flower_redA.glb', [3.2, 0, -1.9]),
+    M('models/nature-kit/flower_purpleA.glb', [-2.8, 0, -2.8]),
+    M('models/nature-kit/flower_redA.glb', [-3.8, 0, -2.8]),
+    M('models/nature-kit/flower_yellowA.glb', [-3.2, 0, -1.9]),
+    M('models/nature-kit/flower_redA.glb', [-2.8, 0, 2.8]),
+    M('models/nature-kit/flower_purpleA.glb', [-1.8, 0, 2.8]),
+    M('models/nature-kit/flower_yellowA.glb', [-2.4, 0, 3.7]),
+    // 4 bushes, plaza side.
+    M('models/nature-kit/plant_bushLarge.glb', [-4.5, 0, 9]),
+    M('models/nature-kit/plant_bushSmall.glb', [-1.5, 0, 9.5]),
+    M('models/nature-kit/plant_bushSmall.glb', [1.5, 0, 9.5]),
+    M('models/nature-kit/plant_bushLarge.glb', [4.5, 0, 9]),
+  ];
+}
+
+/** One r0.7 trunk collider per ring tree (spec §7). Local metres. */
+function parkTrunks(): Blocker[] {
+  return [
+    { dx: 0, dz: 7, r: 0.7 },
+    { dx: 5.4, dz: 4.4, r: 0.7 },
+    { dx: 6.8, dz: -1.6, r: 0.7 },
+    { dx: 3.1, dz: -6.3, r: 0.7 },
+    { dx: -3.1, dz: -6.3, r: 0.7 },
+    { dx: -6.8, dz: -1.6, r: 0.7 },
+    { dx: -5.4, dz: 4.4, r: 0.7 },
+  ];
+}
+
+export const BUILDINGS: Building[] = [
+  {
+    id: 'command-tower',
+    name: 'Command Tower',
+    pos: [0, 0],
+    rotationY: 6.28, // ≈ 0° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_E.glb', [0, 0, 0], 0, 8.75),
+      M('models/kaykit/lights.glb', [-12, 0, 6], 0, 6.25),
+      M('models/kaykit/lights.glb', [12, 0, 6], 0, 5),
+      M('models/space-station-kit/display-wall-wide.glb', [-7, 0, 13], 6.78, 6.25),
+    ],
+    prompt: { dx: 0, dz: 13, radius: 5 },
+    collision: { kind: 'circle', r: 8.5 },
+    blockers: [
+      { dx: -12, dz: 6, r: 2.5 },
+      { dx: 12, dz: 6, r: 2.5 },
+      { dx: -7, dz: 13, r: 2 },
+    ],
+  },
+  {
+    id: 'power-station',
+    name: 'Power Station',
+    system: 'power',
+    pos: [21.8, -64.9],
+    rotationY: -0.27, // ≈ 345° — dev-editor live value
+    models: [
+      M('models/quaternius/SolarPanel_Structure.glb', [-4.5, 0, -5], 0.26),
+      M('models/quaternius/SolarPanel_Structure.glb', [6.5, 0, -5], -0.26),
+      M('models/quaternius/SolarPanel_Structure.glb', [-12.5, 0, -3.5], 0.52),
+      M('models/quaternius/SolarPanel_Structure.glb', [14.5, 0, -3.5], -0.52),
+      M('models/space-kit/machine_generatorLarge.glb', [0, 0, 5], 0),
+      M('models/space-kit/pipe_straight.glb', [-4, 0, 5], 1.57),
+      M('models/space-kit/pipe_corner.glb', [4, 0, 5], 0),
+      M('models/space-kit/machine_barrelLarge.glb', [-8, 0, 5], 0),
+      M('models/space-kit/machine_barrelLarge.glb', [8, 0, 5], 0),
+      M('models/space-kit/pipe_straight.glb', [0, 0, 9], 1.57),
+    ],
+    prompt: promptFor([21.8, -64.9], 9),
+    collision: { kind: 'circle', r: 9 },
+    blockers: [
+      { dx: -12.5, dz: -3.5, r: 2.5 },
+      { dx: 14.5, dz: -3.5, r: 2.5 },
+    ],
+  },
+  {
+    id: 'life-support',
+    name: 'Life Support Hub',
+    system: 'life',
+    pos: [-18.7, -65.4],
+    rotationY: 1.88, // ≈ 108° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_D.glb', [0, 0, 0], 0, 6.88),
+      M('models/kaykit/roofmodule_base.glb', [0, 6.19, 0], 0, 6.88),
+    ],
+    prompt: promptFor([-18.7, -65.4], 8.5),
+    collision: { kind: 'circle', r: 8.5 },
+  },
+  {
+    id: 'oxygen-plant',
+    name: 'Oxygen Plant',
+    system: 'oxygen',
+    pos: [-43.3, -49.4],
+    rotationY: 0.76, // ≈ 44° — dev-editor live value
+    models: [
+      M('models/space-kit/machine_barrelLarge.glb', [-8.5, 0, -2], 0, 11.73),
+      M('models/space-kit/machine_barrelLarge.glb', [2, 0, -2], 0, 11.73),
+      M('models/space-kit/machine_barrelLarge.glb', [12.5, 0, -2], 0, 11.73),
+      M('models/space-kit/machine_wireless.glb', [2, 0, 6.5], 0, 7.81),
+    ],
+    prompt: promptFor([-43.3, -49.4], 8.5),
+    collision: { kind: 'circle', r: 8.5 },
+    blockers: [
+      { dx: -8.5, dz: -2, r: 4 },
+      { dx: 12.5, dz: -2, r: 4 },
+      { dx: 2, dz: 6.5, r: 2 },
+    ],
+  },
+  {
+    id: 'comms-dishes',
+    name: 'Comms Dishes',
+    system: 'network',
+    pos: [48.6, -50.4],
+    rotationY: 2.37, // ≈ 136° — dev-editor live value
+    models: [
+      M('models/space-kit/satelliteDish_large.glb', [-6, 0, 0], 1.56, 11.73),
+      M('models/space-kit/satelliteDish_large.glb', [6, 0, 0], -1.3, 11.73),
+    ],
+    prompt: promptFor([48.6, -50.4], 0),
+    collision: { kind: 'circle', r: 0 },
+    blockers: [
+      { dx: -6, dz: 0, r: 5 },
+      { dx: 6, dz: 0, r: 5 },
+    ],
+  },
+  {
+    id: 'hab-a',
+    name: 'Hab Pod A',
+    pos: [64.7, -18],
+    rotationY: -0.46, // ≈ 334° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_A.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
+    ],
+    prompt: promptFor([64.7, -18], 6),
+    collision: { kind: 'circle', r: 6 },
+  },
+  {
+    id: 'hab-b',
+    name: 'Hab Pod B',
+    pos: [66, 0],
+    rotationY: -1.55, // ≈ 271° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_B.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/roofmodule_cargo_A.glb', [0, 4.5, 0], 0, 5),
+    ],
+    prompt: promptFor([66, 0], 6),
+    collision: { kind: 'circle', r: 6 },
+  },
+  {
+    id: 'hab-d',
+    name: 'Hab Pod D',
+    pos: [65.7, 18],
+    rotationY: -1.08, // ≈ 298° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_A.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/roofmodule_cargo_C.glb', [0, 4.5, 0], Math.PI / 2, 5),
+    ],
+    prompt: promptFor([65.7, 18], 6),
+    collision: { kind: 'circle', r: 6 },
+  },
+  {
+    id: 'cargo-bay',
+    name: 'Cargo Bay',
+    pos: [45, 52.6],
+    rotationY: -2.44, // ≈ 220° — dev-editor live value
+    models: [
+      M('models/kaykit/cargodepot_A.glb', [0, 0, 0], 0, 6),
+      M('models/kaykit/cargo_A_stacked.glb', [8, 0, 5], 0, 4),
+      M('models/kaykit/cargo_B_packed.glb', [-7.5, 0, 6], 0, 4),
+      M('models/kaykit/cargo_B_packed.glb', [-6, 0, 7.2], 0.5, 4),
+    ],
+    prompt: promptFor([45, 52.6], 9),
+    collision: { kind: 'circle', r: 9 },
+    blockers: [
+      { dx: 8, dz: 5, r: 2.5 },
+      { dx: -7.5, dz: 6, r: 1.5 },
+      { dx: -6, dz: 7.2, r: 1.5 },
+    ],
+  },
+  {
+    id: 'storage',
+    name: 'Storage Yard',
+    pos: [19.2, 65.4],
+    rotationY: -1.56, // ≈ 271° — dev-editor live value
+    models: [
+      M('models/kaykit/cargodepot_B.glb', [0, 0, 0], 0, 6.25),
+      M('models/kaykit/containers_A.glb', [-4, 0, 6], 0, 6.25),
+      M('models/kaykit/containers_B.glb', [-1.5, 0, 6.5], 0, 6.25),
+      M('models/kaykit/containers_C.glb', [1.5, 0, 6.5], 0, 6.25),
+      M('models/kaykit/containers_D.glb', [4, 0, 6], 0, 6.25),
+    ],
+    prompt: promptFor([19.2, 65.4], 7),
+    collision: { kind: 'circle', r: 7 },
+    blockers: [
+      { dx: -4, dz: 6, r: 2 },
+      { dx: -1.5, dz: 6.5, r: 2 },
+      { dx: 1.5, dz: 6.5, r: 2 },
+      { dx: 4, dz: 6, r: 2 },
+    ],
+  },
+  {
+    id: 'greenhouse',
+    name: 'Greenhouse',
+    pos: [-18.7, 65.4],
+    rotationY: 2.86, // ≈ 164° — dev-editor live value
+    models: [
+      M('models/space-kit/hangar_roundGlass.glb', [8, 0, 1], 0, 3.5),
+      M('models/space-kit/hangar_roundGlass.glb', [25, 0, 7], -0.52, 3.5),
+    ],
+    prompt: promptFor([-18.7, 65.4], 8.5),
+    collision: { kind: 'circle', r: 8.5 },
+    blockers: [
+      { dx: 8, dz: 1, r: 6 },
+      { dx: 25, dz: 7, r: 7.5 },
+    ],
+  },
+  {
+    // Split out of greenhouse on reviewer order: the farmland is its own
+    // tappable building. Same rotation as the greenhouse so every piece
+    // below lands on exactly the same world spot (offsets re-centred on
+    // the west patch). Editor field-groups still split west/east patches.
+    id: 'greenhouse-fields',
+    name: 'Greenhouse Fields',
+    pos: [-12, 69.6],
+    rotationY: 2.86, // ≈ 164° — dev-editor live value
+    models: [
+      M('models/nature-kit/crops_dirtRow.glb', [4.99, 0, 0.49], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [5.77, 0, 3.39], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [6.56, 0, 6.28], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [2.1, 0, 1.27], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [2.87, 0, 4.15], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [3.66, 0, 7.05], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [-0.8, 0, 2.04], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [-0.02, 0, 4.94], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [0.75, 0, 7.84], -1.3, 3.75),
+      M('models/nature-kit/crops_wheatStageB.glb', [4.99, 0, 0.49], -1.3, 2.25),
+      M('models/nature-kit/crops_wheatStageB.glb', [2.87, 0, 4.15], -1.3, 2.25),
+      M('models/nature-kit/crops_wheatStageB.glb', [0.75, 0, 7.84], -1.3, 2.25),
+      M('models/nature-kit/crops_cornStageC.glb', [5.77, 0, 3.39], -1.3, 2),
+      M('models/nature-kit/crops_cornStageC.glb', [-0.8, 0, 2.04], -1.3, 2),
+      M('models/nature-kit/fence_simple.glb', [1.58, 0, -0.67], 0.27, 3.75),
+      M('models/nature-kit/fence_simple.glb', [4.16, 0, 8.99], 0.27, 3.75),
+      M('models/nature-kit/fence_simple.glb', [7.71, 0, 2.86], -1.3, 3.75),
+      M('models/nature-kit/fence_simple.glb', [-1.95, 0, 5.45], -1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [23.78, 0, 8.32], 1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [24.56, 0, 5.43], 1.3, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [25.33, 0, 2.52], 1.3, 3.75),
+      M('models/nature-kit/crops_wheatStageB.glb', [24.56, 0, 5.43], 1.3, 2.25),
+      M('models/nature-kit/crops_cornStageC.glb', [23.78, 0, 8.32], 1.3, 2),
+    ],
+    prompt: promptFor([-12, 69.6], 0),
+    collision: { kind: 'circle', r: 0 },
+    blockers: [
+      { dx: 2.9, dz: 4.2, r: 7.5 },
+      { dx: 24.6, dz: 5.4, r: 4.5 },
+    ],
+  },
+  {
+    id: 'farm-plots',
+    name: 'Farm Plots',
+    pos: [-48.2, 43],
+    rotationY: 0.59, // ≈ 34° — dev-editor live value
+    models: [
+      M('models/nature-kit/crops_dirtRow.glb', [-3, 0, -3], 0, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [0, 0, -3], 0, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [3, 0, -3], 0, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [-3, 0, 0], 0, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [0, 0, 0], 0, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [3, 0, 0], 0, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [-3, 0, 3], 0, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [0, 0, 3], 0, 3.75),
+      M('models/nature-kit/crops_dirtRow.glb', [3, 0, 3], 0, 3.75),
+      M('models/nature-kit/crops_wheatStageB.glb', [-3, 0, -3], 0, 2.25),
+      M('models/nature-kit/crops_wheatStageB.glb', [0, 0, 0], 0, 2.25),
+      M('models/nature-kit/crops_wheatStageB.glb', [3, 0, 3], 0, 2.25),
+      M('models/nature-kit/crops_cornStageC.glb', [0, 0, -3], 0, 2),
+      M('models/nature-kit/crops_cornStageC.glb', [-3, 0, 3], 0, 2),
+      M('models/nature-kit/fence_simple.glb', [-5, 0, 0], Math.PI / 2, 3.75),
+      M('models/nature-kit/fence_simple.glb', [5, 0, 0], Math.PI / 2, 3.75),
+      M('models/nature-kit/fence_simple.glb', [0, 0, -5], 0, 3.75),
+      M('models/nature-kit/fence_simple.glb', [0, 0, 5], 0, 3.75),
+    ],
+    prompt: promptFor([-48.2, 43], 0),
+    collision: { kind: 'circle', r: 0 },
+  },
+  {
+    id: 'repair-shop',
+    name: 'Robot Repair Shop',
+    pos: [-16, -31.5],
+    rotationY: 5.73, // ≈ 328° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_garage.glb', [0, 0, 0], 0, 5.5),
+      M('models/kaykit/spacetruck.glb', [-6, 0, 10], 0.3, 5),
+    ],
+    prompt: promptFor([-16, -31.5], 7),
+    collision: { kind: 'circle', r: 7 },
+    blockers: [{ dx: -6, dz: 10, r: 2.5 }],
+  },
+  {
+    id: 'hab-c',
+    name: 'Hab Pod C',
+    pos: [-66.0, -16.5],
+    rotationY: facePod(-66.0, -16.5, 'models/kaykit/basemodule_C.glb'),
+    models: [
+      M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/roofmodule_cargo_B.glb', [0, 4.5, 0], 0, 5),
+    ],
+    prompt: promptFor([-66.0, -16.5], 6),
+    collision: { kind: 'circle', r: 6 },
+  },
+  {
+    // West row extension on reviewer order: same kit as hab-c, bearings
+    // 256/268 — 14 m+ from hab-c and each other, 19 m off spoke 240.
+    id: 'hab-e',
+    name: 'Hab Pod E',
+    pos: [-66.0, 16.4],
+    rotationY: facePod(-66.0, 16.4, 'models/kaykit/basemodule_C.glb'),
+    models: [
+      M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/roofmodule_cargo_B.glb', [0, 4.5, 0], 0, 5),
+    ],
+    prompt: promptFor([-66.0, 16.4], 6),
+    collision: { kind: 'circle', r: 6 },
+  },
+  {
+    id: 'hab-f',
+    name: 'Hab Pod F',
+    pos: [-67.9, -0.4],
+    rotationY: 1.54, // ≈ 88° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/roofmodule_cargo_B.glb', [0, 4.5, 0], 0, 5),
+    ],
+    prompt: promptFor([-67.9, -0.4], 6),
+    collision: { kind: 'circle', r: 6 },
+  },
+  {
+    id: 'med-bay',
+    name: 'Med Bay',
+    pos: [17, -29.4],
+    rotationY: 7.04, // ≈ 43° (wrapped) — dev-editor live value
+    models: [
+      M('models/quaternius/GeodesicDome.glb', undefined, 0, 1.73),
+      M('models/space-station-kit/bed-single.glb', [9.5, 0, 4], 0, 3.13),
+      M('models/nature-kit/pot_small.glb', [-9.5, 0, 3], 0, 4.38),
+    ],
+    prompt: promptOut([17.0, -29.4], 8),
+    collision: { kind: 'circle', r: 8 },
+    blockers: [
+      { dx: 9.5, dz: 4, r: 2 },
+      { dx: -9.5, dz: 3, r: 1 },
+    ],
+  },
+  {
+    id: 'shop',
+    name: 'Shop',
+    pos: [34.0, 0],
+    rotationY: -0.51, // ≈ 331° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 4.5),
+      M('models/kaykit/cargo_A.glb', [3, 0, 6], 0, 4),
+      M('models/kaykit/cargo_A.glb', [4.3, 0, 6.6], 0.4, 4),
+    ],
+    prompt: promptOut([34.0, 0], 5),
+    collision: { kind: 'circle', r: 5 },
+    blockers: [
+      { dx: 3, dz: 6, r: 1.5 },
+      { dx: 4.3, dz: 6.6, r: 1.5 },
+    ],
+  },
+  {
+    id: 'cafe',
+    name: 'Café',
+    pos: [-35, -1.6],
+    rotationY: 0.52, // ≈ 30° — dev-editor live value
+    models: [
+      M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 4.5),
+      M('models/space-station-kit/table.glb', [0, 0, 9], 0, 2.97),
+      M('models/space-station-kit/chair-armrest.glb', [-1.6, 0, 9], 1.57, 2.66),
+      M('models/space-station-kit/chair-armrest.glb', [1.6, 0, 9], -1.57, 2.66),
+    ],
+    prompt: promptOut([-35, -1.6], 4.5),
+    collision: { kind: 'circle', r: 4.5 },
+    blockers: [{ dx: 0, dz: 9, r: 2 }],
+  },
+  {
+    id: 'park-150',
+    name: 'Park SSE',
+    pos: [16, 27.7],
+    rotationY: faceCentre(16, 27.7),
+    models: parkModels(),
+    prompt: promptFor([16, 27.7], 0),
+    collision: { kind: 'circle', r: 0 },
+    blockers: parkTrunks(),
+  },
+  {
+    id: 'park-210',
+    name: 'Park SSW',
+    pos: [-16, 27.7],
+    rotationY: faceCentre(-16, 27.7),
+    models: parkModels(),
+    prompt: promptFor([-16, 27.7], 0),
+    collision: { kind: 'circle', r: 0 },
+    blockers: parkTrunks(),
+  },
+  {
+    id: 'park-270',
+    name: 'Park West',
+    pos: [-32, 0],
+    rotationY: faceCentre(-32, 0),
+    models: parkModels(),
+    prompt: promptFor([-32, 0], 0),
+    collision: { kind: 'circle', r: 0 },
+    blockers: parkTrunks(),
+  },
+  {
+    id: 'viewing-deck',
+    name: 'Viewing Deck',
+    pos: [0, 92],
+    rotationY: faceCentre(0, 92),
+    models: [
+      M('models/space-station-kit/balcony-floor-center.glb', [-6, 0, 0]),
+      M('models/space-station-kit/balcony-floor-center.glb', [-3, 0, 0]),
+      M('models/space-station-kit/balcony-floor-center.glb', [0, 0, 0]),
+      M('models/space-station-kit/balcony-floor-center.glb', [3, 0, 0]),
+      M('models/space-station-kit/balcony-floor-center.glb', [6, 0, 0]),
+      M('models/space-station-kit/balcony-rail-center.glb', [-6, 0, -1.4]),
+      M('models/space-station-kit/balcony-rail-center.glb', [-3, 0, -1.4]),
+      M('models/space-station-kit/balcony-rail-center.glb', [0, 0, -1.4]),
+      M('models/space-station-kit/balcony-rail-center.glb', [3, 0, -1.4]),
+      M('models/space-station-kit/balcony-rail-center.glb', [6, 0, -1.4]),
+    ],
+    prompt: promptFor([0, 92], 0),
+    collision: { kind: 'circle', r: 0 },
+  },
+];
 
 // ── Movers (§7 routes arrive with buildings; empty in Phase 1) ────
 export const ROBOT_ROUTES: RobotRoute[] = [];

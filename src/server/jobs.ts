@@ -1,0 +1,217 @@
+// Server jobs engine (permanent game code, Build Plan §§5–7).
+// Authoritative: issues jobs, validates completions (owner, expiry, timing),
+// applies rewards atomically-ish per key (hIncrBy/zIncrBy/incrBy — never
+// read-modify-write shared counters), bumps systems, fixes robots,
+// consumes crates, advances streaks, feeds the Crew sorted set.
+
+import { redis } from '@devvit/web/server';
+import {
+  baseCredits,
+  isJobType,
+  isValidStars,
+  jobSystem,
+  nextStreak,
+  splitReward,
+  type JobCompleteResponse,
+  type JobStartResponse,
+  type JobType,
+} from '../shared/jobs';
+import type { Fault, SystemId } from '../shared/colony';
+import {
+  DELIVERY_BONUS,
+  JOB_MIN_MS,
+  JOB_TTL_MS,
+  MAINTENANCE_INSTANT,
+  REPAIR_INSTANT,
+} from '../shared/tuning';
+import {
+  crateCount,
+  dayStr,
+  fixOneRobot,
+  loadRobots,
+  loadSnapshot,
+  repairSystem,
+  takeCrate,
+} from './colony';
+
+const JOB_KEY = (jobId: string): string => `job:${jobId}`;
+const CREW_KEY = (day: string): string => `colony:crew:${day}`;
+const PLAYER_KEY = (u: string): string => `player:${u}`;
+
+const DELIVERY_SYSTEMS: SystemId[] = ['power', 'oxygen', 'life'];
+
+function randId(now: number): string {
+  return `${now.toString(36)}${Math.floor(Math.random() * 0xffffff).toString(36)}`;
+}
+
+interface StoredJob {
+  userId: string;
+  type: JobType;
+  system: SystemId | '';
+  difficulty: Fault;
+  startedAt: number;
+}
+
+async function readJob(jobId: string): Promise<StoredJob | null> {
+  const raw = await redis.hGetAll(JOB_KEY(jobId));
+  if (Object.keys(raw).length === 0) return null;
+  if (!isJobType(raw['type'])) return null;
+  return {
+    userId: raw['userId'] ?? '',
+    type: raw['type'],
+    system: (raw['system'] ?? '') as SystemId | '',
+    difficulty: (raw['difficulty'] ?? 'none') as Fault,
+    startedAt: parseInt(raw['startedAt'] ?? '0', 10) || 0,
+  };
+}
+
+/** Issue a job. Throws on invalid type/target or missing prerequisites. */
+export async function startJob(
+  username: string,
+  type: unknown,
+  system: unknown,
+  now: number
+): Promise<JobStartResponse> {
+  if (!isJobType(type)) throw new Error('unknown job type');
+  const fixed = jobSystem(type);
+  let sys: SystemId | null = fixed;
+  if (type === 'delivery') {
+    if (
+      system !== 'power' &&
+      system !== 'oxygen' &&
+      system !== 'life'
+    ) {
+      throw new Error('delivery needs a power/oxygen/life target');
+    }
+    sys = system;
+    if ((await crateCount(now)) < 1) throw new Error('no crates at the Cargo Bay');
+  }
+  if (type === 'reboot') {
+    const robots = await loadRobots();
+    const broken = Object.values(robots).some((r) => !r.working);
+    if (!broken) throw new Error('no broken robots to reboot');
+  }
+
+  const fault: Fault =
+    sys !== null ? (await loadSnapshot()).systems[sys].fault : 'minor';
+  const jobId = randId(now);
+  await redis.hSet(JOB_KEY(jobId), {
+    userId: username,
+    type,
+    system: sys ?? '',
+    difficulty: fault,
+    startedAt: String(now),
+  });
+  await redis.expire(JOB_KEY(jobId), Math.ceil(JOB_TTL_MS / 1000));
+  return {
+    type: 'job-start',
+    jobId,
+    seed: Math.floor(Math.random() * 0xffffffff),
+    difficulty: fault,
+    system: sys,
+    minMs: JOB_MIN_MS,
+  };
+}
+
+const FAILED: JobCompleteResponse = {
+  type: 'job-complete',
+  jobId: '',
+  failed: true,
+  stars: 0,
+  gross: 0,
+  net: 0,
+  jobsToday: 0,
+  streak: 0,
+  systemHealth: null,
+};
+
+/** Complete a job. Throws on unknown/foreign/expired jobs and bad timing. */
+export async function completeJob(
+  username: string,
+  jobId: string,
+  stars: unknown,
+  durationMs: unknown,
+  now: number
+): Promise<JobCompleteResponse> {
+  const job = await readJob(jobId);
+  if (!job) throw new Error('unknown or expired job');
+  if (job.userId !== username) throw new Error('job belongs to someone else');
+  if (!isValidStars(stars)) throw new Error('stars must be 0–3');
+  if (
+    typeof durationMs !== 'number' ||
+    !Number.isFinite(durationMs) ||
+    durationMs < JOB_MIN_MS
+  ) {
+    throw new Error('completion too fast to be real');
+  }
+  const today = dayStr(now);
+
+  // 0 stars = failed run: consume the job, pay and count nothing.
+  if (stars === 0) {
+    await redis.del(JOB_KEY(jobId));
+    return { ...FAILED, jobId };
+  }
+
+  // Day rollover mirrors recordVisit: a new day starts counts at zero.
+  const pkey = PLAYER_KEY(username);
+  const praw = await redis.hGetAll(pkey);
+  let jobsToday = parseInt(praw['jobsToday'] ?? '0', 10) || 0;
+  if ((praw['jobsDay'] ?? '') !== today) jobsToday = 0;
+
+  const base = baseCredits(job.type, job.difficulty);
+  const { gross, net } = splitReward(base, stars, jobsToday);
+  const streak = nextStreak(
+    parseInt(praw['streak'] ?? '0', 10) || 0,
+    praw['streakDay'] ?? '',
+    today
+  );
+
+  const sys: SystemId | null =
+    job.system !== '' && DELIVERY_SYSTEMS.includes(job.system as SystemId)
+      ? (job.system as SystemId)
+      : jobSystem(job.type);
+
+  // Single claim first; the TTL is a backstop.
+  await redis.del(JOB_KEY(jobId));
+
+  await redis.hSet(pkey, {
+    credits: String((parseInt(praw['credits'] ?? '0', 10) || 0) + net),
+    jobsToday: String(jobsToday + 1),
+    jobsDay: today,
+    streak: String(streak),
+    streakDay: today,
+    lastSeen: String(now),
+  });
+  // Every counted repair feeds Crew of the Day (archived at 00:00 UTC).
+  const crewKey = CREW_KEY(today);
+  await redis.zIncrBy(crewKey, username, 1);
+  await redis.expire(crewKey, 3 * 24 * 3600);
+
+  let systemHealth: number | null = null;
+  if (job.type === 'reboot') {
+    await fixOneRobot();
+  } else if (job.type === 'delivery' && sys) {
+    await takeCrate(now);
+    systemHealth = await repairSystem(sys, DELIVERY_BONUS, now);
+  } else if (sys) {
+    const instant =
+      job.difficulty === 'none'
+        ? MAINTENANCE_INSTANT
+        : REPAIR_INSTANT[job.difficulty];
+    systemHealth = await repairSystem(sys, instant, now, {
+      clearFault: true,
+      recovery: true,
+    });
+  }
+  return {
+    type: 'job-complete',
+    jobId,
+    failed: false,
+    stars,
+    gross,
+    net,
+    jobsToday: jobsToday + 1,
+    streak,
+    systemHealth,
+  };
+}

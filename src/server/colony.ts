@@ -22,6 +22,7 @@ import {
   FORECAST_LEAD_MS,
   MAX_EVENTS,
   MAX_VISITORS,
+  RECOVERY_MS,
   ROBOT_COUNT,
   STORM_POWER_HIT,
   STORM_SMALL_HIT,
@@ -192,8 +193,15 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
     );
   }
   const crates = await pruneCrates(now);
-  const treasury = parseInt((await redis.get('colony:treasury')) ?? '0', 10);
   const crewRaw = await redis.hGetAll('colony:crew:last');
+  const topRows = await redis.zRange(`colony:crew:${dayStr(now)}`, 0, 4, {
+    reverse: true,
+    by: 'rank',
+  });
+  const crewTop = topRows.map((r) => ({
+    username: r.member,
+    repairs: typeof r.score === 'number' ? r.score : 0,
+  }));
   const latest = await redis.zRange('colony:events', 0, 0, { reverse: true, by: 'rank' });
   let latestEvent: string | null = null;
   const latestRow = latest[0];
@@ -209,7 +217,6 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
     forecast: forecast.stormAt !== null && forecast.stormAt <= now
       ? { severity: null, stormAt: null }
       : forecast,
-    treasury: Number.isFinite(treasury) ? treasury : 0,
     robotsWorking: working,
     robotsBroken: broken,
     crates,
@@ -221,6 +228,7 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
             day: crewRaw['day'] ?? '',
           }
         : null,
+    crewTop,
     latestEvent,
     now,
     solPhase: solPhase(now),
@@ -364,6 +372,69 @@ export async function landRocket(now: number): Promise<string> {
   const msg = `Rocket landed. ${CRATES_PER_ROCKET} crates at the Cargo Bay.`;
   await addEvent(msg, now);
   return msg;
+}
+
+/** Live crate count (prunes expired first). Delivery jobs need this > 0. */
+export async function crateCount(now: number): Promise<number> {
+  return pruneCrates(now);
+}
+
+/** Consume one live crate for a delivery. False when the bay is empty. */
+export async function takeCrate(now: number): Promise<boolean> {
+  const raw = await redis.hGetAll('colony:crates');
+  for (const [id, json] of Object.entries(raw)) {
+    try {
+      const c = JSON.parse(json) as { expiresAt: number };
+      if (c.expiresAt > now) {
+        await redis.hDel('colony:crates', [id]);
+        return true;
+      }
+    } catch {
+      // Malformed rows die in the next prune.
+    }
+  }
+  await pruneCrates(now);
+  return false;
+}
+
+/**
+ * Apply a repair bump and persist it (jobs engine). Returns the persisted
+ * health for the result card. clearFault retires the fault; recovery opens
+ * the regen window.
+ */
+export async function repairSystem(
+  id: SystemId,
+  instant: number,
+  now: number,
+  opts: { clearFault?: boolean; recovery?: boolean } = {}
+): Promise<number> {
+  const snap = await loadSnapshot();
+  const live = snap.systems[id];
+  const computed = Math.max(0, Math.min(100, live.computed + instant));
+  await saveStored(
+    id,
+    {
+      ...live,
+      computed,
+      fault: opts.clearFault === true ? 'none' : live.fault,
+      recoveryUntil:
+        opts.recovery === true ? now + RECOVERY_MS : live.recoveryUntil,
+      lastUpdated: now,
+    },
+    now
+  );
+  return computed;
+}
+
+/** Bring one broken robot back online. False when the fleet is healthy. */
+export async function fixOneRobot(): Promise<boolean> {
+  const robots = await loadRobots();
+  const id = Object.keys(robots).find((k) => robots[k]?.working === false);
+  if (!id) return false;
+  const r = robots[id];
+  robots[id] = { working: true, system: r?.system ?? 'power' };
+  await saveRobots(robots);
+  return true;
 }
 
 function scheduleSeverity(): StormSeverity {
