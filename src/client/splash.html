@@ -7,24 +7,23 @@
       name="viewport"
       content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
     />
-    <title>devvit</title>
+    <title>Colony 7</title>
   </head>
-  <body class="app">
-    <img class="snoo" src="/snoo.png" alt="Snoo" />
-    <div class="content">
-      <h1 class="title" id="title"></h1>
-      <p class="description">Edit <span class="code">src/client/splash.ts</span> to get started.</p>
-    </div>
-    <div>
-      <button class="start-button" id="start-button">Start</button>
-    </div>
-    <footer class="footer">
-      <div class="docs-link" tabindex="0" id="docs-link">Docs</div>
-      <span class="divider">|</span>
-      <div class="docs-link" tabindex="0" id="playtest-link">r/Devvit</div>
-      <span class="divider">|</span>
-      <div class="docs-link" tabindex="0" id="discord-link">Discord</div>
-    </footer>
+  <body class="c7-splash">
+    <div class="c7-splash__stars" aria-hidden="true"></div>
+    <main class="c7-splash__card">
+      <img
+        class="c7-splash__wordmark"
+        src="/logo/colony7-wordmark-600.png"
+        alt="Colony 7"
+      />
+      <div class="c7-splash__globe" role="img" aria-label="Mars"></div>
+      <p class="c7-splash__tagline">A cozy little dome. What could go wrong?</p>
+      <p class="c7-splash__status" id="status" hidden></p>
+      <button class="c7 c7-btn c7-splash__enter" id="enter-button" type="button">
+        Enter colony
+      </button>
+    </main>
     <script type="module" src="splash.ts" defer></script>
   </body>
 </html>
