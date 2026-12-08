@@ -18,6 +18,7 @@ import { loadingManager } from './world/loader';
 import { setupAudio } from './audio/audio';
 import { setupTitle } from './title';
 import { setupGuide } from './ui/guide';
+import { setupCredits } from './ui/credits';
 import { loadSettings, setupSettings } from './ui/settings';
 import { startDive, type DiveHandle } from './dive';
 import { snapFollowCamera } from './player/camera';
@@ -83,10 +84,12 @@ try {
 
   const settingsUi = setupSettings({ audio });
   const guideUi = setupGuide();
+  const creditsUi = setupCredits();
 
   const { handle: title, onStart } = setupTitle(renderer, {
     onGuide: guideUi.open,
     onSettings: settingsUi.open,
+    onLicenses: creditsUi.open,
   });
 
   // Boot progress → loading.ts (the single safe progress entry).

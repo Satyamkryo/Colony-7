@@ -2,10 +2,12 @@
 // while the town builds in the background. Start is the first user gesture.
 import * as THREE from 'three';
 import { loadModel } from './world/loader';
+import { licensesIcon } from './ui/credits';
 
 export interface TitleDeps {
   onGuide: () => void;
   onSettings: () => void;
+  onLicenses: () => void;
 }
 
 export interface TitleHandle {
@@ -173,18 +175,21 @@ export function setupTitle(
   );
 
   // DOM overlay (design system; hidden with the title, not the HUD gate).
-  // The text wordmark rides across Mars's middle like a band — laid out
-  // every frame from the globe's projected centre/radius (spec: 1.6x the
-  // on-screen diameter, capped at 90% viewport width), so it stays centred
-  // on every screen size and on resize. Mars keeps rotating behind it.
+  // Footer keeps Start dead-centred on every screen: Start gets its own
+  // centred row, the three round buttons share a second centred row. The
+  // text wordmark rides across Mars's middle like a band (laid out every
+  // frame from the globe's projected centre/radius); Mars rotates behind it.
   const root = document.createElement('div');
   root.className = 'c7 c7-title';
   root.innerHTML =
     `<img class="c7-title__marsword" src="/logo/colony7-wordmark-text.svg" width="947" height="197" alt="Colony 7">` +
     `<div class="c7-title__row">` +
-    `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="guide" aria-label="Guide">?</button>` +
     `<button type="button" class="c7 c7-btn c7-title__start" data-act="start">Start</button>` +
+    `</div>` +
+    `<div class="c7-title__row">` +
+    `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="guide" aria-label="Guide">?</button>` +
     `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="settings" aria-label="Settings">⚙︎</button>` +
+    `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="licenses" aria-label="Licenses">${licensesIcon()}</button>` +
     `</div>`;
   document.body.appendChild(root);
 
@@ -195,6 +200,10 @@ export function setupTitle(
   ) as HTMLButtonElement;
   guideBtn.addEventListener('click', deps.onGuide);
   settingsBtn.addEventListener('click', deps.onSettings);
+  const licensesBtn = root.querySelector(
+    '[data-act="licenses"]'
+  ) as HTMLButtonElement;
+  licensesBtn.addEventListener('click', deps.onLicenses);
 
   let startCb: (() => void) | null = null;
   startBtn.addEventListener('click', () => startCb?.());
