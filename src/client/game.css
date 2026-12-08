@@ -318,19 +318,33 @@ body.playing .c7-btn--round {
 }
 .c7-guide__card {
   position: relative;
-  width: min(92vw, 380px);
+  width: min(90vw, 380px);
   text-align: center;
 }
 .c7-guide__icon {
   display: block;
   margin: 0 auto var(--space-2);
 }
-.c7-guide__text {
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 22px;
+.c7-guide__icon svg {
+  display: block;
+  margin: 0 auto;
+}
+.c7-guide__head {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 26px;
   color: var(--ink-900);
-  min-height: 88px;
+}
+.c7-guide__text {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 26px;
+  color: var(--ink-900);
+  min-height: 52px;
 }
 .c7-guide__row {
   display: flex;
@@ -353,19 +367,25 @@ body.playing .c7-btn--round {
 .c7-guide__dot--on {
   background: var(--teal-500);
 }
-.c7-guide__arrow {
-  width: 48px;
-  height: 48px;
-  font-size: 22px;
-  flex: none;
-}
 .c7-guide__close {
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
-  width: 40px;
-  height: 40px;
-  font-size: 16px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+.c7-guide__close svg,
+.c7-guide__row svg {
+  display: block;
+  margin: auto;
+}
+.c7-guide__gotit {
+  min-height: 52px;
+  padding-left: var(--space-4);
+  padding-right: var(--space-4);
+  font-size: 18px;
 }
 
 /* Dive atmosphere flash: warm dust with a soft radial glow (not a flat block). */
