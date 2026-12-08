@@ -5,7 +5,7 @@
 // panel reads it live on every open, so the HUD mute button and the panel
 // can never disagree.
 import type { AudioApi } from '../audio/audio';
-import { icon } from './icons';
+import { icon, X_SVG } from './icons';
 
 export interface Settings {
   music: boolean;
@@ -66,6 +66,15 @@ export function setupSettings(deps: SettingsDeps): {
 
   const render = (): void => {
     panel.innerHTML = '';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'c7 c7-xbtn';
+    x.innerHTML = X_SVG;
+    x.setAttribute('aria-label', 'Close settings');
+    x.addEventListener('click', () => {
+      panel.style.display = 'none';
+    });
+    panel.appendChild(x);
     const title = document.createElement('h2');
     title.className = 'c7-panel__title';
     title.textContent = 'Settings';

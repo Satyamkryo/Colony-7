@@ -3,12 +3,8 @@
 // the title screen and the HUD "?". All button icons are inline SVG with
 // stroke=currentColor on cream fills — they can never fail to load or
 // vanish dark-on-dark.
-import { icon, type IconName } from './icons';
+import { icon, X_SVG, type IconName } from './icons';
 
-const CLOSE_SVG =
-  `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" ` +
-  `stroke="currentColor" stroke-width="2.5" stroke-linecap="round">` +
-  `<path d="M6 6 L18 18 M18 6 L6 18"/></svg>`;
 const BACK_SVG =
   `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" ` +
   `stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">` +
@@ -126,8 +122,8 @@ export function setupGuide(): {
 
   const close = document.createElement('button');
   close.type = 'button';
-  close.className = 'c7 c7-btn c7-btn--cream c7-guide__close';
-  close.innerHTML = CLOSE_SVG;
+  close.className = 'c7 c7-xbtn c7-guide__close';
+  close.innerHTML = X_SVG;
   close.setAttribute('aria-label', 'Close guide');
   close.addEventListener('click', closeAll);
 

@@ -266,6 +266,82 @@ body.c7-reduced-motion .c7-btn--round:active {
   transform: translateY(3px) scale(1);
 }
 
+/* Shared close (✕) button: round 44 px cream, 3 px ink border,
+   design-system shadow + press. Sits inside the card's top-right (12 px).
+   Reduce motion keeps the press-down but drops the scale. */
+.c7-xbtn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink-900);
+  background: #FFF8EC;
+  border: 3px solid var(--ink-900);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-btn-cream);
+  cursor: pointer;
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+.c7-xbtn svg {
+  display: block;
+}
+.c7-xbtn:active {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 2px 0 var(--navy-950), 0 4px 10px rgba(12, 22, 38, 0.35);
+}
+body.c7-reduced-motion .c7-xbtn:active {
+  transform: translateY(3px) scale(1);
+}
+/* Cards own their ✕: absolute, inside the top-right corner. */
+.c7-panel > .c7-xbtn,
+.c7-guide__card > .c7-xbtn,
+.c7-credits__card > .c7-xbtn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+}
+.c7-chat__head .c7-xbtn {
+  color: var(--ink-900);
+  flex: none;
+}
+
+/* Result title: never slides under the ✕ (48 px clearance), shrinks on
+   narrow phones, wraps centred over two lines. */
+.c7-result .c7-result__head,
+.c7-result__head {
+  padding-right: 48px;
+  text-align: center;
+  font-size: clamp(24px, 7vw, 34px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* Ship rule: cards and panels never show a scrollbar. Bodies that can grow
+   (result rows, board sheet, chat feed) still scroll — the bar is hidden
+   and the edge fades instead. */
+.c7-panel,
+.c7-chat__list,
+.c7-chat__picker,
+.c7-chat__quick,
+.c7-board__scroll,
+.c7-credits__body,
+.c7-settings {
+  scrollbar-width: none;
+}
+.c7-panel::-webkit-scrollbar,
+.c7-chat__list::-webkit-scrollbar,
+.c7-chat__picker::-webkit-scrollbar,
+.c7-chat__quick::-webkit-scrollbar,
+.c7-board__scroll::-webkit-scrollbar,
+.c7-credits__body::-webkit-scrollbar,
+.c7-settings::-webkit-scrollbar {
+  display: none;
+}
+
 /* Floating +NN on reward: rides over the credits pill, drifts up, fades. */
 .c7-hud__gain {
   position: absolute;

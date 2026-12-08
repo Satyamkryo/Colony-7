@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { connectRealtime, disconnectRealtime } from '@devvit/web/client';
 import type { Controls } from '../player/controls';
 import { loadSettings } from './settings';
-import { icon, type IconName } from './icons';
+import { icon, xBtnHtml, type IconName } from './icons';
 import { PICKER_EMOJIS, QUICK_EMOTES, channelName, isEmojiOnly, stripUrls } from '../../shared/chat';
 import type { ChatWireMessage, VelaWireMessage } from '../../shared/chat';
 import { CHAT_MAX_GRAPHEMES } from '../../shared/tuning';
@@ -64,7 +64,7 @@ export function setupChat(deps: ChatDeps): ChatHandle {
     `<div class="c7-chat__head">` +
     `<h2 class="c7-panel__title">Colony chat</h2>` +
     `<span class="c7-chat__conn" data-conn></span>` +
-    `<button type="button" class="c7 c7-hud__btn" data-close aria-label="Close chat">✕</button>` +
+    `${xBtnHtml('Close chat', 'data-close')}` +
     `</div>` +
     `<div class="c7-chat__list c7-scroll c7-scroll--cream" data-list></div>` +
     `<div class="c7-chat__quick c7-scroll c7-scroll--cream" data-quick></div>` +

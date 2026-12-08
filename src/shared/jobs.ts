@@ -385,6 +385,10 @@ export interface JobCompleteResponse {
   streak: number;
   /** Persisted system health after the bump (null for reboot). */
   systemHealth: number | null;
+  /** Healed system id (null for reboot). Names the result-card row. */
+  system: SystemId | null;
+  /** Health points this job added (0 when already full). */
+  systemGain: number | null;
   /** False for guests: the reward is hypothetical, nothing was written. */
   saved: boolean;
   /** Authoritative coin balance right after this reward landed. */

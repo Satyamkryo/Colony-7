@@ -8,7 +8,7 @@ import { diminishMult, LOCATION_TASK_TITLES } from '../../shared/jobs';
 import type { JobType, TaskAssignment, TaskDifficulty } from '../../shared/jobs';
 import { GAME_TIME_LIMIT, TASK_TIME_S } from '../../shared/tuning';
 import type { SystemId } from '../../shared/colony';
-import { iconSpan } from '../ui/icons';
+import { iconSpan, X_SVG } from '../ui/icons';
 import { playMini } from './minigames';
 
 export const JOB_TITLE: Record<JobType, string> = {
@@ -63,11 +63,9 @@ function modal(): {
   const box = { fn: (): void => undefined };
   const x = document.createElement('button');
   x.type = 'button';
-  x.className = 'c7 c7-hud__btn';
+  x.className = 'c7 c7-xbtn';
   x.setAttribute('aria-label', 'Close');
-  x.textContent = '✕';
-  x.style.cssText =
-    'position:absolute;top:-18px;right:-10px;min-width:48px;min-height:48px;z-index:1;';
+  x.innerHTML = X_SVG;
   x.addEventListener('click', () => box.fn());
   const content = document.createElement('div');
   panel.append(x, content);
@@ -368,6 +366,13 @@ function pickDestination(
   });
 }
 
+const SYS_NAME: Record<string, string> = {
+  power: 'Power grid',
+  oxygen: 'Oxygen',
+  life: 'Life support',
+  network: 'Network',
+};
+
 function showResult(
   root: HTMLElement,
   close: () => void,
@@ -399,8 +404,8 @@ function showResult(
           ? `<div class="c7-result__row"><span>Daily bonus used up</span><span class="c7-num">×${bandMult}</span></div>`
           : '') +
         `<div class="c7-result__row"><span>${iconSpan('streak', 22)} Streak</span><span class="c7-num">${done.streak} day${done.streak === 1 ? '' : 's'}</span></div>` +
-        (done.systemHealth !== null
-          ? `<div class="c7-result__row"><span>${iconSpan('repair', 22)} System</span><span class="c7-num">${done.systemHealth.toFixed(0)}%</span></div>`
+        (done.system && done.systemHealth !== null
+          ? `<div class="c7-result__row"><span>${iconSpan('repair', 22)} ${SYS_NAME[done.system] ?? done.system}</span><span class="c7-num">+${done.systemGain ?? 0}%</span></div>`
           : `<div class="c7-result__row"><span>${iconSpan('robot', 22)} Bot</span><span class="c7-num">back online</span></div>`) +
         `<div class="c7-result__row"><span>Today</span><span class="c7-num">${done.jobsToday} job${done.jobsToday === 1 ? '' : 's'}</span></div>`) +
     `</div></div>`;

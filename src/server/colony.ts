@@ -403,17 +403,18 @@ export async function takeCrate(now: number): Promise<boolean> {
 
 /**
  * Apply a repair bump and persist it (jobs engine). Returns the persisted
- * health for the result card. clearFault retires the fault; recovery opens
- * the regen window.
+ * health plus the points actually gained (0 when already full) for the
+ * result card. clearFault retires the fault; recovery opens the regen window.
  */
 export async function repairSystem(
   id: SystemId,
   instant: number,
   now: number,
   opts: { clearFault?: boolean; recovery?: boolean } = {}
-): Promise<number> {
+): Promise<{ health: number; gained: number }> {
   const snap = await loadSnapshot();
   const live = snap.systems[id];
+  const before = Math.max(0, Math.min(100, live.computed));
   const computed = Math.max(0, Math.min(100, live.computed + instant));
   await saveStored(
     id,
@@ -427,7 +428,7 @@ export async function repairSystem(
     },
     now
   );
-  return computed;
+  return { health: computed, gained: Math.max(0, Math.round(computed - before)) };
 }
 
 /** Bring one broken robot back online. False when the fleet is healthy. */

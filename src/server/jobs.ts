@@ -140,6 +140,8 @@ const FAILED_BASE = {
   jobsToday: 0,
   streak: 0,
   systemHealth: null,
+  system: null,
+  systemGain: null,
   saved: true,
 } as const;
 
@@ -211,6 +213,8 @@ export async function completeJob(
       jobsToday: 0,
       streak: 0,
       systemHealth: null,
+      system: null,
+      systemGain: null,
       saved: false,
       balance: 0,
       balanceAt: now,
@@ -269,19 +273,24 @@ export async function completeJob(
   await redis.expire(crewKey, 3 * 24 * 3600);
 
   let systemHealth: number | null = null;
+  let systemGain: number | null = null;
   if (job.type === 'reboot') {
     await fixOneRobot();
   } else if (job.type === 'delivery' && sys) {
     await takeCrate(now);
-    systemHealth = await repairSystem(sys, DELIVERY_BONUS, now);
+    const healed = await repairSystem(sys, DELIVERY_BONUS, now);
+    systemHealth = healed.health;
+    systemGain = healed.gained;
   } else if (sys) {
     // Healing scales with task difficulty (easy tasks only exist where
     // there is no fault, so clearFault is a harmless no-op for them).
     const instant = TASK_HEAL[job.difficulty];
-    systemHealth = await repairSystem(sys, instant, now, {
+    const healed = await repairSystem(sys, instant, now, {
       clearFault: true,
       recovery: true,
     });
+    systemHealth = healed.health;
+    systemGain = healed.gained;
   }
   return {
     type: 'job-complete',
@@ -293,6 +302,8 @@ export async function completeJob(
     jobsToday,
     streak,
     systemHealth,
+    system: sys,
+    systemGain,
     saved: true,
     balance,
     balanceAt: now,

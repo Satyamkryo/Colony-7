@@ -3,17 +3,13 @@
 // heading, round close button, dimmed backdrop, Esc + tap-to-close). Content
 // renders from src/shared/credits.ts — the single source of truth.
 import { CREDIT_GROUPS } from '../../shared/credits';
+import { X_SVG } from './icons';
 
 const DOC_SVG =
   `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" ` +
   `stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` +
   `<path d="M6 3 H14 L18 7 V21 H6 Z"/><path d="M14 3 V7 H18"/>` +
   `<path d="M9 12 H15 M9 16 H15"/></svg>`;
-
-const CLOSE_SVG =
-  `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" ` +
-  `stroke="currentColor" stroke-width="2.5" stroke-linecap="round">` +
-  `<path d="M6 6 L18 18 M18 6 L6 18"/></svg>`;
 
 export function licensesIcon(): string {
   return DOC_SVG;
@@ -53,8 +49,8 @@ export function setupCredits(): {
 
   const close = document.createElement('button');
   close.type = 'button';
-  close.className = 'c7 c7-btn c7-btn--cream c7-credits__close';
-  close.innerHTML = CLOSE_SVG;
+  close.className = 'c7 c7-xbtn c7-credits__close';
+  close.innerHTML = X_SVG;
   close.setAttribute('aria-label', 'Close licenses');
   close.addEventListener('click', closeAll);
 

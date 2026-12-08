@@ -104,3 +104,18 @@ export function icon(name: IconName, size = 28): string {
 export function iconSpan(name: IconName, size = 28): string {
   return `<span style="display:inline-flex;vertical-align:middle">${icon(name, size)}</span>`;
 }
+
+/** Shared 18 px cross (stroke 3, round caps) for the one ✕ button. */
+export const X_SVG =
+  `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" ` +
+  `stroke="currentColor" stroke-width="3" stroke-linecap="round">` +
+  `<path d="M6 6 L18 18 M18 6 L6 18"/></svg>`;
+
+/** Shared close-button HTML: round 44 px cream ✕, aria-labelled. */
+export function xBtnHtml(label: string, extraAttrs = ''): string {
+  const safe = label.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return (
+    `<button type="button" class="c7 c7-xbtn"${extraAttrs ? ' ' + extraAttrs : ''} ` +
+    `aria-label="${safe}">${X_SVG}</button>`
+  );
+}
