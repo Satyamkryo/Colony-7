@@ -34,13 +34,6 @@
         "endpoint": "/internal/menu/post-create"
       },
       {
-        "label": "Risk: ping",
-        "description": "Day-1 risk test 2: write a timestamp key to Redis",
-        "location": "post",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/risk-ping"
-      },
-      {
         "label": "Demo: trigger storm",
         "description": "Colony 7: solar storm now (pick severity)",
         "location": "post",
@@ -97,10 +90,6 @@
   },
   "scheduler": {
     "tasks": {
-      "risk-tick": {
-        "endpoint": "/internal/cron/risk-tick",
-        "cron": "*/5 * * * *"
-      },
       "colony-tick": {
         "endpoint": "/internal/cron/colony-tick",
         "cron": "*/15 * * * *"

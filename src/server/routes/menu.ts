@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
-import { context, redis } from '@devvit/web/server';
+import { context } from '@devvit/web/server';
 import { createPost } from '../core/post';
 import { clearChat } from '../chat';
 import {
@@ -125,17 +125,5 @@ menu.post('/chat-clear', async (c) => {
   } catch (error) {
     console.error(`Chat clear error: ${error}`);
     return c.json<UiResponse>({ showToast: 'Chat clear failed (see logs)' }, 400);
-  }
-});
-
-// RISK TEST 2 (temporary scaffolding, removed after Day-1 tests pass).
-menu.post('/risk-ping', async (c) => {
-  try {
-    const at = new Date().toISOString();
-    await redis.set('risk:menu-ping', at);
-    return c.json<UiResponse>({ showToast: `Risk ping recorded at ${at}` }, 200);
-  } catch (error) {
-    console.error(`Risk ping error: ${error}`);
-    return c.json<UiResponse>({ showToast: 'Risk ping failed (see logs)' }, 400);
   }
 });
