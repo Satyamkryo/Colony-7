@@ -198,7 +198,7 @@ body.playing .c7-btn--round {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: calc(var(--space-5) + env(safe-area-inset-top, 0px)) var(--space-4)
     calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
@@ -208,11 +208,40 @@ body.playing .c7-btn--round {
   opacity: 0;
   transition: opacity 0.3s ease;
 }
-.c7-title__wordmark {
-  width: min(68vw, 320px);
+/* Text wordmark band across Mars's middle: centred by JS from the globe's
+   projected geometry; soft dark drop shadow so it reads over both the
+   bright and the dark side of the planet. */
+.c7-title__marsword {
+  position: absolute;
   height: auto;
   display: block;
   pointer-events: none;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.55));
+  animation: c7-marsword-float 4s ease-in-out infinite;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+@keyframes c7-marsword-float {
+  0%,
+  100% {
+    transform: translateY(-4px);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+/* Dive push-in: the wordmark fades out and grows slightly with the buttons
+   in the first 0.3 s (title.hide adds .c7-title--hidden on Start). */
+.c7-title--hidden .c7-title__marsword {
+  animation: none;
+  opacity: 0;
+  transform: scale(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .c7-title__marsword {
+    animation: none;
+  }
 }
 .c7-title__row {
   display: flex;

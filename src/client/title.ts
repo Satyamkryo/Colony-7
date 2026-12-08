@@ -173,10 +173,14 @@ export function setupTitle(
   );
 
   // DOM overlay (design system; hidden with the title, not the HUD gate).
+  // The text wordmark rides across Mars's middle like a band — laid out
+  // every frame from the globe's projected centre/radius (spec: 1.6x the
+  // on-screen diameter, capped at 90% viewport width), so it stays centred
+  // on every screen size and on resize. Mars keeps rotating behind it.
   const root = document.createElement('div');
   root.className = 'c7 c7-title';
   root.innerHTML =
-    `<img class="c7-title__wordmark" src="/logo/colony7-wordmark-600.png" alt="Colony 7">` +
+    `<img class="c7-title__marsword" src="/logo/colony7-wordmark-text.svg" width="947" height="197" alt="Colony 7">` +
     `<div class="c7-title__row">` +
     `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="guide" aria-label="Guide">?</button>` +
     `<button type="button" class="c7 c7-btn c7-title__start" data-act="start">Start</button>` +
@@ -196,6 +200,34 @@ export function setupTitle(
   startBtn.addEventListener('click', () => startCb?.());
   let spinRate = 0.12;
 
+  // Wordmark layout from the globe's projected screen geometry: centre the
+  // text on Mars's middle at 1.6x its on-screen diameter (90% viewport cap
+  // on phones). The camera is fixed while titled; during the dive push-in
+  // the wordmark is already fading, but tracking it costs nothing.
+  const marsword = root.querySelector(
+    '.c7-title__marsword'
+  ) as HTMLImageElement;
+  const MARS_MID = new THREE.Vector3(0, 0.2, 0);
+  const MARS_R = 1.6;
+  const WORD_ASPECT = 947 / 197;
+  const _c = new THREE.Vector3();
+  const _e = new THREE.Vector3();
+  const layoutMarsWord = (): void => {
+    if (!marsword.isConnected) return;
+    _c.copy(MARS_MID).project(camera);
+    _e.set(MARS_R, 0.2, 0).project(camera);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const cx = (_c.x * 0.5 + 0.5) * w;
+    const cy = (-_c.y * 0.5 + 0.5) * h;
+    const ex = (_e.x * 0.5 + 0.5) * w;
+    const radiusPx = Math.abs(ex - cx);
+    const width = Math.min(1.6 * radiusPx * 2, w * 0.9);
+    marsword.style.width = `${width.toFixed(1)}px`;
+    marsword.style.left = `${(cx - width / 2).toFixed(1)}px`;
+    marsword.style.top = `${(cy - width / (2 * WORD_ASPECT)).toFixed(1)}px`;
+  };
+
   const handle: TitleHandle = {
     render: (dt, time) => {
       if (mars) mars.rotation.y += dt * spinRate;
@@ -203,6 +235,7 @@ export function setupTitle(
       if (mat instanceof THREE.ShaderMaterial) {
         mat.uniforms['uTime']!.value = time;
       }
+      layoutMarsWord();
       renderer.render(scene, camera);
     },
     hide: () => {
