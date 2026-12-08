@@ -6,6 +6,11 @@
 // Owns every progress update through reportProgress() — nothing in the game
 // may crash because the loading UI is missing (all DOM access is null-safe).
 // Tips + the 15 s timeout start the moment this module loads.
+//
+// Also kicks off the after-paint loads: webfonts (fonts.ts) and — via the
+// dynamic game-boot import in game.ts — three.js, game.css and the town.
+// First paint needs only game.html + the tiny entry chunk.
+import { loadAppFonts } from './fonts';
 
 const TIPS = [
   'Tip: harder faults pay more. Obviously.',
@@ -105,6 +110,9 @@ try {
 }
 
 // The bundle is running: kill the CSS sweep, start real progress at 0%.
+// Webfonts load now (injected <link>, never render-blocking): the loader
+// already painted in system fallback and swaps when Fredoka arrives.
+loadAppFonts();
 goLive();
 paint();
 

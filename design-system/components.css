@@ -1,6 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap');
-
-/* Colony 7 UI — classes use tokens from tokens.css only. */
+/* Colony 7 UI — classes use tokens from tokens.css only.
+   NOTE: webfonts (Fredoka + Nunito, display=swap) are NOT @imported here:
+   a remote @import blocks first paint on a chained round trip, so both app
+   entries load them after paint instead (game: loading.ts, splash:
+   splash.ts via fonts.ts). Loader text renders in system fallback first. */
 .c7, .c7 * { box-sizing: border-box; }
 .c7 { font-family: var(--font-sans); color: var(--ink-900); -webkit-font-smoothing: antialiased; }
 .c7-icon { width: var(--icon-md); height: var(--icon-md); display: inline-block; flex: none; }

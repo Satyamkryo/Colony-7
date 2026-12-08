@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="stylesheet" type="text/css" href="game.css" />
     <meta charset="UTF-8" />
     <meta
       name="viewport"
@@ -12,9 +11,26 @@
     <meta name="x5-fullscreen" content="true" />
     <meta name="360fullscreen" content="true" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- First paint needs only this document: critical loader CSS below is
+         inline, the Fredoka preload is fetch-only (never render-blocking),
+         and game.css + webfonts load after paint via JS (see loading.ts).
+         No render-blocking stylesheet <link> and no @import in this file. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="https://fonts.gstatic.com/s/fredoka/v17/X7nP4b87HvSqjb_WIi2yDCRwoQ_k7367_B-i2yQag0-mac3OFiX8H-mKpNk.woff2"
+    />
     <style>
       /* Instant boot state: visible before any JS or CSS file arrives.
-         Hardcoded palette values mirror design-system tokens. */
+         Hardcoded palette values mirror design-system tokens.
+         html background first: even a pre-loader paint is navy, never
+         white/grey. Loader text falls back to system fonts until the
+         preloaded Fredoka arrives (font-display: swap on the webfont). */
+      html {
+        background: #0c1626;
+      }
       #boot-loader {
         position: fixed;
         inset: 0;

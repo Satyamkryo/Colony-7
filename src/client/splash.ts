@@ -1,9 +1,15 @@
 // Colony 7 feed splash (inline in the Reddit feed: NO three.js here).
 // Wordmark + drifting Mars + tagline, a live colony status line, and the
 // Enter button. If /api/colony fails the status simply stays hidden.
+//
+// Webfonts load after first paint via fonts.ts (never a render-blocking
+// @import): splash text renders in system fallback until they arrive.
 import { requestExpandedMode } from '@devvit/web/client';
 import type { ColonyResponse, SystemId } from '../shared/colony';
 import { icon, type IconName } from './ui/icons';
+import { loadAppFonts } from './fonts';
+
+loadAppFonts();
 
 const NAMES: Record<SystemId, { name: string; icon: IconName }> = {
   power: { name: 'Power', icon: 'power' },
