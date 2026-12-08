@@ -726,6 +726,7 @@ export const BUILDINGS: Building[] = [
       M('models/nature-kit/tree_detailed.glb', [28.9, 0, 60.7], 0.9),
       M('models/nature-kit/tree_default.glb', [-10.8, 0, -7.6], 1.9),
       M('models/nature-kit/tree_oak.glb', [40.6, 0, 41.4], 2.5),
+      M('models/nature-kit/tree_default.glb', [-11.95, 0, 71.95], 2.09),
       M('models/nature-kit/plant_bushLarge.glb', [18.5, 0, 43], 0),
       M('models/nature-kit/plant_bushSmall.glb', [-0.5, 0, 53.5], 0),
       M('models/nature-kit/plant_bushSmall.glb', [0.5, 0, 10.5], 0),
@@ -741,6 +742,7 @@ export const BUILDINGS: Building[] = [
       { dx: 28.9, dz: 60.7, r: 0.7 },
       { dx: -10.8, dz: -7.6, r: 0.7 },
       { dx: 40.6, dz: 41.4, r: 0.7 },
+      { dx: -11.95, dz: 71.95, r: 0.7 },
     ],
   },
   {

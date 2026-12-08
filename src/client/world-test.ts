@@ -56,8 +56,10 @@ const fogSlot: { fn: (() => void) | null } = { fn: null };
 export interface TownDeps {
   /** Shared audio (set up at title boot so Start unlocks it). */
   audio: AudioApi;
-  /** Title-screen progress 0→1 (init fetch + model preload). */
-  onProgress: (p01: number) => void;
+  /** Boot stage hooks for the loading screen (real milestones, not guesses). */
+  onStage: (stage: 'init' | 'build') => void;
+  /** Town failed to build: the loading screen must show Retry, never hang. */
+  onFatal: (message: string) => void;
 }
 
 export interface TownHandle {
@@ -153,11 +155,6 @@ async function startWorld(
     // Startup overlap: the world build (model fetch+parse) and the server
     // round trip run concurrently instead of back-to-back.
     const t0 = performance.now();
-    let buildFrac = 0;
-    let initDone = false;
-    const report = (): void => {
-      deps.onProgress(Math.min(1, 0.05 + 0.9 * buildFrac + (initDone ? 0.05 : 0)));
-    };
     let refs: Awaited<ReturnType<typeof buildWorld>>;
     {
       const initPromise = (async (): Promise<void> => {
@@ -186,18 +183,17 @@ async function startWorld(
         } catch {
           setRiskSection('WORLD TEST: server', ['init fetch failed (offline mode)']);
         } finally {
-          initDone = true;
-          report();
+          // Init (or its offline fallback) is done: forecast stage reached.
+          deps.onStage('init');
         }
       })();
       const [r] = await Promise.all([
-        buildWorld(scene, renderer, (done, total) => {
-          buildFrac = total > 0 ? done / total : 1;
-          report();
-        }),
+        buildWorld(scene, renderer),
         initPromise,
       ]);
       refs = r;
+      // World geometry is on stage: greenhouse stage reached.
+      deps.onStage('build');
     }
     const loadMs = Math.round(performance.now() - t0);
     // Medium-close follow camera (the planet demo used a wide 75° lens).
@@ -582,5 +578,7 @@ async function startWorld(
     setRiskSection('WORLD TEST: town scene', [
       `RESULT: FAIL — ${msg.slice(0, 200)}`,
     ]);
+    // Never sit on a black screen: the loader shows Retry instead.
+    deps.onFatal(msg.slice(0, 200));
   }
 }

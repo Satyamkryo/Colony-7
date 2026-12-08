@@ -6,6 +6,7 @@ import { DEV } from './config';
 import { runRedisRiskTest } from './risk-redis';
 import { setupPerfTest } from './risk-perf';
 import { startTown } from './world-test';
+import { loadingManager } from './world/loader';
 import { setupAudio } from './audio/audio';
 import { setupTitle } from './title';
 import { setupGuide } from './ui/guide';
@@ -80,6 +81,14 @@ const applyGraphics = (): void => {
   // Auto: leave the default (on) + the mobile FPS fallback in place.
 };
 
+declare global {
+  interface Window {
+    c7Progress?: (pct01: number, label: string) => void;
+    c7Fail?: (message: string) => void;
+    c7Ready?: () => void;
+  }
+}
+
 const settingsUi = setupSettings({
   audio,
   onGraphics: (mode) => {
@@ -94,33 +103,61 @@ const { handle: title, onStart } = setupTitle(renderer, {
   onSettings: settingsUi.open,
 });
 
-let townReady = false;
-let marsReady = false;
-const maybeEnableStart = (): void => {
-  if (!townReady || !marsReady) return;
-  // Warm the town's shaders now so the dive swap shows no blank frame.
-  renderer.compile(townScene, townCamera);
-  title.setLoading(1, true);
-  applyGraphics();
+// Boot progress → the loading screen (game.html inline script owns the bar).
+// 15–85% model/texture loads, 85–95% /api/init, 95–100% buildWorld. Monotonic.
+let mgrDone = 0;
+let mgrTotal = 1;
+let initDone = false;
+let buildDone = false;
+let shownMax = 0;
+const pushProgress = (): void => {
+  const mgr = mgrTotal > 0 ? mgrDone / mgrTotal : 0;
+  let pct = 15 + 70 * Math.min(1, mgr);
+  if (initDone) pct = Math.max(pct, 88);
+  if (buildDone) pct = Math.max(pct, 97);
+  pct = Math.max(shownMax, Math.min(100, pct));
+  shownMax = pct;
+  const label =
+    pct >= 95
+      ? 'Watering the greenhouse…'
+      : pct >= 85
+        ? 'Checking the storm forecast…'
+        : pct >= 50
+          ? 'Waking up the robots…'
+          : pct >= 15
+            ? 'Pressurising the dome…'
+            : 'Booting the colony…';
+  window.c7Progress?.(pct / 100, label);
 };
+loadingManager.onProgress = (_url, loaded, total) => {
+  mgrDone = loaded;
+  mgrTotal = Math.max(1, total);
+  pushProgress();
+};
+
+let townReady = false;
 const town = startTown(townScene, renderer, townCamera, {
   audio,
-  onProgress: (p) => title.setLoading(p, townReady && marsReady),
+  onStage: (stage) => {
+    if (stage === 'init') initDone = true;
+    if (stage === 'build') buildDone = true;
+    pushProgress();
+  },
+  onFatal: (message) => {
+    window.c7Fail?.(message || 'Colony failed to load.');
+  },
 });
 void town.ready.then(() => {
   townReady = true;
-  maybeEnableStart();
+  // Warm the town's shaders now so the dive swap shows no blank frame.
+  renderer.compile(townScene, townCamera);
+  applyGraphics();
+  window.c7Progress?.(1, 'Watering the greenhouse…');
+  shownMax = 100;
+  // The town is fully built: fade the loading screen into the title.
+  window.c7Ready?.();
 });
-void title.whenMars.then(() => {
-  marsReady = true;
-  // Fade the instant boot loader into the title scene.
-  document.getElementById('boot-loader')?.classList.add('c7-boot--hidden');
-  window.setTimeout(
-    () => document.getElementById('boot-loader')?.remove(),
-    500
-  );
-  maybeEnableStart();
-});
+pushProgress();
 
 let state: 'title' | 'diving' | 'playing' = 'title';
 let dive: DiveHandle | null = null;

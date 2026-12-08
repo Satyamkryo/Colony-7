@@ -4,8 +4,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Phase 2 step 2: cached glTF loader. Same model file is fetched once and
 // cloned per placement. §8.1: every loaded MeshStandardMaterial gets
 // metalness 0 / roughness 0.8 (the black-building fix).
+//
+// All GLB + texture loads share one LoadingManager so the boot screen can
+// show real 15–85% progress (Mars + town, weighted by item count).
+export const loadingManager = new THREE.LoadingManager();
 
-const loader = new GLTFLoader();
+const loader = new GLTFLoader(loadingManager);
 const cache = new Map<string, THREE.Group>();
 
 // §11 setup: every KayKit model samples the same atlas, so one shared
@@ -17,7 +21,9 @@ let atlasPromise: Promise<THREE.Texture> | null = null;
 
 function sharedAtlas(): Promise<THREE.Texture> {
   if (!atlasPromise) {
-    atlasPromise = new THREE.TextureLoader().loadAsync(ATLAS_URL).then((tex) => {
+    atlasPromise = new THREE.TextureLoader(loadingManager)
+      .loadAsync(ATLAS_URL)
+      .then((tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.flipY = false;
       return tex;

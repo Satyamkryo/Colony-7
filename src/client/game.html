@@ -13,7 +13,8 @@
     <meta name="360fullscreen" content="true" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <style>
-      /* Instant boot state: visible before any JS or CSS file arrives. */
+      /* Instant boot state: visible before any JS or CSS file arrives.
+         Hardcoded palette values mirror design-system tokens. */
       #boot-loader {
         position: fixed;
         inset: 0;
@@ -22,9 +23,11 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 16px;
+        gap: 14px;
         background: #0c1626;
         transition: opacity 0.4s ease;
+        padding: 24px;
+        overflow: hidden;
       }
       #boot-loader.c7-boot--hidden {
         opacity: 0;
@@ -35,14 +38,37 @@
         width: min(64vw, 300px);
         height: auto;
         display: block;
+        position: relative;
       }
-      #boot-loader p {
-        margin: 0;
-        color: #a9b6d3;
-        font: 600 15px/20px system-ui, sans-serif;
-        animation: c7-boot-pulse 1.2s ease-in-out infinite alternate;
+      /* Starfield: two twinkling radial-gradient layers, no images. */
+      #boot-stars,
+      #boot-stars::after {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
       }
-      @keyframes c7-boot-pulse {
+      #boot-stars {
+        animation: c7-boot-twinkle 3.2s ease-in-out infinite alternate;
+        background-image:
+          radial-gradient(1px 1px at 12% 22%, #fff 50%, transparent 51%),
+          radial-gradient(1px 1px at 68% 8%, #fff 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 84% 30%, #fff 50%, transparent 51%),
+          radial-gradient(1px 1px at 32% 66%, #fff 50%, transparent 51%),
+          radial-gradient(1px 1px at 55% 82%, #fff 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 8% 78%, #fff 50%, transparent 51%),
+          radial-gradient(1px 1px at 92% 64%, #fff 50%, transparent 51%);
+      }
+      #boot-stars::after {
+        content: '';
+        animation: c7-boot-twinkle 4.7s ease-in-out infinite alternate-reverse;
+        background-image:
+          radial-gradient(1px 1px at 24% 40%, #fff 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 76% 52%, #fff 50%, transparent 51%),
+          radial-gradient(1px 1px at 60% 28%, #fff 50%, transparent 51%),
+          radial-gradient(1px 1px at 88% 84%, #fff 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 40% 90%, #fff 50%, transparent 51%);
+      }
+      @keyframes c7-boot-twinkle {
         from {
           opacity: 0.45;
         }
@@ -50,8 +76,61 @@
           opacity: 1;
         }
       }
+      #boot-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: min(78vw, 320px);
+        position: relative;
+      }
+      #boot-track {
+        flex: 1;
+        height: 20px;
+        border-radius: 999px;
+        background: #efe6d0;
+        border: 3px solid #1e2a3a;
+        box-shadow: 0 4px 0 #0b6b63;
+        overflow: hidden;
+      }
+      #boot-bar {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: #1fb5a8;
+      }
+      #boot-pct {
+        margin: 0;
+        min-width: 52px;
+        text-align: right;
+        color: #f4f7ff;
+        font: 700 18px/20px Fredoka, system-ui, sans-serif;
+      }
+      .c7-boot__line {
+        margin: 0;
+        color: #a9b6d3;
+        font: 600 15px/20px system-ui, sans-serif;
+        text-align: center;
+        position: relative;
+      }
+      #boot-tip {
+        max-width: 320px;
+      }
+      #boot-retry {
+        display: none;
+        min-height: 52px;
+        padding: 0 28px;
+        font: 700 18px/20px Fredoka, system-ui, sans-serif;
+        color: #1e2a3a;
+        background: #ffc93c;
+        border: 3px solid #1e2a3a;
+        border-radius: 12px;
+        box-shadow: 0 4px 0 #0b6b63;
+        cursor: pointer;
+        position: relative;
+      }
       @media (prefers-reduced-motion: reduce) {
-        #boot-loader p {
+        #boot-stars,
+        #boot-stars::after {
           animation: none;
         }
       }
@@ -59,10 +138,110 @@
   </head>
   <body>
     <div id="boot-loader" role="status" aria-label="Loading Colony 7">
+      <div id="boot-stars" aria-hidden="true"></div>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="600" height="260" xmlns:c2pa="http://c2pa.org/manifest"><g transform="translate(392.0 20.80000000000001) scale(1.04)"><defs><clipPath id="pw"><circle cx="200" cy="200" r="200"/></clipPath></defs><g clip-path="url(#pw)"><circle cx="200" cy="200" r="200" fill="#ff7a59"/><path d="M110 40 Q200 -10 290 40 Q270 70 230 62 Q200 80 168 64 Q130 72 110 40 Z" fill="#fff8ec"/><path d="M40 150 Q60 110 120 118 Q170 124 175 160 Q178 196 140 200 Q118 202 112 186 Q100 160 70 176 Q42 190 40 150 Z" fill="#c9452c"/><rect x="200" y="140" width="130" height="34" rx="17" fill="#c9452c"/><rect x="240" y="196" width="120" height="26" rx="13" fill="#ffb37a"/><rect x="60" y="232" width="150" height="30" rx="15" fill="#e0603a"/><rect x="120" y="286" width="190" height="34" rx="17" fill="#c9452c"/><circle cx="290" cy="270" r="16" fill="#c9452c"/><circle cx="95" cy="300" r="12" fill="#c9452c"/><rect x="210" y="96" width="70" height="18" rx="9" fill="#ffb37a"/><circle cx="320" cy="110" r="10" fill="#c9452c"/><path d="M200 0 A200 200 0 0 1 200 400 A230 230 0 0 0 200 0 Z" fill="#000" opacity="0"/><circle cx="250" cy="250" r="230" fill="none"/><path fill-rule="evenodd" d="M-20 -20 H420 V420 H-20 Z M150 150 m-215 0 a215 215 0 1 0 430 0 a215 215 0 1 0 -430 0 Z" fill="#b4532a" opacity="0.55"/></g><path d="M60 300 A170 170 0 0 1 120 60" fill="none" stroke="#ffd9c4" stroke-width="12" stroke-linecap="round" opacity="0.9"/><circle cx="200" cy="200" r="200" fill="none" stroke="#1e2a3a" stroke-width="13.461538461538462"/></g><g transform="translate(134.99520000000007 0)"><g transform="translate(0 366.704) scale(0.18719999999999998 -0.18719999999999998)" fill="#1e2a3a" stroke="#1e2a3a" stroke-width="60" stroke-linejoin="round"><path d="M394 -11Q352 -17 310.0 -16.5Q268 -16 228 -4Q180 10 139.5 43.5Q99 77 75 120Q43 179 33.5 248.5Q24 318 34 384Q43 446 67.0 505.0Q91 564 129 614Q158 652 195.0 683.0Q232 714 275 734Q323 756 376.5 765.0Q430 774 482 766Q502 763 522.0 754.5Q542 746 559 734Q579 718 595.0 697.5Q611 677 621 654Q636 619 639.5 580.0Q643 541 634 505Q628 479 613.5 455.0Q599 431 579 414Q557 397 531.0 389.5Q505 382 480.5 386.0Q456 390 437.0 404.5Q418 419 411 446Q406 465 404.0 484.5Q402 504 394 522Q379 554 347 562Q329 567 312.5 561.0Q296 555 282.5 542.5Q269 530 259.0 512.5Q249 495 244 477Q230 428 231.5 374.5Q233 321 255 276Q261 263 269.5 251.5Q278 240 290 234Q309 225 331 235Q346 242 359.0 253.0Q372 264 384 276Q402 293 420.0 309.5Q438 326 460 338Q487 352 518.5 352.5Q550 353 579 339Q605 324 626 299Q657 258 659.0 205.0Q661 152 634 109Q620 86 599.0 69.0Q578 52 555 39Q518 19 477.0 6.5Q436 -6 394 -11Z" transform="translate(0 0)"/><path d="M414 0Q359 -14 300.5 -10.5Q242 -7 189 14Q160 25 134.5 42.0Q109 59 89 82Q66 108 50.5 140.0Q35 172 27 207Q16 252 14.0 299.0Q12 346 18.5 393.0Q25 440 39.5 485.0Q54 530 76 571Q104 622 151.5 662.5Q199 703 255 721Q293 733 333.5 735.5Q374 738 413 730Q443 724 471.5 710.5Q500 697 525 678Q591 627 622 548Q643 495 650.0 438.0Q657 381 650.0 324.5Q643 268 623.0 214.0Q603 160 570 113Q556 93 538.5 74.0Q521 55 501 41Q481 27 459.0 17.0Q437 7 414 0ZM382 273Q397 269 412.0 272.5Q427 276 440.5 285.0Q454 294 464.0 306.5Q474 319 480 334Q490 359 492.0 388.5Q494 418 488.0 446.0Q482 474 467.5 497.0Q453 520 429 533Q412 541 394.0 541.0Q376 541 360 532Q344 523 333.5 506.5Q323 490 317 473Q308 447 305.5 418.5Q303 390 307 362Q312 333 332.5 307.0Q353 281 382 273Z" transform="translate(705 0)"/><path d="M452 -27Q401 -35 350.5 -34.0Q300 -33 249 -31Q222 -30 194.5 -29.0Q167 -28 140 -24Q125 -22 110.0 -16.0Q95 -10 84 1Q73 10 67.0 23.0Q61 36 58 49Q56 59 54.5 68.5Q53 78 51 88Q48 100 44.5 132.0Q41 164 38.0 200.0Q35 236 32.5 268.0Q30 300 29 312Q28 330 28.0 348.0Q28 366 28 384Q28 437 29.0 489.0Q30 541 40 593Q45 622 54.0 650.0Q63 678 82 701Q99 721 122.0 733.0Q145 745 169 753Q192 760 220.5 760.5Q249 761 277.0 754.5Q305 748 328.0 735.0Q351 722 364 701Q373 687 376.5 670.0Q380 653 380 636Q380 609 374.0 583.0Q368 557 360 531Q342 470 324.0 409.0Q306 348 295 285Q290 261 286.5 236.5Q283 212 281 188Q315 208 351.0 226.0Q387 244 425 254Q445 259 466.0 260.5Q487 262 507 258Q538 253 561 232Q574 220 582.0 203.0Q590 186 595 169Q603 135 598.5 97.0Q594 59 573 32Q552 6 518.5 -8.0Q485 -22 452 -27Z" transform="translate(1383 0)"/><path d="M414 0Q359 -14 300.5 -10.5Q242 -7 189 14Q160 25 134.5 42.0Q109 59 89 82Q66 108 50.5 140.0Q35 172 27 207Q16 252 14.0 299.0Q12 346 18.5 393.0Q25 440 39.5 485.0Q54 530 76 571Q104 622 151.5 662.5Q199 703 255 721Q293 733 333.5 735.5Q374 738 413 730Q443 724 471.5 710.5Q500 697 525 678Q591 627 622 548Q643 495 650.0 438.0Q657 381 650.0 324.5Q643 268 623.0 214.0Q603 160 570 113Q556 93 538.5 74.0Q521 55 501 41Q481 27 459.0 17.0Q437 7 414 0ZM382 273Q397 269 412.0 272.5Q427 276 440.5 285.0Q454 294 464.0 306.5Q474 319 480 334Q490 359 492.0 388.5Q494 418 488.0 446.0Q482 474 467.5 497.0Q453 520 429 533Q412 541 394.0 541.0Q376 541 360 532Q344 523 333.5 506.5Q323 490 317 473Q308 447 305.5 418.5Q303 390 307 362Q312 333 332.5 307.0Q353 281 382 273Z" transform="translate(1993 0)"/><path d="M239 -35Q218 -46 193.0 -49.0Q168 -52 143.0 -47.0Q118 -42 96.5 -29.5Q75 -17 61 3Q46 24 38.5 49.5Q31 75 28 101Q26 118 26.0 153.0Q26 188 27.0 232.0Q28 276 30.5 325.0Q33 374 36.0 418.0Q39 462 42.0 497.0Q45 532 48 549Q50 564 53.0 579.0Q56 594 61 608Q71 637 90.0 662.5Q109 688 136 702Q171 723 214 713Q236 707 255.0 694.0Q274 681 288 664Q313 633 327 593Q331 583 339.5 560.5Q348 538 359.0 508.0Q370 478 382.0 445.5Q394 413 405.5 383.0Q417 353 425.5 330.0Q434 307 438 298Q449 275 469 260Q476 255 485.0 252.5Q494 250 502 254Q513 259 521.0 277.0Q529 295 529 308Q531 361 519.5 412.5Q508 464 496 516Q488 548 483.0 580.0Q478 612 478 644Q479 666 482.5 687.5Q486 709 497 728Q512 753 541 768Q564 780 590.5 783.0Q617 786 643 781Q669 776 694.5 764.5Q720 753 738 733Q748 722 754.0 709.0Q760 696 765 682Q775 650 779.5 617.5Q784 585 786 552Q789 513 789.5 473.5Q790 434 787 395Q782 336 775.0 278.0Q768 220 748 164Q734 124 713.5 85.0Q693 46 661 19Q640 1 615.0 -8.5Q590 -18 563.5 -20.0Q537 -22 511.0 -15.5Q485 -9 462 6Q436 23 415.0 47.0Q394 71 377 97Q357 129 338.5 163.0Q320 197 303 232Q310 184 311.0 135.0Q312 86 298 40Q290 17 275.0 -3.5Q260 -24 239 -35Z" transform="translate(2671 0)"/><path d="M381 -33Q362 -38 343.0 -38.0Q324 -38 304 -36Q252 -31 206 -15Q189 -10 174.0 -2.0Q159 6 146 17Q128 33 126 60Q125 79 131.0 97.0Q137 115 145 132Q160 169 178.0 204.0Q196 239 216 274Q211 278 199.5 291.5Q188 305 175.0 320.5Q162 336 150.5 349.5Q139 363 135 368Q115 394 98.5 421.0Q82 448 67 476Q50 508 35.0 540.0Q20 572 9 606Q2 624 -1.0 643.5Q-4 663 1 682Q6 698 18.5 710.0Q31 722 46 730Q67 742 90.5 749.0Q114 756 137 761Q156 765 175.0 765.0Q194 765 212 760Q236 752 253.5 731.5Q271 711 282 688Q285 681 294.5 660.0Q304 639 314.5 614.5Q325 590 334.5 569.0Q344 548 347 541Q348 539 348.0 537.0Q348 535 349 537Q368 576 387.5 614.5Q407 653 430 690Q444 712 460.5 732.0Q477 752 499 766Q522 780 549 780Q570 780 590.5 774.5Q611 769 631 760Q651 752 670.0 741.0Q689 730 704 714Q715 702 721.5 686.5Q728 671 727 654Q727 629 717.0 605.5Q707 582 695 561Q675 523 652.5 487.5Q630 452 610 414Q538 280 485 137Q477 114 469.5 92.0Q462 70 454 47Q448 30 439.5 14.5Q431 -1 418 -14Q402 -29 381 -33Z" transform="translate(3494 0)"/></g><g transform="translate(0 353.6) scale(0.18719999999999998 -0.18719999999999998)" fill="#fff8ec" stroke="#1e2a3a" stroke-width="60" stroke-linejoin="round" paint-order="stroke"><path d="M394 -11Q352 -17 310.0 -16.5Q268 -16 228 -4Q180 10 139.5 43.5Q99 77 75 120Q43 179 33.5 248.5Q24 318 34 384Q43 446 67.0 505.0Q91 564 129 614Q158 652 195.0 683.0Q232 714 275 734Q323 756 376.5 765.0Q430 774 482 766Q502 763 522.0 754.5Q542 746 559 734Q579 718 595.0 697.5Q611 677 621 654Q636 619 639.5 580.0Q643 541 634 505Q628 479 613.5 455.0Q599 431 579 414Q557 397 531.0 389.5Q505 382 480.5 386.0Q456 390 437.0 404.5Q418 419 411 446Q406 465 404.0 484.5Q402 504 394 522Q379 554 347 562Q329 567 312.5 561.0Q296 555 282.5 542.5Q269 530 259.0 512.5Q249 495 244 477Q230 428 231.5 374.5Q233 321 255 276Q261 263 269.5 251.5Q278 240 290 234Q309 225 331 235Q346 242 359.0 253.0Q372 264 384 276Q402 293 420.0 309.5Q438 326 460 338Q487 352 518.5 352.5Q550 353 579 339Q605 324 626 299Q657 258 659.0 205.0Q661 152 634 109Q620 86 599.0 69.0Q578 52 555 39Q518 19 477.0 6.5Q436 -6 394 -11Z" transform="translate(0 0)"/><path d="M414 0Q359 -14 300.5 -10.5Q242 -7 189 14Q160 25 134.5 42.0Q109 59 89 82Q66 108 50.5 140.0Q35 172 27 207Q16 252 14.0 299.0Q12 346 18.5 393.0Q25 440 39.5 485.0Q54 530 76 571Q104 622 151.5 662.5Q199 703 255 721Q293 733 333.5 735.5Q374 738 413 730Q443 724 471.5 710.5Q500 697 525 678Q591 627 622 548Q643 495 650.0 438.0Q657 381 650.0 324.5Q643 268 623.0 214.0Q603 160 570 113Q556 93 538.5 74.0Q521 55 501 41Q481 27 459.0 17.0Q437 7 414 0ZM382 273Q397 269 412.0 272.5Q427 276 440.5 285.0Q454 294 464.0 306.5Q474 319 480 334Q490 359 492.0 388.5Q494 418 488.0 446.0Q482 474 467.5 497.0Q453 520 429 533Q412 541 394.0 541.0Q376 541 360 532Q344 523 333.5 506.5Q323 490 317 473Q308 447 305.5 418.5Q303 390 307 362Q312 333 332.5 307.0Q353 281 382 273Z" transform="translate(705 0)"/><path d="M452 -27Q401 -35 350.5 -34.0Q300 -33 249 -31Q222 -30 194.5 -29.0Q167 -28 140 -24Q125 -22 110.0 -16.0Q95 -10 84 1Q73 10 67.0 23.0Q61 36 58 49Q56 59 54.5 68.5Q53 78 51 88Q48 100 44.5 132.0Q41 164 38.0 200.0Q35 236 32.5 268.0Q30 300 29 312Q28 330 28.0 348.0Q28 366 28 384Q28 437 29.0 489.0Q30 541 40 593Q45 622 54.0 650.0Q63 678 82 701Q99 721 122.0 733.0Q145 745 169 753Q192 760 220.5 760.5Q249 761 277.0 754.5Q305 748 328.0 735.0Q351 722 364 701Q373 687 376.5 670.0Q380 653 380 636Q380 609 374.0 583.0Q368 557 360 531Q342 470 324.0 409.0Q306 348 295 285Q290 261 286.5 236.5Q283 212 281 188Q315 208 351.0 226.0Q387 244 425 254Q445 259 466.0 260.5Q487 262 507 258Q538 253 561 232Q574 220 582.0 203.0Q590 186 595 169Q603 135 598.5 97.0Q594 59 573 32Q552 6 518.5 -8.0Q485 -22 452 -27Z" transform="translate(1383 0)"/><path d="M414 0Q359 -14 300.5 -10.5Q242 -7 189 14Q160 25 134.5 42.0Q109 59 89 82Q66 108 50.5 140.0Q35 172 27 207Q16 252 14.0 299.0Q12 346 18.5 393.0Q25 440 39.5 485.0Q54 530 76 571Q104 622 151.5 662.5Q199 703 255 721Q293 733 333.5 735.5Q374 738 413 730Q443 724 471.5 710.5Q500 697 525 678Q591 627 622 548Q643 495 650.0 438.0Q657 381 650.0 324.5Q643 268 623.0 214.0Q603 160 570 113Q556 93 538.5 74.0Q521 55 501 41Q481 27 459.0 17.0Q437 7 414 0ZM382 273Q397 269 412.0 272.5Q427 276 440.5 285.0Q454 294 464.0 306.5Q474 319 480 334Q490 359 492.0 388.5Q494 418 488.0 446.0Q482 474 467.5 497.0Q453 520 429 533Q412 541 394.0 541.0Q376 541 360 532Q344 523 333.5 506.5Q323 490 317 473Q308 447 305.5 418.5Q303 390 307 362Q312 333 332.5 307.0Q353 281 382 273Z" transform="translate(1993 0)"/><path d="M239 -35Q218 -46 193.0 -49.0Q168 -52 143.0 -47.0Q118 -42 96.5 -29.5Q75 -17 61 3Q46 24 38.5 49.5Q31 75 28 101Q26 118 26.0 153.0Q26 188 27.0 232.0Q28 276 30.5 325.0Q33 374 36.0 418.0Q39 462 42.0 497.0Q45 532 48 549Q50 564 53.0 579.0Q56 594 61 608Q71 637 90.0 662.5Q109 688 136 702Q171 723 214 713Q236 707 255.0 694.0Q274 681 288 664Q313 633 327 593Q331 583 339.5 560.5Q348 538 359.0 508.0Q370 478 382.0 445.5Q394 413 405.5 383.0Q417 353 425.5 330.0Q434 307 438 298Q449 275 469 260Q476 255 485.0 252.5Q494 250 502 254Q513 259 521.0 277.0Q529 295 529 308Q531 361 519.5 412.5Q508 464 496 516Q488 548 483.0 580.0Q478 612 478 644Q479 666 482.5 687.5Q486 709 497 728Q512 753 541 768Q564 780 590.5 783.0Q617 786 643 781Q669 776 694.5 764.5Q720 753 738 733Q748 722 754.0 709.0Q760 696 765 682Q775 650 779.5 617.5Q784 585 786 552Q789 513 789.5 473.5Q790 434 787 395Q782 336 775.0 278.0Q768 220 748 164Q734 124 713.5 85.0Q693 46 661 19Q640 1 615.0 -8.5Q590 -18 563.5 -20.0Q537 -22 511.0 -15.5Q485 -9 462 6Q436 23 415.0 47.0Q394 71 377 97Q357 129 338.5 163.0Q320 197 303 232Q310 184 311.0 135.0Q312 86 298 40Q290 17 275.0 -3.5Q260 -24 239 -35Z" transform="translate(2671 0)"/><path d="M381 -33Q362 -38 343.0 -38.0Q324 -38 304 -36Q252 -31 206 -15Q189 -10 174.0 -2.0Q159 6 146 17Q128 33 126 60Q125 79 131.0 97.0Q137 115 145 132Q160 169 178.0 204.0Q196 239 216 274Q211 278 199.5 291.5Q188 305 175.0 320.5Q162 336 150.5 349.5Q139 363 135 368Q115 394 98.5 421.0Q82 448 67 476Q50 508 35.0 540.0Q20 572 9 606Q2 624 -1.0 643.5Q-4 663 1 682Q6 698 18.5 710.0Q31 722 46 730Q67 742 90.5 749.0Q114 756 137 761Q156 765 175.0 765.0Q194 765 212 760Q236 752 253.5 731.5Q271 711 282 688Q285 681 294.5 660.0Q304 639 314.5 614.5Q325 590 334.5 569.0Q344 548 347 541Q348 539 348.0 537.0Q348 535 349 537Q368 576 387.5 614.5Q407 653 430 690Q444 712 460.5 732.0Q477 752 499 766Q522 780 549 780Q570 780 590.5 774.5Q611 769 631 760Q651 752 670.0 741.0Q689 730 704 714Q715 702 721.5 686.5Q728 671 727 654Q727 629 717.0 605.5Q707 582 695 561Q675 523 652.5 487.5Q630 452 610 414Q538 280 485 137Q477 114 469.5 92.0Q462 70 454 47Q448 30 439.5 14.5Q431 -1 418 -14Q402 -29 381 -33Z" transform="translate(3494 0)"/></g></g><path d="M95 95 L465 95 L230 665" transform="translate(954.5568000000001 226.30400000000003) scale(0.18719999999999998)" fill="none" stroke="#1e2a3a" stroke-width="250" stroke-linecap="round" stroke-linejoin="round"/><path d="M95 95 L465 95 L230 665" transform="translate(954.5568000000001 213.20000000000002) scale(0.18719999999999998)" fill="none" stroke="#1e2a3a" stroke-width="250" stroke-linecap="round" stroke-linejoin="round"/><path d="M95 95 L465 95 L230 665" transform="translate(954.5568000000001 213.20000000000002) scale(0.18719999999999998)" fill="none" stroke="#fff8ec" stroke-width="190" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <p>Loading…</p>
+      <p class="c7-boot__line" id="boot-status">Booting the colony…</p>
+      <div id="boot-row" role="progressbar" aria-label="Loading Colony 7">
+        <div id="boot-track"><div id="boot-bar"></div></div>
+        <span id="boot-pct">0%</span>
+      </div>
+      <p class="c7-boot__line" id="boot-tip"></p>
+      <button id="boot-retry" type="button">Retry</button>
     </div>
     <canvas id="bg"></canvas>
+    <script>
+      // Boot controller: runs before the bundle. Eases the bar to 15% while
+      // the bundle downloads, then the game drives window.c7Progress.
+      (function () {
+        var bar = document.getElementById('boot-bar');
+        var pct = document.getElementById('boot-pct');
+        var status = document.getElementById('boot-status');
+        var tip = document.getElementById('boot-tip');
+        var retry = document.getElementById('boot-retry');
+        var loader = document.getElementById('boot-loader');
+        var tips = [
+          'Tip: harder faults pay more. Obviously.',
+          'Tip: top up the grid before a storm hits.',
+          'Tip: reboot broken robots before they unionise.',
+          'Tip: crates will not carry themselves. Deliver them.',
+          'Tip: repair the red stuff first. It is red for a reason.',
+          'Tip: come back daily. Mars notices.',
+          'Tip: streaks grow. So does the forecast.'
+        ];
+        var tipIdx = 0;
+        function showTip() {
+          if (tip && tips.length) {
+            tip.textContent = tips[tipIdx % tips.length];
+            tipIdx++;
+          }
+        }
+        showTip();
+        var tipTimer = window.setInterval(showTip, 3000);
+        var t0 = performance.now();
+        var target = 0;
+        var shown = 0;
+        var done = false;
+        var failed = false;
+        function paint(v, label) {
+          if (bar) bar.style.width = v.toFixed(1) + '%';
+          if (pct) pct.textContent = Math.round(v) + '%';
+          if (label && status) status.textContent = label;
+        }
+        // Creep to 15% while the bundle downloads.
+        var creep = window.setInterval(function () {
+          if (done || failed) return;
+          target = Math.min(15, target + 1.5);
+        }, 300);
+        function tick() {
+          if (done || failed) return;
+          shown += (target - shown) * 0.12;
+          if (target - shown < 0.1) shown = target;
+          paint(shown);
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+        function finish() {
+          if (done || failed) return;
+          done = true;
+          window.clearInterval(creep);
+          window.clearInterval(tipTimer);
+          var wait = Math.max(0, 600 - (performance.now() - t0));
+          window.setTimeout(function () {
+            if (loader) loader.classList.add('c7-boot--hidden');
+            window.setTimeout(function () {
+              if (loader) loader.remove();
+            }, 500);
+          }, wait);
+        }
+        window.c7Progress = function (p01, label) {
+          if (done || failed) return;
+          window.clearInterval(creep);
+          var v = Math.max(0, Math.min(1, p01)) * 100;
+          if (v > target) target = v;
+          if (label && status) status.textContent = label;
+          if (v >= 100) finish();
+        };
+        function fail(message) {
+          if (done || failed) return;
+          failed = true;
+          window.clearInterval(creep);
+          window.clearInterval(tipTimer);
+          if (status) status.textContent = message || 'Could not reach the colony.';
+          if (retry) retry.style.display = 'block';
+        }
+        window.c7Fail = fail;
+        window.c7Ready = finish;
+        if (retry) {
+          retry.addEventListener('click', function () {
+            window.location.reload();
+          });
+        }
+        // Never sit on a black or frozen screen.
+        window.setTimeout(function () {
+          if (!done) fail('Could not reach the colony.');
+        }, 15000);
+      })();
+    </script>
     <script type="module" src="game.ts" defer></script>
   </body>
 </html>

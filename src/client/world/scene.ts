@@ -778,7 +778,8 @@ export async function buildWorld(
       if (clearOf(x, z)) spots.push([x, z]);
     };
     for (let k = 0; k < 48; k++) trySpot((k * 360) / 48, 77);
-    for (const gap of [0, 30, 58, 81, 99, 124, 152, 180, 209, 231, 248, 262, 276, 300, 330]) {
+    // Gap 152 lives in park-270 as a placed piece (tap-editable single tree).
+    for (const gap of [0, 30, 58, 81, 99, 124, 180, 209, 231, 248, 262, 276, 300, 330]) {
       trySpot(gap, 68);
     }
     const byModel: { x: number; z: number; rot: number }[][] = TREE_MODELS.map(

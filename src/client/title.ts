@@ -9,8 +9,6 @@ export interface TitleDeps {
 }
 
 export interface TitleHandle {
-  /** 0→1 town load fraction + ready flag for the Start button. */
-  setLoading: (p01: number, ready: boolean) => void;
   /** Render one title frame (call every rAF while visible). */
   render: (dt: number, time: number) => void;
   /** Hide the title UI (fade handled in CSS via .c7-title--hidden). */
@@ -104,7 +102,7 @@ export function setupTitle(
   const whenMars = new Promise<void>((resolve) => {
     resolveMars = resolve;
   });
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   void loadModel('models/mars/mars.glb').then(
     (group) => {
       // Fit the globe to r ≈ 1.6 regardless of source units.
@@ -181,7 +179,7 @@ export function setupTitle(
     `<img class="c7-title__wordmark" src="/logo/colony7-wordmark-600.png" alt="Colony 7">` +
     `<div class="c7-title__row">` +
     `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="guide" aria-label="Guide">?</button>` +
-    `<button type="button" class="c7 c7-btn c7-title__start" data-act="start" disabled>Loading colony… 0%</button>` +
+    `<button type="button" class="c7 c7-btn c7-title__start" data-act="start">Start</button>` +
     `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="settings" aria-label="Settings">⚙︎</button>` +
     `</div>`;
   document.body.appendChild(root);
@@ -195,21 +193,10 @@ export function setupTitle(
   settingsBtn.addEventListener('click', deps.onSettings);
 
   let startCb: (() => void) | null = null;
-  startBtn.addEventListener('click', () => {
-    if (!startBtn.disabled) startCb?.();
-  });
+  startBtn.addEventListener('click', () => startCb?.());
   let spinRate = 0.12;
 
   const handle: TitleHandle = {
-    setLoading: (p01, ready) => {
-      if (ready) {
-        startBtn.disabled = false;
-        startBtn.textContent = 'Start';
-      } else {
-        startBtn.disabled = true;
-        startBtn.textContent = `Loading colony… ${Math.round(p01 * 100)}%`;
-      }
-    },
     render: (dt, time) => {
       if (mars) mars.rotation.y += dt * spinRate;
       const mat = stars.material;
