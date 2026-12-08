@@ -37,8 +37,12 @@ export const STAR_MULT = [1, 1, 1.25, 1.5] as const;
 /** Diminishing returns: jobs 1–5 / 6–10 / 11+ per day. */
 export const DIMINISHING = [1, 0.5, 0.2] as const;
 
-/** Anti-cheat floor: completions faster than this are rejected. */
-export const JOB_MIN_MS = 5000;
+/** Anti-cheat floor: completions faster than this are rejected. Set under
+ * the fastest legit play (an easy reboot finishes in ~3 s) so real players
+ * never eat a false rejection; sub-second scripts still bounce. */
+export const JOB_MIN_MS = 2000;
+/** A finished job always pays at least this (see splitReward floor). */
+export const MIN_JOB_REWARD = 5;
 /** Started-but-unfinished jobs expire (single claim, no hoarding). */
 export const JOB_TTL_MS = 15 * 60 * 1000;
 

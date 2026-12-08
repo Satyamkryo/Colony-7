@@ -151,7 +151,15 @@ async function startWorld(
     let playerName = 'stranger';
     let loggedIn = false;
     let playerSnoov: string | null = null;
-    const wallet = { credits: 0 };
+    // Authoritative coins: only a server balance newer than the last
+    // applied write may land. Polls never carry credits, so they can never
+    // roll the pill back over a fresher reward.
+    const wallet = { credits: 0, at: 0 };
+    const setWallet = (balance: number, balanceAt: number): void => {
+      if (balanceAt < wallet.at) return;
+      wallet.credits = balance;
+      wallet.at = balanceAt;
+    };
     let initReport: string[] = [];
     let initStreak = 0;
     // Startup overlap: the world build (model fetch+parse) and the server
@@ -170,6 +178,7 @@ async function startWorld(
               loggedIn = init.player != null;
               playerSnoov = init.player?.snoovatarUrl ?? null;
               wallet.credits = init.player?.credits ?? 0;
+              wallet.at = init.colony.now;
               initReport = init.report;
               initStreak = init.player?.streak ?? 0;
               const sys = serverLines(init.colony);
@@ -308,7 +317,7 @@ async function startWorld(
     if (ROVER_LOOP.length > 0) {
       rover = await spawnMover(scene, 'models/space-kit/rover.glb', ROVER_LOOP, 6);
     }
-    setupBoard(() => wallet.credits);
+    const board = setupBoard(() => wallet.credits);
     // Phase 1 review controls (WORLD TEST only, debug UI — delete before launch).
     // Phone has no URL bar, so the ?phase= / ?topdown= overrides get buttons.
     // Gated: with DEV = false no debug UI shows.
@@ -433,8 +442,9 @@ async function startWorld(
       lastStorm = sev;
     });
     const { openJob } = setupJobs({
-      onCredits: (net) => {
-        wallet.credits += net;
+      onCredits: (net, balance, balanceAt) => {
+        setWallet(balance, balanceAt);
+        board.pulseCredits(balance, net, () => audio.sfx('good'));
       },
       sfx: (n) => audio.sfx(n),
       onDeck: () => {

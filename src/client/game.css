@@ -192,6 +192,29 @@ body.playing .c7-btn--round {
   pointer-events: auto !important;
 }
 
+/* Floating +NN on reward: rides over the credits pill, drifts up, fades. */
+.c7-hud__gain {
+  position: absolute;
+  left: 12px;
+  top: 44px;
+  z-index: 41;
+  padding: 2px var(--space-2);
+  background: var(--navy-900);
+  border: 3px solid var(--navy-950);
+  border-radius: var(--radius-pill);
+  color: var(--sun-400);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  animation: c7-gain 1.1s ease-out forwards;
+}
+@keyframes c7-gain {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-30px); opacity: 0; }
+}
+
 /* Compact per-system chips sharing the top HUD row (icon + %, no labels). */
 .c7-hud__sysrow {
   display: flex;

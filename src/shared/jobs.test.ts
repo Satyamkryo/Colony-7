@@ -9,6 +9,7 @@ import {
   jobSystem,
   nextStreak,
   splitReward,
+  validateCompleteInput,
 } from './jobs';
 
 void describe('jobSystem', () => {
@@ -59,6 +60,32 @@ void describe('splitReward', () => {
   void it('floors fractional credits', () => {
     // 25 × 1.25 = 31.25 → 31 gross = 31 net.
     assert.deepEqual(splitReward(25, 2, 0), { gross: 31, net: 31 });
+  });
+  void it('never pays a silent 0: floor binds on heavy diminishing', () => {
+    // 15 × 1 × 0.2 = 3 → floored to the minimum reward.
+    assert.deepEqual(splitReward(15, 1, 10), { gross: 5, net: 5 });
+    assert.deepEqual(splitReward(2, 1, 99), { gross: 5, net: 5 });
+  });
+});
+
+void describe('validateCompleteInput', () => {
+  void it('accepts real completions', () => {
+    assert.equal(validateCompleteInput(3, 5000, 2000), null);
+    assert.equal(validateCompleteInput(1, 2000, 2000), null);
+    assert.equal(validateCompleteInput(0, 20000, 2000), null);
+  });
+  void it('rejects bad stars', () => {
+    assert.equal(validateCompleteInput(4, 5000, 2000), 'stars must be 0–3');
+    assert.equal(validateCompleteInput('3', 5000, 2000), 'stars must be 0–3');
+  });
+  void it('rejects scripted sub-second completions, not fast players', () => {
+    assert.equal(
+      validateCompleteInput(3, 1500, 2000),
+      'completion too fast to be real'
+    );
+    assert.equal(validateCompleteInput(3, Number.NaN, 2000), 'completion too fast to be real');
+    // A sharp easy reboot lands around 3 s: accepted.
+    assert.equal(validateCompleteInput(3, 3200, 2000), null);
   });
 });
 

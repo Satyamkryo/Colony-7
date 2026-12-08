@@ -24,6 +24,12 @@ function fmtSol(now: number): string {
 
 export interface BoardHandle {
   dispose: () => void;
+  /**
+   * Roll the coin pill from its current number to `to` over ~0.8 s
+   * (ease-out) with a floating +NN and a coin sound. Called the moment a
+   * job reward lands — no waiting for the next poll.
+   */
+  pulseCredits: (to: number, net: number, sfx: () => void) => void;
 }
 
 /** One-time DNA scrollbar for the sheet (native scrollbars aren't themed). */
@@ -78,10 +84,14 @@ export function setupBoard(credits: () => number): BoardHandle {
 
   let open = false;
   let snap: ColonySnapshot | null = null;
+  // Count-up override: while a reward roll is animating, the pill shows
+  // the tweened value instead of the wallet. Cleared when the roll ends.
+  let displayCredits: number | null = null;
 
   const render = (): void => {
+    const shown = displayCredits ?? credits();
     pill.innerHTML =
-      iconSpan('credits', 28) + `<span class="c7-num">${credits()}</span>`;
+      iconSpan('credits', 28) + `<span class="c7-num">${shown}</span>`;
     chips.innerHTML = SYS_META.map(({ id, icon: ic }) => {
       const s = snap?.systems[id];
       const v = s ? Math.round(s.computed) : null;
@@ -162,6 +172,33 @@ export function setupBoard(credits: () => number): BoardHandle {
       stopped = true;
       hud.remove();
       sheet.remove();
+    },
+    pulseCredits: (to: number, net: number, sfx: () => void) => {
+    const from = displayCredits ?? credits();
+    if (net <= 0 || to === from) {
+      displayCredits = null;
+      render();
+      return;
+    }
+    sfx();
+    const fl = document.createElement('span');
+    fl.className = 'c7-hud__gain';
+    fl.textContent = `+${net}`;
+    hud.appendChild(fl);
+    window.setTimeout(() => fl.remove(), 1200);
+    const t0 = performance.now();
+    const step = (now: number): void => {
+      const t = Math.min(1, (now - t0) / 800);
+      const e = 1 - Math.pow(1 - t, 3);
+      displayCredits = Math.round(from + (to - from) * e);
+      render();
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        displayCredits = null;
+        render();
+      }
+    };
+    requestAnimationFrame(step);
     },
   };
 }

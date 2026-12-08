@@ -2,7 +2,7 @@
 // Server owns storage and validation (src/server/jobs.ts); the client only
 // reports finished jobs. Tunables live in ./tuning.
 
-import { CREDITS, DIMINISHING, STAR_MULT } from './tuning';
+import { CREDITS, DIMINISHING, MIN_JOB_REWARD, STAR_MULT } from './tuning';
 import type { Fault, SystemId } from './colony';
 
 export type JobType =
@@ -79,20 +79,45 @@ export interface SplitReward {
 /**
  * Gross → {gross, net} with no cut: the colony pays the diminished amount
  * in full. Stars are 1–3; a 0-star (failed) job never reaches this.
+ * Floor: a finished job always pays at least MIN_JOB_REWARD — never a
+ * silent 0. (The lowest natural payout is maintenance × 1★ × 0.2 = 3.)
  */
 export function splitReward(
   base: number,
   stars: 1 | 2 | 3,
   jobsToday: number
 ): SplitReward {
-  const gross = Math.floor(
-    base * (STAR_MULT[stars] ?? 1) * diminishMult(jobsToday)
+  const gross = Math.max(
+    MIN_JOB_REWARD,
+    Math.floor(base * (STAR_MULT[stars] ?? 1) * diminishMult(jobsToday))
   );
   return { gross, net: gross };
 }
 
 export function isValidStars(s: unknown): s is 0 | 1 | 2 | 3 {
   return s === 0 || s === 1 || s === 2 || s === 3;
+}
+
+/**
+ * Pure validation for /api/job/complete (also used by the server route).
+ * Returns the rejection reason, or null when the completion may proceed.
+ * The duration floor blocks scripted sub-second completions but must stay
+ * under the fastest legit play (an easy reboot finishes in ~3 s).
+ */
+export function validateCompleteInput(
+  stars: unknown,
+  durationMs: unknown,
+  minMs: number
+): string | null {
+  if (!isValidStars(stars)) return 'stars must be 0–3';
+  if (
+    typeof durationMs !== 'number' ||
+    !Number.isFinite(durationMs) ||
+    durationMs < minMs
+  ) {
+    return 'completion too fast to be real';
+  }
+  return null;
 }
 
 /**
@@ -149,4 +174,9 @@ export interface JobCompleteResponse {
   streak: number;
   /** Persisted system health after the bump (null for reboot). */
   systemHealth: number | null;
+  /** Authoritative coin balance right after this reward landed. */
+  balance: number;
+  /** Server timestamp of the balance write: the client ignores any older
+   * balance source (polls must never overwrite a newer balance). */
+  balanceAt: number;
 }

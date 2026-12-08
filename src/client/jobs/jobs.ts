@@ -4,6 +4,7 @@
 // buildings get a Vela quip instead of a game.
 
 import type { JobCompleteResponse, JobStartResponse } from '../../shared/jobs';
+import { diminishMult } from '../../shared/jobs';
 import type { JobType } from '../../shared/jobs';
 import type { SystemId } from '../../shared/colony';
 import { iconSpan } from '../ui/icons';
@@ -87,7 +88,7 @@ export interface JobsApi {
 }
 
 export interface JobOpts {
-  onCredits: (net: number) => void;
+  onCredits: (net: number, balance: number, balanceAt: number) => void;
   onSystemHealed?: () => void;
   sfx?: (n: 'tap' | 'good' | 'bad') => void;
   onDeck?: () => void;
@@ -207,10 +208,12 @@ async function runJob(
   }
 
   if (!done.failed) {
-    opts.onCredits(done.net);
+    // Authoritative balance from the server: the HUD rolls to it at once.
+    // The count-up plays the reward sound; the card stays silent on success.
+    opts.onCredits(done.net, done.balance, done.balanceAt);
     opts.onSystemHealed?.();
   }
-  opts.sfx?.(done.failed ? 'bad' : done.stars >= 2 ? 'good' : 'tap');
+  if (done.failed) opts.sfx?.('bad');
   showResult(root, close, type, buildingName, done);
 }
 
@@ -249,14 +252,19 @@ function showResult(
   buildingName: string,
   done: JobCompleteResponse
 ): void {
+  // Jobs before this one today set the band that priced this reward.
+  const bandMult = done.failed ? 1 : diminishMult(Math.max(0, done.jobsToday - 1));
   root.innerHTML =
     `<div class="c7 c7-result" style="width:100%">` +
     `<p class="c7-result__head">${done.failed ? 'Blown it' : JOB_TITLE[type]}</p>` +
     starsRow(done.failed ? 0 : done.stars) +
     `<div class="c7-result__rows">` +
     (done.failed
-      ? `<div class="c7-result__row"><span>No pay for a blown job</span><span class="c7-num">0</span></div>`
+      ? `<div class="c7-result__row"><span>No reward, try again</span><span class="c7-num">+0</span></div>`
       : `<div class="c7-result__row"><span>${iconSpan('credits', 22)} Earned</span><span class="c7-num">+${done.net}</span></div>` +
+        (bandMult < 1
+          ? `<div class="c7-result__row"><span>Daily bonus used up</span><span class="c7-num">×${bandMult}</span></div>`
+          : '') +
         `<div class="c7-result__row"><span>${iconSpan('streak', 22)} Streak</span><span class="c7-num">${done.streak} day${done.streak === 1 ? '' : 's'}</span></div>` +
         (done.systemHealth !== null
           ? `<div class="c7-result__row"><span>${iconSpan('repair', 22)} System</span><span class="c7-num">${done.systemHealth.toFixed(0)}%</span></div>`

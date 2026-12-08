@@ -8,10 +8,10 @@ import { redis } from '@devvit/web/server';
 import {
   baseCredits,
   isJobType,
-  isValidStars,
   jobSystem,
   nextStreak,
   splitReward,
+  validateCompleteInput,
   type JobCompleteResponse,
   type JobStartResponse,
   type JobType,
@@ -113,9 +113,8 @@ export async function startJob(
   };
 }
 
-const FAILED: JobCompleteResponse = {
+const FAILED_BASE = {
   type: 'job-complete',
-  jobId: '',
   failed: true,
   stars: 0,
   gross: 0,
@@ -123,7 +122,7 @@ const FAILED: JobCompleteResponse = {
   jobsToday: 0,
   streak: 0,
   systemHealth: null,
-};
+} as const;
 
 /** Complete a job. Throws on unknown/foreign/expired jobs and bad timing. */
 export async function completeJob(
@@ -134,32 +133,43 @@ export async function completeJob(
   now: number
 ): Promise<JobCompleteResponse> {
   const job = await readJob(jobId);
-  if (!job) throw new Error('unknown or expired job');
-  if (job.userId !== username) throw new Error('job belongs to someone else');
-  if (!isValidStars(stars)) throw new Error('stars must be 0–3');
-  if (
-    typeof durationMs !== 'number' ||
-    !Number.isFinite(durationMs) ||
-    durationMs < JOB_MIN_MS
-  ) {
-    throw new Error('completion too fast to be real');
+  if (!job) {
+    console.log(`c7:job user=${username} job=${jobId} rejected=unknown-or-expired`);
+    throw new Error('unknown or expired job');
+  }
+  if (job.userId !== username) {
+    console.log(`c7:job user=${username} job=${jobId} rejected=foreign-owner`);
+    throw new Error('job belongs to someone else');
+  }
+  const invalid = validateCompleteInput(stars, durationMs, JOB_MIN_MS);
+  if (invalid) {
+    console.log(`c7:job user=${username} job=${jobId} rejected=${invalid}`);
+    throw new Error(invalid);
   }
   const today = dayStr(now);
 
   // 0 stars = failed run: consume the job, pay and count nothing.
   if (stars === 0) {
     await redis.del(JOB_KEY(jobId));
-    return { ...FAILED, jobId };
+    const pkey = PLAYER_KEY(username);
+    const praw = await redis.hGetAll(pkey);
+    const balance = parseInt(praw['credits'] ?? '0', 10) || 0;
+    console.log(`c7:job user=${username} job=${jobId} failed stars=0 balance=${balance}`);
+    return { ...FAILED_BASE, jobId, balance, balanceAt: now };
   }
 
   // Day rollover mirrors recordVisit: a new day starts counts at zero.
   const pkey = PLAYER_KEY(username);
   const praw = await redis.hGetAll(pkey);
-  let jobsToday = parseInt(praw['jobsToday'] ?? '0', 10) || 0;
-  if ((praw['jobsDay'] ?? '') !== today) jobsToday = 0;
+  let jobsBefore: number;
+  if ((praw['jobsDay'] ?? '') !== today) {
+    jobsBefore = 0;
+  } else {
+    jobsBefore = parseInt(praw['jobsToday'] ?? '0', 10) || 0;
+  }
 
   const base = baseCredits(job.type, job.difficulty);
-  const { gross, net } = splitReward(base, stars, jobsToday);
+  const { gross, net } = splitReward(base, stars as 1 | 2 | 3, jobsBefore);
   const streak = nextStreak(
     parseInt(praw['streak'] ?? '0', 10) || 0,
     praw['streakDay'] ?? '',
@@ -174,14 +184,24 @@ export async function completeJob(
   // Single claim first; the TTL is a backstop.
   await redis.del(JOB_KEY(jobId));
 
+  // Atomic increments: concurrent completions can never eat each other.
+  // (The old read-modify-write hSet could silently drop one reward.)
+  const [balance, jobsToday] = await Promise.all([
+    redis.hIncrBy(pkey, 'credits', net),
+    (praw['jobsDay'] ?? '') !== today
+      ? redis.hSet(pkey, { jobsToday: '1' }).then(() => 1)
+      : redis.hIncrBy(pkey, 'jobsToday', 1),
+  ]);
   await redis.hSet(pkey, {
-    credits: String((parseInt(praw['credits'] ?? '0', 10) || 0) + net),
-    jobsToday: String(jobsToday + 1),
     jobsDay: today,
     streak: String(streak),
     streakDay: today,
     lastSeen: String(now),
   });
+  console.log(
+    `c7:job user=${username} job=${jobId} type=${job.type} ` +
+      `stars=${stars} gross=${gross} net=${net} balance=${balance} jobsToday=${jobsToday}`
+  );
   // Every counted repair feeds Crew of the Day (archived at 00:00 UTC).
   const crewKey = CREW_KEY(today);
   await redis.zIncrBy(crewKey, username, 1);
@@ -207,11 +227,13 @@ export async function completeJob(
     type: 'job-complete',
     jobId,
     failed: false,
-    stars,
+    stars: stars as number,
     gross,
     net,
-    jobsToday: jobsToday + 1,
+    jobsToday,
     streak,
     systemHealth,
+    balance,
+    balanceAt: now,
   };
 }
