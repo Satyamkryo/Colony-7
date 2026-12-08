@@ -8,6 +8,7 @@ import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
 import { adjustZoom, getZoom, snapFollowCamera, updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
+import { setupChat } from './ui/chat';
 import { setupJobs } from './jobs/jobs';
 import { setupDamage } from './world/damage';
 import type { AudioApi } from './audio/audio';
@@ -148,6 +149,7 @@ async function startWorld(
     // Server backbone: identity, server-time delta, first colony snapshot.
     let serverDelta = 0;
     let playerName = 'stranger';
+    let loggedIn = false;
     let playerSnoov: string | null = null;
     const wallet = { credits: 0 };
     let initReport: string[] = [];
@@ -165,6 +167,7 @@ async function startWorld(
             if (init.type === 'colony-init') {
               serverDelta = init.colony.now - Date.now();
               playerName = init.player?.username ?? 'stranger';
+              loggedIn = init.player != null;
               playerSnoov = init.player?.snoovatarUrl ?? null;
               wallet.credits = init.player?.credits ?? 0;
               initReport = init.report;
@@ -445,6 +448,30 @@ async function startWorld(
       openJob(b.id, b.name);
     };
     const prompts = setupPrompts(refs, goCallback);
+    // Live chat (Step 1): panel + own-avatar bubbles. Remote bubbles + live
+    // avatars arrive with Step 2 presence.
+    const chatModCache = (() => {
+      let cached: boolean | null = null;
+      return async (): Promise<boolean> => {
+        if (cached !== null) return cached;
+        try {
+          const res = await fetch('/api/chat/mod');
+          cached =
+            res.ok &&
+            ((await res.json()) as { mod?: boolean }).mod === true;
+        } catch {
+          cached = false;
+        }
+        return cached;
+      };
+    })();
+    const chat = setupChat({
+      controls,
+      getUsername: () => playerName,
+      getSnoov: () => playerSnoov,
+      isLoggedIn: () => loggedIn,
+      isMod: chatModCache,
+    });
     let last = performance.now();
     let lastPhase = '';
     // Mobile shadow kill-switch (Part A2): touch device holding under
@@ -511,6 +538,7 @@ async function startWorld(
       // with shadows off so re-enable is seamless.
       if (playing && !topdown && !topView) updateShadowRig(refs, p);
       if (playing) prompts.update(camera, p);
+      if (playing) chat.update(camera, p);
       requestAnimationFrame(tick);
     };
     tick();

@@ -147,6 +147,8 @@ export function setupSettings(deps: SettingsDeps): {
         s = { ...s, chat: v === 'on' };
         write(KEYS.chat, s.chat ? '1' : '0');
         render();
+        // The chat HUD reacts live (hides button, panel and bubbles).
+        window.dispatchEvent(new Event('c7-chat-opt'));
       }
     );
 

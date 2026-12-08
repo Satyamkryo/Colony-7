@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context, redis } from '@devvit/web/server';
 import { createPost } from '../core/post';
+import { clearChat } from '../chat';
 import {
   applyFlare,
   effectiveNow,
@@ -115,6 +116,16 @@ menu.post('/demo-phase', async (c) => {
     },
     200
   );
+});
+
+menu.post('/chat-clear', async (c) => {
+  try {
+    await clearChat();
+    return c.json<UiResponse>({ showToast: 'Chat cleared' }, 200);
+  } catch (error) {
+    console.error(`Chat clear error: ${error}`);
+    return c.json<UiResponse>({ showToast: 'Chat clear failed (see logs)' }, 400);
+  }
 });
 
 // RISK TEST 2 (temporary scaffolding, removed after Day-1 tests pass).

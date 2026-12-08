@@ -57,6 +57,14 @@ const BODIES: Record<string, string> = {
   board:
     `<rect x="8" y="8" width="32" height="32" rx="7" fill="#152238" stroke="#1e2a3a" stroke-width="3"/>` +
     `<path d="M15 18 H33 M15 24 H33 M15 30 H26" stroke="#f4f7ff" stroke-width="3" stroke-linecap="round"/>`,
+  // Mirrors of design-system/icons/comments.svg and emote.svg.
+  comments:
+    `<path d="M10 7 H38 a6 6 0 0 1 6 6 V29 a6 6 0 0 1 -6 6 H22 L12 43 V35 H10 a6 6 0 0 1 -6 -6 V13 a6 6 0 0 1 6 -6 Z" fill="#fff8ec" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<circle cx="15" cy="21" r="3" fill="#1e2a3a"/><circle cx="24" cy="21" r="3" fill="#1e2a3a"/><circle cx="33" cy="21" r="3" fill="#1e2a3a"/>`,
+  emote:
+    `<circle cx="24" cy="24" r="19" fill="#ffc93c" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<circle cx="17.5" cy="20" r="3" fill="#1e2a3a"/><circle cx="30.5" cy="20" r="3" fill="#1e2a3a"/>` +
+    `<path d="M15 28 C18 34 30 34 33 28" fill="none" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`,
 };
 
 export type IconName =
@@ -71,7 +79,9 @@ export type IconName =
   | 'robot'
   | 'sound'
   | 'star'
-  | 'board';
+  | 'board'
+  | 'comments'
+  | 'emote';
 
 export function icon(name: IconName, size = 28): string {
   return svg(BODIES[name] ?? '', size);

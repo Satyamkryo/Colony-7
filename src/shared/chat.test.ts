@@ -1,0 +1,39 @@
+// Pure chat-helper tests (no rendering, no server).
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  countGraphemes,
+  isEmojiOnly,
+  stripUrls,
+} from './chat';
+
+void describe('countGraphemes', () => {
+  void it('counts one emoji as 1, even ZWJ sequences', () => {
+    assert.equal(countGraphemes('hello'), 5);
+    assert.equal(countGraphemes('👋'), 1);
+    assert.equal(countGraphemes('😮‍💨'), 1);
+    assert.equal(countGraphemes('❤️'), 1);
+    assert.equal(countGraphemes('hi 👋'), 4);
+  });
+});
+
+void describe('stripUrls', () => {
+  void it('removes links but keeps normal words and versions', () => {
+    assert.equal(stripUrls('see https://x.com/a hi'), 'see hi');
+    assert.equal(stripUrls('go www.foo.com/bar now'), 'go now');
+    assert.equal(stripUrls('visit colony.tld/now ok'), 'visit ok');
+    assert.equal(stripUrls('power is low'), 'power is low');
+    assert.equal(stripUrls('v1.5 is out'), 'v1.5 is out');
+  });
+});
+
+void describe('isEmojiOnly', () => {
+  void it('flags 1–3 emojis and nothing else', () => {
+    assert.equal(isEmojiOnly('👋'), true);
+    assert.equal(isEmojiOnly('🎉🎉🎉'), true);
+    assert.equal(isEmojiOnly('😮‍💨'), true);
+    assert.equal(isEmojiOnly('hi 👋'), false);
+    assert.equal(isEmojiOnly('🎉🎉🎉🎉'), false);
+    assert.equal(isEmojiOnly(''), false);
+  });
+});

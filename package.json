@@ -24,6 +24,7 @@
     "@hono/node-server": "2.1.6",
     "devvit": "0.15.4",
     "hono": "4.13.17",
+    "obscenity": "^0.4.6",
     "three": "0.187.0"
   },
   "devDependencies": {

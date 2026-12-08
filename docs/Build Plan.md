@@ -355,10 +355,11 @@ Server is authoritative: validates job IDs, rejects impossibly fast completions,
 - `lb:day:{yyyymmdd}` → zset userId → repairs
 - `visitors:recent` → zset userId → lastSeen (+ `visitor:{userId}` last location)
 - `job:{jobId}` → hash {userId, type, target, difficulty, startedAt} with TTL
-- `chat:recent` → list of recent messages (cap 100, TTL 24 h), mod/reports only, never sent to clients
-- `chat:reports` → list of reports (cap 200)
-- `chat:muted` → set of muted usernames
-- `chat:rl:{userId}:{window}` → rate-limit counters with TTL
+- `chat:recent` → zset (score = time, cap 100, TTL 24 h), mod/reports only, never sent to clients
+- `chat:reports` → zset (cap 200)
+- `chat:muted` → hash username → "1"
+- `chat:mods` → cached moderator name list (TTL 5 min)
+- `chat:rl:{userId}:{s|m}` → rate-limit counters with TTL
 
 ### Scheduler
 - **Tick every ~15 min:** roll flares, robot breakdowns, rocket landings, outside-robot arrivals; schedule next storm + publish forecast; fire storm when `stormAt` passes.

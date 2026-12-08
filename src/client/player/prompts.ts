@@ -55,6 +55,9 @@ export function setupPrompts(
   // Tapping the bubble starts the job too (design-system ActionPrompt).
   bubble.addEventListener('click', fire);
   const onKey = (e: KeyboardEvent): void => {
+    // Typing in the chat (or any input) must never fire GO.
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       fire();

@@ -1,6 +1,13 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "colony-7",
+  "permissions": {
+    "realtime": true,
+    "redis": true,
+    "reddit": {
+      "enable": true
+    }
+  },
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -74,6 +81,13 @@
         "location": "post",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/demo-phase"
+      },
+      {
+        "label": "Chat: clear",
+        "description": "Colony 7: clear everyone's chat panel",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/chat-clear"
       }
     ]
   },

@@ -8,6 +8,14 @@ import {
   recordVisit,
 } from '../colony';
 import { completeJob, startJob } from '../jobs';
+import {
+  clearChat,
+  deleteChatMessage,
+  isModerator,
+  muteChatter,
+  reportChat,
+  sendChat,
+} from '../chat';
 
 type ErrorResponse = {
   status: 'error';
@@ -180,5 +188,177 @@ api.post('/job/complete', async (c) => {
       },
       400
     );
+  }
+});
+
+// Live chat (Build Plan §10). Session-scoped: no history endpoint.
+api.post('/chat/send', async (c) => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) {
+      return c.json<ErrorResponse>(
+        { status: 'error', message: 'login required for chat' },
+        401
+      );
+    }
+    const body = (await c.req.json().catch(() => null)) as {
+      text?: unknown;
+      snoov?: unknown;
+    } | null;
+    const now = await effectiveNow();
+    const res = await sendChat(
+      username,
+      typeof body?.snoov === 'string' && body.snoov ? body.snoov : null,
+      body?.text,
+      now
+    );
+    if (res.status === 'ok') return c.json(res);
+    if (res.status === 'filtered') {
+      return c.json({ reason: 'filtered' }, 400);
+    }
+    if (res.retryInMs !== undefined) {
+      return c.json({ status: 'error', message: res.message, retryInMs: res.retryInMs }, 429);
+    }
+    const code = res.message === 'you are muted' ? 403 : 400;
+    return c.json<ErrorResponse>({ status: 'error', message: res.message }, code);
+  } catch (error) {
+    console.error('API Chat Send Error:', error);
+    return c.json<ErrorResponse>(
+      { status: 'error', message: 'chat send failed' },
+      500
+    );
+  }
+});
+
+api.post('/chat/report', async (c) => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) {
+      return c.json<ErrorResponse>(
+        { status: 'error', message: 'login required to report' },
+        401
+      );
+    }
+    const body = (await c.req.json().catch(() => null)) as {
+      id?: unknown;
+    } | null;
+    const now = await effectiveNow();
+    const res = await reportChat(username, body?.id, now);
+    if (res.status === 'ok') return c.json(res);
+    return c.json<ErrorResponse>(
+      { status: 'error', message: res.message },
+      400
+    );
+  } catch (error) {
+    console.error('API Chat Report Error:', error);
+    return c.json<ErrorResponse>(
+      { status: 'error', message: 'chat report failed' },
+      500
+    );
+  }
+});
+
+type ModGate = { username: string } | { response: Response };
+
+async function requireMod(c: {
+  json: <T extends object>(o: T, s?: number) => Response;
+}): Promise<ModGate> {
+  const username = await reddit.getCurrentUsername();
+  if (!username) {
+    return {
+      response: c.json<ErrorResponse>(
+        { status: 'error', message: 'login required' },
+        401
+      ),
+    };
+  }
+  if (!(await isModerator(username))) {
+    return {
+      response: c.json<ErrorResponse>(
+        { status: 'error', message: 'moderators only' },
+        403
+      ),
+    };
+  }
+  return { username };
+}
+
+function gateUsername(gate: ModGate): string | null {
+  return 'username' in gate ? gate.username : null;
+}
+
+function gateResponse(gate: ModGate): Response | null {
+  return 'response' in gate ? gate.response : null;
+}
+
+api.post('/chat/delete', async (c) => {
+  try {
+    const gate = await requireMod(c);
+    if (!gateUsername(gate)) return gateResponse(gate) as Response;
+    const body = (await c.req.json().catch(() => null)) as {
+      id?: unknown;
+    } | null;
+    if (typeof body?.id !== 'string' || !body.id) {
+      return c.json<ErrorResponse>(
+        { status: 'error', message: 'id is required' },
+        400
+      );
+    }
+    return c.json(await deleteChatMessage(body.id));
+  } catch (error) {
+    console.error('API Chat Delete Error:', error);
+    return c.json<ErrorResponse>(
+      { status: 'error', message: 'chat delete failed' },
+      500
+    );
+  }
+});
+
+api.post('/chat/mute', async (c) => {
+  try {
+    const gate = await requireMod(c);
+    if (!gateUsername(gate)) return gateResponse(gate) as Response;
+    const body = (await c.req.json().catch(() => null)) as {
+      username?: unknown;
+    } | null;
+    if (typeof body?.username !== 'string' || !body.username) {
+      return c.json<ErrorResponse>(
+        { status: 'error', message: 'username is required' },
+        400
+      );
+    }
+    return c.json(await muteChatter(body.username));
+  } catch (error) {
+    console.error('API Chat Mute Error:', error);
+    return c.json<ErrorResponse>(
+      { status: 'error', message: 'chat mute failed' },
+      500
+    );
+  }
+});
+
+api.post('/chat/clear', async (c) => {
+  try {
+    const gate = await requireMod(c);
+    if (!gateUsername(gate)) return gateResponse(gate) as Response;
+    return c.json(await clearChat());
+  } catch (error) {
+    console.error('API Chat Clear Error:', error);
+    return c.json<ErrorResponse>(
+      { status: 'error', message: 'chat clear failed' },
+      500
+    );
+  }
+});
+
+// Lets the client decide whether to show Delete/Mute on long-press.
+api.get('/chat/mod', async (c) => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) return c.json({ mod: false });
+    return c.json({ mod: await isModerator(username) });
+  } catch (error) {
+    console.error('API Chat Mod Error:', error);
+    return c.json({ mod: false });
   }
 });

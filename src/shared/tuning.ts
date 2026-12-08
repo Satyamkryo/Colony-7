@@ -72,3 +72,18 @@ export const ROBOT_COUNT = 6;
 /** Recent-visitors window shown in town. */
 export const MAX_VISITORS = 20;
 export const MAX_EVENTS = 20;
+
+/** Live chat (§10): 120 graphemes max, one emoji = 1. */
+export const CHAT_MAX_GRAPHEMES = 120;
+/** Rate limits per user: 1 message per 3 s, 10 per 60 s. */
+export const CHAT_RL_SHORT_N = 1;
+export const CHAT_RL_SHORT_MS = 3000;
+export const CHAT_RL_LONG_N = 10;
+export const CHAT_RL_LONG_MS = 60000;
+/** chat:recent cap + TTL (moderation/reports only, never sent to clients). */
+export const CHAT_RECENT_CAP = 100;
+export const CHAT_RECENT_TTL_S = 24 * 3600;
+/** chat:reports cap. */
+export const CHAT_REPORT_CAP = 200;
+/** Moderator-list cache TTL (seconds). */
+export const CHAT_MOD_CACHE_S = 300;
