@@ -71,6 +71,11 @@ const BODIES: Record<string, string> = {
     `<path d="M36 24 H42 M24 36 V42 M12 24 H6 M24 12 V6 M32.5 15.5 L36.7 11.3 M32.5 32.5 L36.7 36.7 M15.5 32.5 L11.3 36.7 M15.5 15.5 L11.3 11.3" stroke="#e8e6df" stroke-width="5" stroke-linecap="round" fill="none"/>` +
     `<circle cx="24" cy="24" r="12" fill="none" stroke="#e8e6df" stroke-width="4"/>` +
     `<circle cx="24" cy="24" r="5" fill="#1fb5a8" stroke="#1e2a3a" stroke-width="2.5"/>`,
+  // Gear, dark-on-cream variant for cream buttons (title row). Same geometry.
+  gearDark:
+    `<path d="M36 24 H42 M24 36 V42 M12 24 H6 M24 12 V6 M32.5 15.5 L36.7 11.3 M32.5 32.5 L36.7 36.7 M15.5 32.5 L11.3 36.7 M15.5 15.5 L11.3 11.3" stroke="#1e2a3a" stroke-width="5" stroke-linecap="round" fill="none"/>` +
+    `<circle cx="24" cy="24" r="12" fill="none" stroke="#1e2a3a" stroke-width="4"/>` +
+    `<circle cx="24" cy="24" r="5" fill="#1fb5a8" stroke="#1e2a3a" stroke-width="2.5"/>`,
 };
 
 export type IconName =
@@ -88,7 +93,8 @@ export type IconName =
   | 'board'
   | 'comments'
   | 'emote'
-  | 'gear';
+  | 'gear'
+  | 'gearDark';
 
 export function icon(name: IconName, size = 28): string {
   return svg(BODIES[name] ?? '', size);

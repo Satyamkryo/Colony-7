@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { loadModel } from './world/loader';
 import { licensesIcon } from './ui/credits';
+import { icon } from './ui/icons';
 
 export interface TitleDeps {
   onGuide: () => void;
@@ -188,7 +189,7 @@ export function setupTitle(
     `</div>` +
     `<div class="c7-title__row">` +
     `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="guide" aria-label="Guide">?</button>` +
-    `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="settings" aria-label="Settings">⚙︎</button>` +
+    `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="settings" aria-label="Settings">${icon('gearDark', 28)}</button>` +
     `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="licenses" aria-label="Licenses">${licensesIcon()}</button>` +
     `</div>`;
   document.body.appendChild(root);
