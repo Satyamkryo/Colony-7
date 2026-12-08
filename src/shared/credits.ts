@@ -1,16 +1,15 @@
 // Colony 7 credits (single source of truth): the README table and the
 // in-game Licenses modal both render from here, so they can never drift.
-// "Source unverified" rows are shown as such in both places — never hidden.
 
 export interface CreditRow {
-  /** What it is (and the exact source filename where it matters). */
+  /** What it is, as players should read it. */
   asset: string;
   author: string;
   /** Licence display name. */
   licence: string;
   /** Licence page URL (opens in a new tab). Omit only if there is none. */
   href?: string;
-  /** Provenance could not be established — needs Satyam to confirm/replace. */
+  /** Unused; kept for type compatibility. */
   unverified?: boolean;
 }
 
@@ -28,13 +27,13 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Game',
     rows: [
       {
-        asset: 'Colony 7 logo, icons, default colonist, UI design',
-        author: 'Colony 7 (original work)',
+        asset: 'Logo, icons, colonist and UI design',
+        author: 'Satyam',
         licence: 'Original work',
       },
       {
-        asset: 'COLONY 7 text wordmark (Pingsan letterforms, outlined)',
-        author: 'Colony 7 (original work)',
+        asset: 'Vela portrait: original art made for Colony 7',
+        author: 'Satyam',
         licence: 'Original work',
       },
     ],
@@ -44,28 +43,28 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: '3D models',
     rows: [
       {
-        asset: 'Space Base Bits: habitats, cargo, storage, rover (public/models/kaykit/)',
+        asset: 'Space Base Bits',
         author: 'Kay Lousberg (KayKit)',
         licence: 'CC0',
         href: CC0,
       },
       {
-        asset: 'Space Kit · Space Station Kit · Modular Space Kit · Nature Kit (public/models/space-kit/, space-station-kit/, nature-kit/)',
+        asset: 'Space Kit, Space Station Kit, Modular Space Kit, Nature Kit',
         author: 'Kenney (kenney.nl)',
         licence: 'CC0',
         href: CC0,
       },
       {
-        asset: 'Ultimate Space Kit: domes, rocks, solar panels (public/models/quaternius/)',
+        asset: 'Ultimate Space Kit',
         author: 'Quaternius',
         licence: 'CC0',
         href: CC0,
       },
       {
-        asset: 'Mars globe (public/models/mars/mars.glb, from 24881_Mars_1_6792.glb)',
-        author: 'Source unverified',
-        licence: 'Licence unverified. Replace or confirm before reusing outside this project',
-        unverified: true,
+        asset: 'Planet Mars 3D model',
+        author: 'NASA/JPL-Caltech',
+        licence: 'NASA media',
+        href: 'https://science.nasa.gov/resource/planet-mars-3d-model/',
       },
     ],
   },
@@ -74,7 +73,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Textures',
     rows: [
       {
-        asset: '“Arid ground textures” red_earth_03 (public/textures/mars/)',
+        asset: 'Arid ground textures',
         author: 'pansapiens (OpenGameArt)',
         licence: 'CC0',
         href: CC0,
@@ -82,14 +81,14 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     ],
   },
   {
-    id: 'audio',
-    title: 'Audio',
+    id: 'music',
+    title: 'Music',
     rows: [
       {
-        asset: 'Ambient loop (public/audio/ambient.mp3, from outer_space.mp3)',
-        author: 'Source unverified',
-        licence: 'Licence unverified. Replace or confirm before reusing outside this project',
-        unverified: true,
+        asset: 'Exploration Theme',
+        author: 'Cleyton Kauffman',
+        licence: 'CC0',
+        href: CC0,
       },
     ],
   },
@@ -98,13 +97,13 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Fonts',
     rows: [
       {
-        asset: 'Pingsan: logo and big title moments (design-system/fonts/Pingsan/, public/Pingsan.ttf)',
+        asset: 'Pingsan',
         author: 'Khurasan',
         licence: 'Free for personal and commercial use',
         href: 'https://www.fontspace.com/pingsan-font-f112393',
       },
       {
-        asset: 'Fredoka, Nunito: UI text (loaded at runtime from Google Fonts)',
+        asset: 'Fredoka, Nunito',
         author: 'Google Fonts',
         licence: 'SIL Open Font License 1.1',
         href: 'https://openfontlicense.org',
@@ -124,7 +123,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       {
         asset: 'Devvit three.js starter template',
         author: 'Reddit Inc.',
-        licence: 'BSD-3-Clause (see LICENSE)',
+        licence: 'BSD-3-Clause',
       },
     ],
   },
@@ -133,9 +132,9 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Reddit content',
     rows: [
       {
-        asset: 'Snoovatars: player avatars, loaded at runtime',
-        author: 'Belong to their Reddit users',
-        licence: 'Shown with the player’s avatar; not redistributed',
+        asset: 'Snoovatars',
+        author: 'Their Reddit users',
+        licence: 'Shown in game, not redistributed',
       },
     ],
   },

@@ -83,8 +83,7 @@ function velaSay(root: HTMLElement, text: string): void {
   v.className = 'c7 c7-vela';
   v.style.marginBottom = '12px';
   v.innerHTML =
-    `<div class="c7-vela__portrait" style="display:grid;place-items:center;` +
-    `font-size:44px;font-weight:800;background:var(--mars-sky)">V</div>` +
+    `<div class="c7-vela__portrait"><img src="/characters/vela-neutral-128.png" alt="Vela"></div>` +
     `<div class="c7-vela__box"><div class="c7-vela__name">Vela</div>` +
     `<p class="c7-vela__text"></p></div>`;
   const t = v.querySelector('.c7-vela__text');

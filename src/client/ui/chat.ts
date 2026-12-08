@@ -177,13 +177,20 @@ export function setupChat(deps: ChatDeps): ChatHandle {
     const div = document.createElement('div');
     div.className = 'c7-chat__msg is-vela';
     div.dataset.id = m.id;
+    const pic = document.createElement('img');
+    pic.className = 'c7-chat__vela-pic';
+    pic.src = '/characters/vela-neutral-128.png';
+    pic.alt = 'Vela';
+    pic.style.cssText =
+      'width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;' +
+      'border:2px solid var(--ink-900);';
     const from = document.createElement('span');
     from.className = 'c7-chat__from';
     from.textContent = 'Vela';
     const text = document.createElement('span');
     text.className = 'c7-chat__text';
     text.textContent = m.text;
-    div.append(from, text);
+    div.append(pic, from, text);
     list.appendChild(div);
     while (list.children.length > MAX_PANEL && list.firstChild) {
       list.firstChild.remove();
