@@ -313,6 +313,207 @@ function reboot(
   });
 }
 
+function dustSweep(
+  stage: HTMLElement,
+  rng: () => number,
+  lvl: number,
+  stop: () => boolean,
+  label: string,
+  limit: number
+): Promise<MiniResult> {
+  return new Promise((resolve) => {
+    const W = 300;
+    const H = 200;
+    const BRUSH = 28;
+    const frame = document.createElement('div');
+    frame.style.cssText =
+      'width:100%;background:var(--cream-100);border:3px solid var(--ink-900);' +
+      'border-radius:12px;overflow:hidden';
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    cv.style.cssText = 'display:block;width:100%;height:auto;touch-action:none';
+    frame.appendChild(cv);
+    const cap = document.createElement('div');
+    cap.className = 'c7-label';
+    cap.style.cssText = 'margin-top:8px;text-align:center';
+    cap.textContent = label;
+    stage.appendChild(frame);
+    stage.appendChild(cap);
+    const vis = cv.getContext('2d');
+    if (!vis) {
+      resolve({ stars: 0 });
+      return;
+    }
+    // Clean panel underneath: pale vents with a shine streak.
+    const clean = document.createElement('canvas');
+    clean.width = W;
+    clean.height = H;
+    const cc = clean.getContext('2d');
+    if (cc) {
+      const g = cc.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#dfe7ea');
+      g.addColorStop(1, '#aec3cc');
+      cc.fillStyle = g;
+      cc.fillRect(0, 0, W, H);
+      cc.fillStyle = 'rgba(30,42,58,0.55)';
+      for (let y = 18; y < H; y += 26) cc.fillRect(14, y, W - 28, 4);
+      cc.fillStyle = 'rgba(255,255,255,0.28)';
+      cc.beginPath();
+      cc.moveTo(40, H);
+      cc.lineTo(130, 0);
+      cc.lineTo(180, 0);
+      cc.lineTo(90, H);
+      cc.closePath();
+      cc.fill();
+    }
+    // Dust layer: opaque tan + speckles (+ darker stubborn spots on hard).
+    const dust = document.createElement('canvas');
+    dust.width = W;
+    dust.height = H;
+    const dc = dust.getContext('2d', { willReadFrequently: true });
+    if (!dc) {
+      resolve({ stars: 0 });
+      return;
+    }
+    const paintDust = (alpha: number): void => {
+      dc.globalCompositeOperation = 'source-over';
+      dc.globalAlpha = alpha;
+      dc.fillStyle = '#a08b62';
+      dc.fillRect(0, 0, W, H);
+      dc.globalAlpha = Math.min(1, alpha + 0.15);
+      for (let i = 0; i < 260; i++) {
+        const r = 1 + rng() * 2.5;
+        dc.fillStyle = rng() > 0.5 ? '#8a744e' : '#b89f73';
+        dc.beginPath();
+        dc.arc(rng() * W, rng() * H, r, 0, Math.PI * 2);
+        dc.fill();
+      }
+      dc.globalAlpha = 1;
+    };
+    paintDust(1);
+    interface Spot {
+      x: number;
+      y: number;
+      r: number;
+      left: number;
+    }
+    const spots: Spot[] = [];
+    if (lvl >= 3) {
+      // Hard: 2–4 stubborn spots that need 3 passes each.
+      const n = 2 + Math.floor(rng() * 3);
+      for (let i = 0; i < n; i++) {
+        spots.push({
+          x: 40 + rng() * (W - 80),
+          y: 40 + rng() * (H - 80),
+          r: 26 + rng() * 8,
+          left: 3,
+        });
+      }
+      dc.globalCompositeOperation = 'source-over';
+      dc.globalAlpha = 0.85;
+      dc.fillStyle = '#6f5c3d';
+      for (const s of spots) {
+        dc.beginPath();
+        dc.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        dc.fill();
+      }
+      dc.globalAlpha = 1;
+    }
+    const composite = (): void => {
+      vis.clearRect(0, 0, W, H);
+      vis.drawImage(clean, 0, 0);
+      vis.drawImage(dust, 0, 0);
+    };
+    composite();
+    let over = false;
+    const t0 = performance.now();
+    const finishWin = (): void => {
+      if (over) return;
+      over = true;
+      window.clearInterval(checkId);
+      const frac = (limit * 1000 - (performance.now() - t0)) / (limit * 1000);
+      resolve({ stars: frac >= 0.5 ? 3 : frac >= 0.25 ? 2 : 1 });
+    };
+    const dab = (cx: number, cy: number): void => {
+      if (over || stop()) return;
+      dc.globalCompositeOperation = 'destination-out';
+      dc.beginPath();
+      dc.arc(cx, cy, BRUSH, 0, Math.PI * 2);
+      dc.fill();
+      for (const s of spots) {
+        if (s.left <= 0) continue;
+        if (Math.hypot(cx - s.x, cy - s.y) > BRUSH + s.r) continue;
+        s.left -= 1;
+        dc.globalCompositeOperation = 'source-over';
+        dc.globalAlpha = 0.6;
+        dc.fillStyle = '#6f5c3d';
+        dc.beginPath();
+        dc.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        dc.fill();
+        dc.globalAlpha = 1;
+      }
+      composite();
+    };
+    const checkId = window.setInterval(() => {
+      if (over || stop()) {
+        window.clearInterval(checkId);
+        return;
+      }
+      // Coarse alpha grid, not every pixel: 12 px cells.
+      const img = dc.getImageData(0, 0, W, H).data;
+      let clean = 0;
+      let total = 0;
+      for (let y = 0; y < H; y += 12) {
+        for (let x = 0; x < W; x += 12) {
+          total++;
+          if ((img[(y * W + x) * 4 + 3] ?? 255) < 128) clean++;
+        }
+      }
+      if (total > 0 && clean / total >= 0.92) finishWin();
+    }, 250);
+    let last: [number, number] | null = null;
+    let down = false;
+    const posOf = (e: PointerEvent): [number, number] => {
+      const r = cv.getBoundingClientRect();
+      return [
+        ((e.clientX - r.left) / r.width) * W,
+        ((e.clientY - r.top) / r.height) * H,
+      ];
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      down = true;
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch {
+        // Touch without capture support still paints the tap.
+      }
+      const p = posOf(e);
+      last = p;
+      dab(p[0] ?? 0, p[1] ?? 0);
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const p = posOf(e);
+      const [lx, ly] = last ?? p;
+      const dx = (p[0] ?? 0) - lx;
+      const dy = (p[1] ?? 0) - ly;
+      const dist = Math.hypot(dx, dy);
+      const steps = Math.max(1, Math.floor(dist / 8));
+      for (let i = 1; i <= steps; i++) {
+        dab(lx + (dx * i) / steps, ly + (dy * i) / steps);
+      }
+      last = p;
+    });
+    for (const ev of ['pointerup', 'pointercancel']) {
+      cv.addEventListener(ev, () => {
+        down = false;
+        last = null;
+      });
+    }
+  });
+}
+
 function delivery(
   stage: HTMLElement,
   rng: () => number,
@@ -423,6 +624,7 @@ export function playMini(
     balance: ['Balance life support', 'Drag each valve into its band, then STABILIZE.'],
     reboot: ['Reboot the bot', 'Watch the pads, then repeat the sequence.'],
     delivery: ['Run the delivery', 'Pick the right crate, then HOLD TO LOAD.'],
+    dustSweep: ['Dust Sweep', 'Swipe to wipe the dust clean.'],
   };
   const [defTitle, hint] = titles[type] ?? ['Job', 'Finish the task.'];
   const stage = header(root, opts.title ?? defTitle, hint);
@@ -449,7 +651,9 @@ export function playMini(
           ? balance(stage, rng, lvl)
           : type === 'reboot'
             ? reboot(stage, rng, lvl)
-            : delivery(stage, rng, opts.dest ?? 'power', stop);
+            : type === 'delivery'
+              ? delivery(stage, rng, opts.dest ?? 'power', stop)
+              : dustSweep(stage, rng, lvl, stop, opts.title ?? 'Dust Sweep', limit);
   void game.then((r) => finish(r));
   // Quit (✕ / Esc / back gesture): loops and timers stop, the result
   // resolves null, and the caller reports nothing to the server.

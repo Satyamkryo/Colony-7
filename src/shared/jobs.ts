@@ -10,7 +10,8 @@ export type JobType =
   | 'filterSwap'
   | 'balance'
   | 'reboot'
-  | 'delivery';
+  | 'delivery'
+  | 'dustSweep';
 
 export const JOB_TYPES: JobType[] = [
   'reroute',
@@ -18,6 +19,7 @@ export const JOB_TYPES: JobType[] = [
   'balance',
   'reboot',
   'delivery',
+  'dustSweep',
 ];
 
 /** Per-instance task difficulty (Part 2): drives minigame params + reward. */
@@ -43,26 +45,26 @@ export interface TaskAssignment {
 export const LOCATION_POOLS: Record<string, JobType[]> = {
   'command-tower': ['reboot'],
   'power-station': ['reroute'],
-  'oxygen-plant': ['filterSwap'],
+  'oxygen-plant': ['filterSwap', 'dustSweep'],
   'life-support': ['balance'],
   'repair-shop': ['reboot'],
   'cargo-bay': ['delivery'],
   greenhouse: ['balance'],
   'greenhouse-fields': ['delivery'],
   'farm-plots': ['delivery'],
-  'hab-a': ['delivery'],
-  'hab-b': ['delivery'],
-  'hab-c': ['delivery'],
-  'hab-d': ['delivery'],
-  'hab-e': ['delivery'],
-  'hab-f': ['delivery'],
-  'hab-g': ['delivery'],
-  cafe: ['delivery'],
-  'med-bay': ['delivery'],
+  'hab-a': ['delivery', 'dustSweep'],
+  'hab-b': ['delivery', 'dustSweep'],
+  'hab-c': ['delivery', 'dustSweep'],
+  'hab-d': ['delivery', 'dustSweep'],
+  'hab-e': ['delivery', 'dustSweep'],
+  'hab-f': ['delivery', 'dustSweep'],
+  'hab-g': ['delivery', 'dustSweep'],
+  cafe: ['delivery', 'dustSweep'],
+  'med-bay': ['delivery', 'dustSweep'],
   storage: ['delivery'],
-  'park-150': ['reroute', 'filterSwap', 'balance'],
-  'park-210': ['reroute', 'filterSwap', 'balance'],
-  'park-270': ['reroute', 'filterSwap', 'balance'],
+  'park-150': ['reroute', 'filterSwap', 'balance', 'dustSweep'],
+  'park-210': ['reroute', 'filterSwap', 'balance', 'dustSweep'],
+  'park-270': ['reroute', 'filterSwap', 'balance', 'dustSweep'],
 };
 
 /**
@@ -70,7 +72,21 @@ export const LOCATION_POOLS: Record<string, JobType[]> = {
  * "Seal the Oxygen Plant cracks"). Falls back to the generic game title.
  * New games add their entries here as they land.
  */
-export const LOCATION_TASK_TITLES: Record<string, Partial<Record<JobType, string>>> = {};
+export const LOCATION_TASK_TITLES: Record<string, Partial<Record<JobType, string>>> = {
+  'oxygen-plant': { dustSweep: 'Wipe the Oxygen vents' },
+  'park-150': { dustSweep: 'Clean the park lamps' },
+  'park-210': { dustSweep: 'Clean the park lamps' },
+  'park-270': { dustSweep: 'Clean the park lamps' },
+  'hab-a': { dustSweep: 'Clean the hab windows' },
+  'hab-b': { dustSweep: 'Clean the hab windows' },
+  'hab-c': { dustSweep: 'Clean the hab windows' },
+  'hab-d': { dustSweep: 'Clean the hab windows' },
+  'hab-e': { dustSweep: 'Clean the hab windows' },
+  'hab-f': { dustSweep: 'Clean the hab windows' },
+  'hab-g': { dustSweep: 'Clean the hab windows' },
+  'med-bay': { dustSweep: 'Wipe the med bay glass' },
+  cafe: { dustSweep: 'Wipe the café windows' },
+};
 
 /**
  * Repairable system housed at a location, if any: its live fault pushes
@@ -158,7 +174,8 @@ export function isJobType(t: unknown): t is JobType {
     t === 'filterSwap' ||
     t === 'balance' ||
     t === 'reboot' ||
-    t === 'delivery'
+    t === 'delivery' ||
+    t === 'dustSweep'
   );
 }
 
@@ -178,6 +195,8 @@ export function jobSystem(type: JobType): SystemId | null {
       return 'life';
     case 'reboot':
     case 'delivery':
+      return null;
+    case 'dustSweep':
       return null;
   }
 }

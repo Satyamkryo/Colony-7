@@ -121,6 +121,14 @@ void describe('pools', () => {
       for (const t of pool) assert.ok(isJobType(t), `${loc} has bogus type ${t}`);
     }
   });
+  void it('offers dust sweep where the location table says so', () => {
+    for (const loc of ['oxygen-plant', 'park-150', 'hab-a', 'med-bay', 'cafe']) {
+      assert.ok(
+        (LOCATION_POOLS[loc] ?? []).includes('dustSweep'),
+        `${loc} missing dustSweep`
+      );
+    }
+  });
   void it('forces the pool-first job when broken', () => {
     const a = pickPoolTask(['reroute', 'filterSwap'], 'major', 3, 0, 'power-station', []);
     assert.equal(a?.type, 'reroute');
@@ -164,6 +172,9 @@ void describe('guards', () => {
     assert.equal(isJobType('hacking'), false);
     assert.equal(isValidStars(3), true);
     assert.equal(isValidStars(4), false);
+  });
+  void it('accepts dust sweep as a job type', () => {
+    assert.equal(isJobType('dustSweep'), true);
   });
   void it('accepts guest session tokens, rejects junk and colons', () => {
     assert.equal(isGuestId('gabc123'), true);

@@ -17,6 +17,7 @@ export const JOB_TITLE: Record<JobType, string> = {
   balance: 'Balance life support',
   reboot: 'Reboot the bot',
   delivery: 'Run the delivery',
+  dustSweep: 'Dust Sweep',
 };
 
 export const DIFF_LABEL: Record<TaskDifficulty, string> = {
