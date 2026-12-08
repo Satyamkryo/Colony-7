@@ -103,8 +103,6 @@ export interface WorldRefs {
   setLampGlow: (v: number) => void;
   /** Phase-driven sun direction (sky.ts owns it); the rig only applies it. */
   setSunDir: (x: number, y: number, z: number) => void;
-  /** Graphics mode for the shadow rig (low = no moon shadows, ever). */
-  setGraphicsMode: (mode: 'low' | 'auto' | 'high') => void;
   /** Mobile fps kill-switch: set true to drop all real shadows (blobs stay). */
   shadowKilled: boolean;
   /** True while any light casts (drives the blob-shadow fallback). */
@@ -641,9 +639,6 @@ export async function buildWorld(
       rigSunDir.set(x, y, z);
       if (rigSunDir.lengthSq() < 0.001) rigSunDir.set(25, 30, 15);
       rigSunDir.normalize();
-    },
-    setGraphicsMode: (mode: 'low' | 'auto' | 'high') => {
-      rigGraphics = mode;
     },
     shadowKilled: false,
     anyShadows: () => sun.castShadow || moon.castShadow,
@@ -1380,9 +1375,8 @@ export async function buildWorld(
   return refs;
 }
 
-/** Rig state (single town): sky-driven sun direction + graphics mode. */
+/** Rig state (single town): sky-driven sun direction. */
 const rigSunDir = new THREE.Vector3(25, 30, 15).normalize();
-let rigGraphics: 'low' | 'auto' | 'high' = 'auto';
 const _followT = new THREE.Vector3();
 const _snapV = new THREE.Vector3();
 const _moonDir = new THREE.Vector3(MOON_DIR.x, MOON_DIR.y, MOON_DIR.z).normalize();
@@ -1430,10 +1424,11 @@ export function updateShadowRig(refs: WorldRefs, playerPos: THREE.Vector3): void
   placeShadowLight(refs.sun, rigSunDir, _followT);
   placeShadowLight(refs.moon, _moonDir, _followT);
   const caster = selectShadowCaster(refs.sun.intensity, refs.moon.intensity);
+  // shadowKilled latches true (mobile fps fallback) and nothing here ever
+  // clears it — once the rig drops shadows they stay off.
   const killed = refs.shadowKilled;
   refs.sun.castShadow = !killed && caster === 'sun';
-  // Graphics Low: no moon shadows, ever. Day sun shadows stay.
-  refs.moon.castShadow = !killed && caster === 'moon' && rigGraphics !== 'low';
+  refs.moon.castShadow = !killed && caster === 'moon';
 }
 
 export function reportWorldStats(renderer: THREE.WebGLRenderer, extra: string[] = []): void {

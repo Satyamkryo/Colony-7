@@ -18,7 +18,7 @@ import { loadingManager } from './world/loader';
 import { setupAudio } from './audio/audio';
 import { setupTitle } from './title';
 import { setupGuide } from './ui/guide';
-import { loadSettings, setupSettings, type GraphicsMode } from './ui/settings';
+import { loadSettings, setupSettings } from './ui/settings';
 import { startDive, type DiveHandle } from './dive';
 import { snapFollowCamera } from './player/camera';
 
@@ -81,20 +81,7 @@ try {
 
   const audio = setupAudio();
 
-  let graphics: GraphicsMode = loadSettings().graphics;
-  // Shadow rig owns the castShadow flags per frame (sun/moon handover);
-  // the mode just gates: low keeps day sun shadows but never moon shadows.
-  const applyGraphics = (): void => {
-    town.getRefs()?.setGraphicsMode(graphics);
-  };
-
-  const settingsUi = setupSettings({
-    audio,
-    onGraphics: (mode) => {
-      graphics = mode;
-      applyGraphics();
-    },
-  });
+  const settingsUi = setupSettings({ audio });
   const guideUi = setupGuide();
 
   const { handle: title, onStart } = setupTitle(renderer, {
@@ -154,7 +141,6 @@ try {
       townReady = true;
       // Warm the town's shaders now so the dive swap shows no blank frame.
       renderer.compile(townScene, townCamera);
-      applyGraphics();
       // The town is fully built: fade the loading screen into the title.
       reportProgress(1, 'Watering the greenhouse…');
       readyLoading();

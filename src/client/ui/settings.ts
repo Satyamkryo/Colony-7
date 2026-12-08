@@ -1,15 +1,15 @@
-// Colony 7 settings (permanent game code): Panel with Music, SFX,
-// Graphics (Auto/Low/High), Reduce motion, Chat. Persisted in localStorage;
-// every read/write is guarded so private mode falls back to defaults.
+// Colony 7 settings (permanent game code): Panel with Music, Sound
+// effects, Reduce motion, Chat. Persisted in localStorage; every read/write
+// is guarded so private mode falls back to defaults.
+// Music/SFX state lives in the audio API (single source of truth): the
+// panel reads it live on every open, so the HUD mute button and the panel
+// can never disagree.
 import type { AudioApi } from '../audio/audio';
-
-export type GraphicsMode = 'auto' | 'low' | 'high';
 
 export interface Settings {
   music: boolean;
   sfx: boolean;
-  graphics: GraphicsMode;
-  /** Skip the dive: fade straight to the follow camera. */
+  /** Skip the dive: fade straight into the follow camera. */
   motion: boolean;
   /** Stored for the chat task; nothing reads it yet. */
   chat: boolean;
@@ -18,7 +18,6 @@ export interface Settings {
 const KEYS = {
   music: 'c7-music',
   sfx: 'c7-sfx',
-  graphics: 'c7-graphics',
   motion: 'c7-motion',
   chat: 'c7-chat',
 } as const;
@@ -40,11 +39,9 @@ function write(key: string, value: string): void {
 }
 
 export function loadSettings(): Settings {
-  const g = read(KEYS.graphics);
   return {
     music: read(KEYS.music) !== '0',
     sfx: read(KEYS.sfx) !== '0',
-    graphics: g === 'low' || g === 'high' ? g : 'auto',
     motion: read(KEYS.motion) === '1',
     chat: read(KEYS.chat) !== '0',
   };
@@ -52,8 +49,6 @@ export function loadSettings(): Settings {
 
 export interface SettingsDeps {
   audio: AudioApi;
-  /** Applied at town boot (graphics) and live afterwards. */
-  onGraphics: (mode: GraphicsMode) => void;
 }
 
 export function setupSettings(deps: SettingsDeps): {
@@ -99,42 +94,23 @@ export function setupSettings(deps: SettingsDeps): {
     row(
       'Music',
       [
-        { value: 'on', label: 'On', active: s.music },
-        { value: 'off', label: 'Off', active: !s.music },
+        { value: 'on', label: 'On', active: deps.audio.musicOn() },
+        { value: 'off', label: 'Off', active: !deps.audio.musicOn() },
       ],
       (v) => {
-        s = { ...s, music: v === 'on' };
-        write(KEYS.music, s.music ? '1' : '0');
-        deps.audio.setMusic(s.music);
+        // Single source of truth: the audio API persists + repaints the HUD.
+        deps.audio.setMusic(v === 'on');
         render();
       }
     );
     row(
       'Sound effects',
       [
-        { value: 'on', label: 'On', active: s.sfx },
-        { value: 'off', label: 'Off', active: !s.sfx },
+        { value: 'on', label: 'On', active: deps.audio.sfxOn() },
+        { value: 'off', label: 'Off', active: !deps.audio.sfxOn() },
       ],
       (v) => {
-        s = { ...s, sfx: v === 'on' };
-        write(KEYS.sfx, s.sfx ? '1' : '0');
-        deps.audio.setSfx(s.sfx);
-        render();
-      }
-    );
-    row(
-      'Graphics',
-      (
-        ['auto', 'low', 'high'] as const
-      ).map((g) => ({
-        value: g,
-        label: g === 'auto' ? 'Auto' : g === 'low' ? 'Low' : 'High',
-        active: s.graphics === g,
-      })),
-      (v) => {
-        s = { ...s, graphics: v as GraphicsMode };
-        write(KEYS.graphics, s.graphics);
-        deps.onGraphics(s.graphics);
+        deps.audio.setSfx(v === 'on');
         render();
       }
     );
@@ -175,20 +151,30 @@ export function setupSettings(deps: SettingsDeps): {
   render();
   document.body.appendChild(panel);
 
+  // Re-read on every open: the HUD mute button (same audio API + keys)
+  // may have changed Music/SFX since the panel last rendered.
+  const openPanel = (): void => {
+    s = loadSettings();
+    render();
+    panel.style.display = 'block';
+  };
+  const closePanel = (): void => {
+    panel.style.display = 'none';
+  };
+
   const gear = document.createElement('button');
   gear.type = 'button';
   gear.className = 'c7 c7-hud__btn c7-corner-btn';
   gear.textContent = '⚙︎';
   gear.setAttribute('aria-label', 'Settings');
   gear.addEventListener('click', () => {
-    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    if (panel.style.display === 'none') openPanel();
+    else closePanel();
   });
   document.body.appendChild(gear);
 
   return {
-    open: () => {
-      panel.style.display = 'block';
-    },
+    open: openPanel,
     gearButton: gear,
   };
 }
