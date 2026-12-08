@@ -126,7 +126,7 @@ async function startWorld(
     camera.far = CAM_FAR;
     camera.updateProjectionMatrix();
 
-    let player = await spawnPlayer(scene, {
+    const player = await spawnPlayer(scene, {
       username: playerName,
       snoovatarUrl: playerSnoov,
     });
@@ -206,7 +206,9 @@ async function startWorld(
       if (e.key === '+' || e.key === '=') adjustZoom(-0.15);
       if (e.key === '-' || e.key === '_') adjustZoom(0.15);
     });
-    window.addEventListener(
+    // Wheel zoom lives on the canvas, not the window: scrolling inside
+    // UI overlays (board sheet, modals, toasts) must not zoom the camera.
+    renderer.domElement.addEventListener(
       'wheel',
       (e) => {
         if (topping()) {
@@ -292,7 +294,7 @@ async function startWorld(
         snapFollowCamera(camera, player.group.position);
       }
     });
-    let updateSky = attachSky(scene, refs);
+    const updateSky = attachSky(scene, refs);
     const clockLine = (): string => {
       const now = Date.now() + serverDelta;
       const phase = updateSky(now);
@@ -342,27 +344,7 @@ async function startWorld(
     const goCallback = (b: { id: string; name: string }): void => {
       openJob(b.id, b.name);
     };
-    let prompts = setupPrompts(refs, goCallback);
-    // Dev-editor live apply: rebuild the world from the (mutated) town data,
-    // respawn the player where they stood, rewire sky + prompts. Nothing
-    // else in the session is disturbed (controls, board, debug bar persist).
-    async function rebuildWorld(): Promise<void> {
-      const px = player.group.position.clone();
-      refs = await buildWorld(scene, renderer);
-      updateSky = attachSky(scene, refs);
-      player = await spawnPlayer(scene, {
-        username: playerName,
-        snoovatarUrl: playerSnoov,
-      });
-      player.group.position.copy(px);
-      // The old handle owns DOM (bubble + GO button) and a key listener:
-      // dispose it or every rebuild leaves a frozen duplicate on screen.
-      prompts.dispose();
-      prompts = setupPrompts(refs, goCallback);
-      if (topping()) applyTopView();
-      else snapFollowCamera(camera, player.group.position);
-      reportWorldStats(renderer, [lastPhase, camLine()]);
-    }
+    const prompts = setupPrompts(refs, goCallback);
     let last = performance.now();
     let lastPhase = '';
     // Mobile shadow kill-switch (Part A2): touch device holding under
@@ -435,8 +417,10 @@ async function startWorld(
       isTopActive: topping,
       panPixels,
       groundAt,
-      apply: async () => {
-        await rebuildWorld();
+      // Live re-seat: no rebuild, no respawn — the building's instances,
+      // colliders and prompt move in place, instantly.
+      applyLive: (b) => {
+        refs.updateBuilding(b);
         editor.resync();
       },
     });

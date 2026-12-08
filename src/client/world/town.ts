@@ -346,17 +346,11 @@ export const BUILDINGS: Building[] = [
     rotationY: 6.28, // ≈ 0° — dev-editor live value
     models: [
       M('models/kaykit/basemodule_E.glb', [0, 0, 0], 0, 8.75),
-      M('models/space-kit/machine_wireless.glb', [-12, 0, 6], 0, 7),
-      M('models/space-kit/machine_wireless.glb', [12, 0, 6], 0, 7),
       M('models/space-station-kit/display-wall-wide.glb', [-7, 0, 13], 6.78, 6.25),
     ],
     prompt: { dx: 0, dz: 13, radius: 5 },
-    collision: { kind: 'circle', r: 8.5 },
-    blockers: [
-      { dx: -12, dz: 6, r: 2.5 },
-      { dx: 12, dz: 6, r: 2.5 },
-      { dx: -7, dz: 13, r: 2 },
-    ],
+    collision: { kind: 'circle', r: 10.5 },
+    blockers: [{ dx: -7, dz: 13, r: 2 }],
   },
   {
     id: 'power-station',
@@ -371,16 +365,20 @@ export const BUILDINGS: Building[] = [
       M('models/quaternius/SolarPanel_Structure.glb', [14.5, 0, -3.5], -0.52),
       M('models/space-kit/machine_generatorLarge.glb', [0, 0, 5], 0),
       M('models/space-kit/pipe_straight.glb', [-4, 0, 5], 1.57),
-      M('models/space-kit/pipe_corner.glb', [4, 0, 5], 0),
       M('models/space-kit/machine_barrelLarge.glb', [-8, 0, 5], 0),
       M('models/space-kit/machine_barrelLarge.glb', [8, 0, 5], 0),
-      M('models/space-kit/pipe_straight.glb', [0, 0, 9], 1.57),
+      M('models/space-kit/pipe_straight.glb', [4, 0, 5], 1.57),
     ],
     prompt: promptFor([21.8, -64.9], 9),
     collision: { kind: 'circle', r: 9 },
     blockers: [
-      { dx: -12.5, dz: -3.5, r: 2.5 },
-      { dx: 14.5, dz: -3.5, r: 2.5 },
+      { dx: -4.5, dz: -5, r: 3.5 },
+      { dx: 6.5, dz: -5, r: 3.5 },
+      { dx: -12.5, dz: -3.5, r: 3.5 },
+      { dx: 14.5, dz: -3.5, r: 3.5 },
+      { dx: 0, dz: 5, r: 3 },
+      { dx: -8, dz: 5, r: 2 },
+      { dx: 8, dz: 5, r: 2 },
     ],
   },
   {
@@ -406,14 +404,15 @@ export const BUILDINGS: Building[] = [
       M('models/space-kit/machine_barrelLarge.glb', [-8.5, 0, -2], 0, 11.73),
       M('models/space-kit/machine_barrelLarge.glb', [2, 0, -2], 0, 11.73),
       M('models/space-kit/machine_barrelLarge.glb', [12.5, 0, -2], 0, 11.73),
-      M('models/space-kit/machine_wireless.glb', [2, 0, 6.5], 0, 7.81),
+      M('models/space-kit/machine_wireless.glb', [59, 0, 61.5], 0, 7.81),
     ],
     prompt: promptFor([-43.3, -49.4], 8.5),
     collision: { kind: 'circle', r: 8.5 },
     blockers: [
       { dx: -8.5, dz: -2, r: 4 },
+      { dx: 2, dz: -2, r: 4 },
       { dx: 12.5, dz: -2, r: 4 },
-      { dx: 2, dz: 6.5, r: 2 },
+      { dx: 59, dz: 61.5, r: 2 },
     ],
   },
   {
@@ -452,7 +451,7 @@ export const BUILDINGS: Building[] = [
     rotationY: -1.55, // ≈ 271° — dev-editor live value
     models: [
       M('models/kaykit/basemodule_B.glb', [0, 0, 0], 0, 5),
-      M('models/kaykit/roofmodule_cargo_A.glb', [0, 4.5, 0], 0, 5),
+      M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([66, 0], 6),
     collision: { kind: 'circle', r: 6 },
@@ -464,7 +463,7 @@ export const BUILDINGS: Building[] = [
     rotationY: -1.08, // ≈ 298° — dev-editor live value
     models: [
       M('models/kaykit/basemodule_A.glb', [0, 0, 0], 0, 5),
-      M('models/kaykit/roofmodule_cargo_C.glb', [0, 4.5, 0], Math.PI / 2, 5),
+      M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], Math.PI / 2, 5),
     ],
     prompt: promptFor([65.7, 18], 6),
     collision: { kind: 'circle', r: 6 },
@@ -614,7 +613,7 @@ export const BUILDINGS: Building[] = [
     rotationY: facePod(-66.0, -16.5, 'models/kaykit/basemodule_C.glb'),
     models: [
       M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
-      M('models/kaykit/roofmodule_cargo_B.glb', [0, 4.5, 0], 0, 5),
+      M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([-66.0, -16.5], 6),
     collision: { kind: 'circle', r: 6 },
@@ -628,7 +627,7 @@ export const BUILDINGS: Building[] = [
     rotationY: facePod(-66.0, 16.4, 'models/kaykit/basemodule_C.glb'),
     models: [
       M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
-      M('models/kaykit/roofmodule_cargo_B.glb', [0, 4.5, 0], 0, 5),
+      M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([-66.0, 16.4], 6),
     collision: { kind: 'circle', r: 6 },
@@ -640,7 +639,7 @@ export const BUILDINGS: Building[] = [
     rotationY: 1.54, // ≈ 88° — dev-editor live value
     models: [
       M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
-      M('models/kaykit/roofmodule_cargo_B.glb', [0, 4.5, 0], 0, 5),
+      M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([-67.9, -0.4], 6),
     collision: { kind: 'circle', r: 6 },
@@ -652,14 +651,14 @@ export const BUILDINGS: Building[] = [
     rotationY: 7.04, // ≈ 43° (wrapped) — dev-editor live value
     models: [
       M('models/quaternius/GeodesicDome.glb', undefined, 0, 1.73),
-      M('models/space-station-kit/bed-single.glb', [9.5, 0, 4], 0, 3.13),
-      M('models/nature-kit/pot_small.glb', [-9.5, 0, 3], 0, 4.38),
+      M('models/space-station-kit/bed-single.glb', [2.5, 0, 1], 0, 3.13),
+      M('models/nature-kit/pot_small.glb', [-2.5, 0, 3], 0, 4.38),
     ],
     prompt: promptOut([17.0, -29.4], 8),
     collision: { kind: 'circle', r: 8 },
     blockers: [
-      { dx: 9.5, dz: 4, r: 2 },
-      { dx: -9.5, dz: 3, r: 1 },
+      { dx: 2.5, dz: 1, r: 2 },
+      { dx: -2.5, dz: 3, r: 1 },
     ],
   },
   {
@@ -669,13 +668,13 @@ export const BUILDINGS: Building[] = [
     rotationY: -0.51, // ≈ 331° — dev-editor live value
     models: [
       M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 4.5),
-      M('models/kaykit/cargo_A.glb', [3, 0, 6], 0, 4),
+      M('models/kaykit/cargo_A.glb', [6, 0, 4], 0.26, 4),
       M('models/kaykit/cargo_A.glb', [4.3, 0, 6.6], 0.4, 4),
     ],
     prompt: promptOut([34.0, 0], 5),
     collision: { kind: 'circle', r: 5 },
     blockers: [
-      { dx: 3, dz: 6, r: 1.5 },
+      { dx: 6, dz: 4, r: 1.5 },
       { dx: 4.3, dz: 6.6, r: 1.5 },
     ],
   },
@@ -687,8 +686,8 @@ export const BUILDINGS: Building[] = [
     models: [
       M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 4.5),
       M('models/space-station-kit/table.glb', [0, 0, 9], 0, 2.97),
-      M('models/space-station-kit/chair-armrest.glb', [-1.6, 0, 9], 1.57, 2.66),
-      M('models/space-station-kit/chair-armrest.glb', [1.6, 0, 9], -1.57, 2.66),
+      M('models/space-station-kit/chair-armrest.glb', [-2.6, 0, 9], 1.57, 2.66),
+      M('models/space-station-kit/chair-armrest.glb', [2.6, 0, 9], -1.57, 2.66),
     ],
     prompt: promptOut([-35, -1.6], 4.5),
     collision: { kind: 'circle', r: 4.5 },
@@ -718,11 +717,31 @@ export const BUILDINGS: Building[] = [
     id: 'park-270',
     name: 'Park West',
     pos: [-32, 0],
-    rotationY: faceCentre(-32, 0),
-    models: parkModels(),
+    rotationY: 1.57, // ≈ 90° — dev-editor live value
+    models: [
+      M('models/nature-kit/tree_oak.glb', [11, 0, 71], 0.4),
+      M('models/nature-kit/tree_detailed.glb', [41.4, 0, 23.4], 2.1),
+      M('models/nature-kit/tree_default.glb', [27.8, 0, 1.4], 1.2),
+      M('models/nature-kit/tree_oak.glb', [11.1, 0, -8.3], 2.8),
+      M('models/nature-kit/tree_detailed.glb', [28.9, 0, 60.7], 0.9),
+      M('models/nature-kit/tree_default.glb', [-10.8, 0, -7.6], 1.9),
+      M('models/nature-kit/tree_oak.glb', [40.6, 0, 41.4], 2.5),
+      M('models/nature-kit/plant_bushLarge.glb', [18.5, 0, 43], 0),
+      M('models/nature-kit/plant_bushSmall.glb', [-0.5, 0, 53.5], 0),
+      M('models/nature-kit/plant_bushSmall.glb', [0.5, 0, 10.5], 0),
+      M('models/nature-kit/plant_bushLarge.glb', [18.5, 0, 21], 0),
+    ],
     prompt: promptFor([-32, 0], 0),
     collision: { kind: 'circle', r: 0 },
-    blockers: parkTrunks(),
+    blockers: [
+      { dx: 11, dz: 71, r: 0.7 },
+      { dx: 41.4, dz: 23.4, r: 0.7 },
+      { dx: 27.8, dz: 1.4, r: 0.7 },
+      { dx: 11.1, dz: -8.3, r: 0.7 },
+      { dx: 28.9, dz: 60.7, r: 0.7 },
+      { dx: -10.8, dz: -7.6, r: 0.7 },
+      { dx: 40.6, dz: 41.4, r: 0.7 },
+    ],
   },
   {
     id: 'viewing-deck',

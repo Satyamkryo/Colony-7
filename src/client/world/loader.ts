@@ -101,6 +101,101 @@ function recolorMaterial(
     mat.depthWrite = false;
     return;
   }
+  // Solar panels: cells + frame share ONE dark texture, so they
+  // are inseparable — and the map crushes to black under ACES. Lift it
+  // with an HDR steel-blue tint instead: cells read deep navy, the frame
+  // greyish, grid lines survive. (Values are a lift, not a guess at the
+  // texels — the ratio between cells and frame is the texture's own.)
+  // Path-matched on purpose: KayKit names carry no signal
+  // (Cube.x/spacebits_texture), so the name rules can never catch these.
+  // Covers Quaternius ground panels AND the KayKit roof/panel modules.
+  if (model.includes('solarpanel')) {
+    mat.color.setRGB(1.6, 1.65, 1.9);
+    mat.roughness = 0.45;
+    mat.metalness = 0.3;
+    return;
+  }
+  // Industrial set (power station): real-life paint, not flat grey.
+  // Generator = sandstone enclosure + charcoal base + muted red details
+  // (CAT yellow/white, Cummins green/sandstone, black base frames).
+  // Barrels = classic blue drums, galvanized lids, charcoal hoops.
+  // Pipes stay honest galvanized steel, brightened.
+  // mat.name is matched exactly — mesh names carry no signal here.
+  const modelBase = model.split('/').pop() ?? '';
+  if (
+    modelBase === 'machine_generatorlarge.glb' ||
+    modelBase === 'machine_barrel.glb' ||
+    modelBase === 'machine_barrellarge.glb' ||
+    modelBase === 'pipe_straight.glb' ||
+    modelBase === 'pipe_corner.glb'
+  ) {
+    const isBarrel = modelBase.includes('barrel');
+    const isPipe = modelBase.includes('pipe');
+    if (mat.name === 'metalRed') {
+      // Barrel body / genset details / pipe joints.
+      mat.color.set(isBarrel ? 0x2b50aa : 0xa63e36);
+      mat.roughness = isBarrel ? 0.5 : 0.6;
+      mat.metalness = isBarrel ? 0.25 : 0.1;
+      return;
+    }
+    if (mat.name === 'metal') {
+      // Genset enclosure / drum lids / pipe bodies.
+      if (!isPipe && !isBarrel) mat.color.set(0xcfc6b4);
+      else mat.color.set(0xb9bec4);
+      mat.roughness = isPipe ? 0.35 : 0.5;
+      mat.metalness = isPipe ? 0.6 : isBarrel ? 0.6 : 0.15;
+      return;
+    }
+    if (mat.name === 'metalDark') {
+      mat.color.set(0x3b4048);
+      mat.roughness = 0.6;
+      mat.metalness = 0.3;
+      return;
+    }
+  }
+  // Dish antennas are NOT all metal: real ground-station reflectors are
+  // white fiberglass on grey steel mounts (tri counts = reflector, mount,
+  // base details). Scoped by exact model — other dishes keep generic rules.
+  if (modelBase === 'satellitedish_large.glb') {
+    if (mat.name === 'metalDark') {
+      mat.color.set(0xe8e6df); // off-white reflector
+      mat.roughness = 0.5;
+      mat.metalness = 0.05;
+      return;
+    }
+    if (mat.name === 'metal') {
+      mat.color.set(0x6e747b); // grey steel mount
+      mat.roughness = 0.5;
+      mat.metalness = 0.4;
+      return;
+    }
+  }
+  if (modelBase === 'machine_wireless.glb') {
+    if (mat.name === 'metal') {
+      mat.color.set(0xddd8cc); // equipment shelter, warm off-white
+      mat.roughness = 0.5;
+      mat.metalness = 0.1;
+      return;
+    }
+    if (mat.name === 'metalDark') {
+      mat.color.set(0x6e747b); // mast, same grey steel as the dish mounts
+      mat.roughness = 0.5;
+      mat.metalness = 0.4;
+      return;
+    }
+    if (mat.name === 'metalRed') {
+      mat.color.set(0xa63e36); // beacon/details, same muted red as pipe joints
+      mat.roughness = 0.6;
+      mat.metalness = 0.1;
+      return;
+    }
+    if (mat.name === 'dark') {
+      mat.color.set(0x2b2f36); // whip antennas, near-black
+      mat.roughness = 0.6;
+      mat.metalness = 0.3;
+      return;
+    }
+  }
   const name = `${meshName} ${mat.name}`.toLowerCase();
   if (/wood|trunk|bark|log/.test(name)) {
     mat.color.copy(BARK);

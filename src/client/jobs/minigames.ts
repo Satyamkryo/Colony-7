@@ -176,21 +176,63 @@ function balance(
   return new Promise((resolve) => {
     const band = [16, 12, 9, 7][lvl] ?? 12;
     const targets = [rng() * 100, rng() * 100, rng() * 100];
+    const vals = [50, 50, 50];
     let checks = 0;
     stage.innerHTML = targets
       .map(
-        (_, i) =>
-          `<label style="width:100%;font-weight:700">Valve ${i + 1} ` +
-          `<input data-v type="range" min="0" max="100" value="50" ` +
-          `style="width:100%;height:48px;accent-color:var(--teal-500)"></label>`
+        (_, i) => {
+          const t = targets[i] ?? 50;
+          const left = Math.max(0, t - band);
+          const width = Math.min(100, t + band) - left;
+          return (
+            `<div style="width:100%;text-align:left"><div class="c7-label" style="margin-bottom:4px">Valve ${i + 1}</div>` +
+            `<div data-track="${i}" style="position:relative;height:48px;touch-action:none;cursor:pointer">` +
+            `<div style="position:absolute;left:0;right:0;top:20px;height:8px;background:var(--cream-100);` +
+            `border:2px solid var(--ink-900);border-radius:6px"></div>` +
+            `<div style="position:absolute;left:${left}%;width:${width}%;top:20px;height:8px;` +
+            `background:var(--teal-500);opacity:0.55;border-radius:6px"></div>` +
+            `<div data-knob="${i}" style="position:absolute;top:6px;width:28px;height:28px;border-radius:50%;` +
+            `background:var(--sun-400);border:3px solid var(--ink-900);transform:translateX(-50%)"></div>` +
+            `</div></div>`
+          );
+        }
       )
       .join('') + `<button data-ok style="${BTN}width:100%">STABILIZE</button>`;
+    const paint = (i: number): void => {
+      const knob = stage.querySelector(`[data-knob="${i}"]`);
+      if (knob instanceof HTMLElement) {
+        knob.style.left = `${vals[i] ?? 50}%`;
+      }
+    };
+    const setFromEvent = (i: number, clientX: number): void => {
+      const track = stage.querySelector(`[data-track="${i}"]`);
+      if (!(track instanceof HTMLElement)) return;
+      const r = track.getBoundingClientRect();
+      vals[i] = Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100));
+      paint(i);
+    };
+    targets.forEach((_, i) => {
+      const track = stage.querySelector(`[data-track="${i}"]`);
+      if (!(track instanceof HTMLElement)) return;
+      let dragging = false;
+      track.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        track.setPointerCapture(e.pointerId);
+        setFromEvent(i, e.clientX);
+      });
+      track.addEventListener('pointermove', (e) => {
+        if (dragging) setFromEvent(i, e.clientX);
+      });
+      for (const ev of ['pointerup', 'pointercancel']) {
+        track.addEventListener(ev, () => {
+          dragging = false;
+        });
+      }
+      paint(i);
+    });
     const ok = stage.querySelector('[data-ok]') as HTMLButtonElement;
     ok.addEventListener('click', () => {
       checks++;
-      const vals = [...stage.querySelectorAll('[data-v]')].map(
-        (el) => parseFloat((el as HTMLInputElement).value)
-      );
       const good = vals.every(
         (v, i) => Math.abs(v - (targets[i] ?? 50)) <= band
       );

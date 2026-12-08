@@ -6,6 +6,7 @@
 import type { JobCompleteResponse, JobStartResponse } from '../../shared/jobs';
 import type { JobType } from '../../shared/jobs';
 import type { SystemId } from '../../shared/colony';
+import { iconSpan } from '../ui/icons';
 import { playMini } from './minigames';
 
 const BUILDING_JOB: Record<string, JobType> = {
@@ -229,7 +230,12 @@ function pickDestination(
       const b = document.createElement('button');
       b.className = 'c7 c7-btn';
       b.style.flex = '1';
-      b.textContent = s === 'power' ? '⚡ Power' : s === 'oxygen' ? '💨 Oxygen' : '❤️ Life';
+      b.innerHTML =
+        iconSpan(s === 'power' ? 'power' : s === 'oxygen' ? 'oxygen' : 'life', 24) +
+        `<span>${s === 'power' ? 'Power' : s === 'oxygen' ? 'Oxygen' : 'Life'}</span>`;
+      b.style.display = 'inline-flex';
+      b.style.alignItems = 'center';
+      b.style.gap = '8px';
       b.addEventListener('click', () => resolve(s));
       row.appendChild(b);
     }
@@ -249,13 +255,13 @@ function showResult(
     starsRow(done.failed ? 0 : done.stars) +
     `<div class="c7-result__rows">` +
     (done.failed
-      ? `<div class="c7-result__row"><span>No pay for a blown job</span><span class="c7-num">0 🪙</span></div>`
-      : `<div class="c7-result__row"><span>🪙 Earned</span><span class="c7-num">+${done.net}</span></div>` +
-        `<div class="c7-result__row"><span>🔥 Streak</span><span class="c7-num">${done.streak} day${done.streak === 1 ? '' : 's'}</span></div>` +
+      ? `<div class="c7-result__row"><span>No pay for a blown job</span><span class="c7-num">0</span></div>`
+      : `<div class="c7-result__row"><span>${iconSpan('credits', 22)} Earned</span><span class="c7-num">+${done.net}</span></div>` +
+        `<div class="c7-result__row"><span>${iconSpan('streak', 22)} Streak</span><span class="c7-num">${done.streak} day${done.streak === 1 ? '' : 's'}</span></div>` +
         (done.systemHealth !== null
-          ? `<div class="c7-result__row"><span>🩺 System</span><span class="c7-num">${done.systemHealth.toFixed(0)}%</span></div>`
-          : `<div class="c7-result__row"><span>🤖 Bot</span><span class="c7-num">back online</span></div>`) +
-        `<div class="c7-result__row"><span>📋 Today</span><span class="c7-num">${done.jobsToday} job${done.jobsToday === 1 ? '' : 's'}</span></div>`) +
+          ? `<div class="c7-result__row"><span>${iconSpan('repair', 22)} System</span><span class="c7-num">${done.systemHealth.toFixed(0)}%</span></div>`
+          : `<div class="c7-result__row"><span>${iconSpan('robot', 22)} Bot</span><span class="c7-num">back online</span></div>`) +
+        `<div class="c7-result__row"><span>Today</span><span class="c7-num">${done.jobsToday} job${done.jobsToday === 1 ? '' : 's'}</span></div>`) +
     `</div></div>`;
   velaSay(
     root,

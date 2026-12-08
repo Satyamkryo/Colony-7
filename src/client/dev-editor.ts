@@ -27,8 +27,8 @@ export interface DevEditorApi {
   isTopActive: () => boolean;
   panPixels: (dx: number, dy: number) => void;
   groundAt: (clientX: number, clientY: number) => [number, number] | null;
-  /** Rebuild the world from the (mutated) town data, then resync. */
-  apply: () => Promise<void>;
+  /** Live re-seat: re-writes one building's instances in place (instant). */
+  applyLive: (b: Building) => void;
 }
 
 export interface DevEditor {
@@ -62,7 +62,6 @@ export function setupDevEditor(
   let mode: SelMode = { kind: 'whole' };
   let groups: PlacedModel[][] = [];
   let groupKinds: string[] = []; // 'field N' | '<short model name> ×k' parallel to groups
-  let busy = false;
   let lastError: string | null = null;
 
   // ── Edit toggle + panel (same debug bar as Top/Day) ──
@@ -286,7 +285,6 @@ export function setupDevEditor(
         const btn = document.createElement('button');
         btn.textContent = label;
         btn.style.cssText = 'padding:8px 10px;font-size:13px;flex:1;';
-        btn.disabled = busy;
         btn.addEventListener('click', () => void fn());
         div.appendChild(btn);
       }
@@ -319,18 +317,15 @@ export function setupDevEditor(
   }
 
   async function mutate(fn: () => void): Promise<void> {
-    if (!selected || busy) return;
-    busy = true;
+    if (!selected) return;
     try {
       fn();
       lastError = null;
       refreshPanel();
-      await api.apply();
+      showRings();
+      api.applyLive(selected);
     } catch (e) {
       lastError = e instanceof Error ? e.message.slice(0, 160) : String(e);
-      refreshPanel();
-    } finally {
-      busy = false;
       refreshPanel();
     }
   }

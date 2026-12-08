@@ -85,6 +85,13 @@ export interface WorldRefs {
   tickDamage: (dt: number) => void;
   /** Blob fallback for when real shadows are off (mobile kill-switch). */
   setBlobFallback: (on: boolean) => void;
+  /**
+   * Dev-editor live move (WORLD TEST only): re-seat one building's
+   * instances + colliders + prompt in place. No scene rebuild, so nudges
+   * are instant. Structural grouping stays as built; the next reload
+   * re-chunks optimally.
+   */
+  updateBuilding: (b: Building) => void;
 }
 
 /** rotationY that points a flat-laid local +z along a bearing. */
@@ -262,7 +269,66 @@ export async function buildWorld(
   // (r = 100.5) shows a ring of Mars from any oblique inside view. Same
   // invisible-tuck pattern as the spoke joints: hidden by wall (inside),
   // cap (above) and skirt (outside); no visible layout change.
+  // Finish: procedural concrete (same token hue, ~0.86 average) so the
+  // floor reads as poured slabs, not flat white. No new colours, no assets.
   const FLOOR_TUCK = 1;
+  const h2 = (ix: number, iz: number): number => {
+    let h = (ix * 374761393 + iz * 668265263) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return (((h ^ (h >>> 16)) >>> 0) % 1000) / 1000;
+  };
+  const vn2 = (x: number, y: number, p: number): number => {
+    const gx = x / p;
+    const gz = y / p;
+    const ix = Math.floor(gx);
+    const iz = Math.floor(gz);
+    const fx = gx - ix;
+    const fz = gz - iz;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sz = fz * fz * (3 - 2 * fz);
+    const a = h2(ix, iz);
+    const b = h2(ix + 1, iz);
+    const c = h2(ix, iz + 1);
+    const d = h2(ix + 1, iz + 1);
+    return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+  };
+  const concreteTexture = (seed: number): THREE.CanvasTexture => {
+    const S = 256;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const ctx = cv.getContext('2d');
+    if (!ctx) throw new Error('no 2d context for concrete texture');
+    const img = ctx.createImageData(S, S);
+    const rnd = mulberry32(seed);
+    const specks: [number, number, number][] = [];
+    for (let i = 0; i < 260; i++) {
+      specks.push([rnd() * S, rnd() * S, 0.5 + rnd() * 1.5]);
+    }
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        let v =
+          0.86 + (vn2(x, y, 48) - 0.5) * 0.1 + (vn2(x, y, 9) - 0.5) * 0.07;
+        for (const [sx, sy, sr] of specks) {
+          const dx = Math.min(Math.abs(x - sx), S - Math.abs(x - sx));
+          const dy = Math.min(Math.abs(y - sy), S - Math.abs(y - sy));
+          const d = Math.hypot(dx, dy);
+          if (d < sr) v -= 0.12 * (1 - d / sr);
+        }
+        const g = Math.max(0, Math.min(1, v));
+        const o = (y * S + x) * 4;
+        img.data[o] = Math.round(g * 255);
+        img.data[o + 1] = Math.round(g * 255);
+        img.data[o + 2] = Math.round(g * 255);
+        img.data[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = Math.min(4, maxAniso);
+    return tex;
+  };
   const floor = flatMesh(
     new THREE.CircleGeometry(DOME_R + FLOOR_TUCK, 128),
     C_SIDEWALK,
@@ -271,6 +337,14 @@ export async function buildWorld(
     0,
     'sidewalk'
   );
+  {
+    // One tile ≈ 3.4 m: variation reads at follow zoom, never as pattern.
+    const floorMap = concreteTexture(1234);
+    floorMap.repeat.set(60, 60);
+    const floorMat = floor.material as THREE.MeshStandardMaterial;
+    floorMat.map = floorMap;
+    floorMat.needsUpdate = true;
+  }
   scene.add(floor);
 
   // Asphalt, merged to one mesh (§§3, 9). Spokes are split at the ring
@@ -306,6 +380,23 @@ export async function buildWorld(
     const [cx, cz] = polar((OUTER_RING_OUT - JOIN_TUCK + SOUTH_EXT_OUT) / 2, 180);
     g.translate(cx, 0, cz);
     roadGeos.push(g);
+  }
+  // Airlock gate stubs (reviewer order: "the way out"): perimeter ring to
+  // each airlock pod at 45/135/225/315. Width 6 (pods are 5 wide), tucked
+  // under the ring like the spokes; the pod swallows the far end and the
+  // ring wall passes through the pod, reading as a gatehouse.
+  {
+    const STUB_W = 6;
+    const STUB_IN = OUTER_RING_OUT - JOIN_TUCK;
+    const STUB_OUT = AIRLOCK_R;
+    for (const b of AIRLOCK_BEARINGS) {
+      const g = new THREE.PlaneGeometry(STUB_W, STUB_OUT - STUB_IN);
+      g.rotateX(-Math.PI / 2);
+      g.rotateY(rotForBearing(b));
+      const [cx, cz] = polar((STUB_IN + STUB_OUT) / 2, b);
+      g.translate(cx, 0, cz);
+      roadGeos.push(g);
+    }
   }
   const innerRing = new THREE.RingGeometry(INNER_RING_IN, INNER_RING_OUT, 128);
   innerRing.rotateX(-Math.PI / 2);
@@ -349,7 +440,15 @@ export async function buildWorld(
   scene.add(lotsMesh);
 
   // Plaza paving + centre pad (§2).
-  scene.add(flatMesh(new THREE.CircleGeometry(PLAZA_R, 64), C_PLAZA, Y_PLAZA, 0.85, 0, 'plaza'));
+  const plazaPaving = flatMesh(new THREE.CircleGeometry(PLAZA_R, 64), C_PLAZA, Y_PLAZA, 0.85, 0, 'plaza');
+  {
+    const plazaMap = concreteTexture(987);
+    plazaMap.repeat.set(12, 12);
+    const plazaMat = plazaPaving.material as THREE.MeshStandardMaterial;
+    plazaMat.map = plazaMap;
+    plazaMat.needsUpdate = true;
+  }
+  scene.add(plazaPaving);
   scene.add(flatMesh(new THREE.CircleGeometry(PLAZA_PAD_R, 48), C_ASPHALT, Y_PAD, 0.95, 0, 'asphalt'));
 
   // Dashes on the 6 spokes only (ruling): first centred at r = 21, then
@@ -452,6 +551,16 @@ export async function buildWorld(
   const dmgCur = { wilt: 0, haze: 0 };
   const dmgTgt = { wilt: 0, haze: 0 };
   const blobMeshes: THREE.InstancedMesh[] = [];
+  // Live-edit index (dev only): filled as InstancedMeshes are created.
+  // Each placed piece maps to its instance slots + the sub-mesh bind pose,
+  // so updateBuilding can re-seat one building without a rebuild.
+  interface PieceLoc {
+    inst: THREE.InstancedMesh;
+    id: number;
+    meshMatrix: THREE.Matrix4;
+  }
+  const pieceLocs = new Map<Building, Map<number, PieceLoc[]>>();
+  const boxes = new Map<string, THREE.Box3>();
   const refs: WorldRefs = {
     colliders: [],
     prompts: [],
@@ -474,6 +583,7 @@ export async function buildWorld(
     setBlobFallback: (on: boolean) => {
       for (const m of blobMeshes) m.visible = on;
     },
+    updateBuilding: (b: Building) => liveUpdateBuilding(b),
   };
   const _p = new THREE.Vector3();
   const _q = new THREE.Quaternion();
@@ -490,7 +600,17 @@ export async function buildWorld(
   // Scale lives in exactly one place: the norm matrix below, using the
   // effective scale (pm.scale ?? MODEL_SCALE). The placement matrix above
   // carries position + rotation ONLY — putting scale in both squares it.
-  const placements = new Map<string, { key: string; s: number; mats: THREE.Matrix4[] }>();
+  // owners runs parallel to mats: which building/piece each instance
+  // belongs to (dev live-edit index; no runtime cost).
+  const placements = new Map<
+    string,
+    {
+      key: string;
+      s: number;
+      mats: THREE.Matrix4[];
+      owners: { b: Building; pi: number }[];
+    }
+  >();
 
   /**
    * Scale to real size, base on y = 0. Other packs get their footprint
@@ -527,7 +647,7 @@ export async function buildWorld(
       rEff = Math.max(rEff, Math.hypot(ox, oz));
     }
     const tiny = rEff * 2 < 30;
-    for (const pm of b.models) {
+    b.models.forEach((pm, pi) => {
       const [ox, oy, oz] = pm.offset ?? [0, 0, 0];
       const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;
       const wx = bx + ox * cos + oz * sin;
@@ -543,9 +663,11 @@ export async function buildWorld(
         wz,
         b.rotationY + (pm.rotationY ?? 0)
       );
-      if (entry) entry.mats.push(mtx);
-      else placements.set(id, { key: pm.model, s, mats: [mtx] });
-    }
+      if (entry) {
+        entry.mats.push(mtx);
+        entry.owners.push({ b, pi });
+      } else placements.set(id, { key: pm.model, s, mats: [mtx], owners: [{ b, pi }] });
+    });
     if (b.collision.r > 0) refs.colliders.push({ x: bx, z: bz, r: b.collision.r });
     for (const bl of b.blockers ?? []) {
       refs.colliders.push({
@@ -570,6 +692,7 @@ export async function buildWorld(
     })
   );
   const templates = new Map(loaded);
+  for (const [key, t] of templates) boxes.set(key, t.box);
 
   // Prompts ride above the roofline: bubble height = tallest model top
   // + 1.5 m (min 4), so the bubble never sits inside a tall building.
@@ -592,8 +715,107 @@ export async function buildWorld(
     });
   }
 
+  // Street trees (reviewer order): outer-arc backdrop + gap trees on every
+  // building lot EXCEPT the north utility block (bearings 295–65 stay as
+  // placed). §7 rule: on-lot only, 4 m clear of colliders, prompts and
+  // crop patches; trunks get r0.7 colliders. Global instances, +~4 calls.
+  {
+    const rng = mulberry32(20260707);
+    const TREE_MODELS = [
+      'models/nature-kit/tree_oak.glb',
+      'models/nature-kit/tree_detailed.glb',
+      'models/nature-kit/tree_default.glb',
+    ];
+    // Crop patches (r0, no colliders of their own): keep trees out by hand.
+    const cropExcl: { x: number; z: number; r: number }[] = [];
+    for (const b of BUILDINGS) {
+      if (b.id !== 'farm-plots' && b.id !== 'greenhouse-fields') continue;
+      const cos = Math.cos(b.rotationY);
+      const sin = Math.sin(b.rotationY);
+      for (const pm of b.models) {
+        const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;
+        const t = templates.get(pm.model);
+        if (!t) continue;
+        const [ox, , oz] = pm.offset ?? [0, 0, 0];
+        const half =
+          (Math.max(
+            t.box.max.x - t.box.min.x,
+            t.box.max.z - t.box.min.z
+          ) *
+            s) /
+          2;
+        cropExcl.push({
+          x: b.pos[0] + ox * cos + oz * sin,
+          z: b.pos[1] - ox * sin + oz * cos,
+          r: half + 3,
+        });
+      }
+    }
+    const clearOf = (x: number, z: number): boolean => {
+      for (const c of refs.colliders) {
+        if (Math.hypot(x - c.x, z - c.z) < c.r + 4) return false;
+      }
+      for (const p of refs.prompts) {
+        if (Math.hypot(x - p.x, z - p.z) < p.radius + 4) return false;
+      }
+      for (const c of cropExcl) {
+        if (Math.hypot(x - c.x, z - c.z) < c.r) return false;
+      }
+      return true;
+    };
+    const spots: [number, number][] = [];
+    const trySpot = (bearing: number, r: number): void => {
+      const b = ((bearing % 360) + 360) % 360;
+      if (b < 65 || b > 295) return; // north utility block stays as placed
+      const m = b % 60;
+      if (m < 6.5 || m > 53.5) return; // sidewalks and road edges: no trees
+      const [x, z] = polar(r, b);
+      if (clearOf(x, z)) spots.push([x, z]);
+    };
+    for (let k = 0; k < 48; k++) trySpot((k * 360) / 48, 77);
+    for (const gap of [0, 30, 58, 81, 99, 124, 152, 180, 209, 231, 248, 262, 276, 300, 330]) {
+      trySpot(gap, 68);
+    }
+    const byModel: { x: number; z: number; rot: number }[][] = TREE_MODELS.map(
+      () => []
+    );
+    spots.forEach(([x, z], i) => {
+      const list = byModel[i % byModel.length];
+      list?.push({ x, z, rot: rng() * Math.PI * 2 });
+    });
+    const treeQ = new THREE.Quaternion();
+    const treeUp = new THREE.Vector3(0, 1, 0);
+    const treeP = new THREE.Vector3();
+    const treeS = new THREE.Vector3(1, 1, 1);
+    const treeM = new THREE.Matrix4();
+    TREE_MODELS.forEach((key, mi) => {
+      const list = byModel[mi] ?? [];
+      if (list.length === 0) return;
+      const t = templates.get(key);
+      if (!t) return;
+      const s = MODEL_SCALE[key] ?? 1;
+      const norm = normaliseMatrix(t.box, key, s);
+      t.group.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const inst = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+        list.forEach((sp, i) => {
+          treeQ.setFromAxisAngle(treeUp, sp.rot);
+          treeP.set(sp.x, 0, sp.z);
+          treeM.compose(treeP, treeQ, treeS).multiply(norm).multiply(o.matrixWorld);
+          inst.setMatrixAt(i, treeM);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        inst.computeBoundingSphere();
+        scene.add(inst);
+      });
+    });
+    for (const [x, z] of spots) refs.colliders.push({ x, z, r: 0.7 });
+  }
+
   const _m = new THREE.Matrix4();
-  for (const { key, s, mats } of placements.values()) {
+  for (const { key, s, mats, owners } of placements.values()) {
     const t = templates.get(key);
     if (!t) throw new Error(`model missing after preload: ${key}`);
     const tkey = `${key}@${s}`;
@@ -605,10 +827,22 @@ export async function buildWorld(
     const { group, norm } = entry;
     group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
+      const meshMatrix = o.matrixWorld.clone();
       const inst = new THREE.InstancedMesh(o.geometry, o.material, mats.length);
       mats.forEach((mtx, i) => {
-        _m.copy(mtx).multiply(norm).multiply(o.matrixWorld);
+        _m.copy(mtx).multiply(norm).multiply(meshMatrix);
         inst.setMatrixAt(i, _m);
+        const own = owners[i];
+        if (own) {
+          let byPiece = pieceLocs.get(own.b);
+          if (!byPiece) {
+            byPiece = new Map<number, PieceLoc[]>();
+            pieceLocs.set(own.b, byPiece);
+          }
+          const list = byPiece.get(own.pi) ?? [];
+          list.push({ inst, id: i, meshMatrix });
+          byPiece.set(own.pi, list);
+        }
       });
       inst.instanceMatrix.needsUpdate = true;
       // Buildings + trees cast; ground receives (Part A2 shadows).
@@ -628,8 +862,11 @@ export async function buildWorld(
   // Blob fallback (shadows-off only): one instanced disc per building,
   // radius = 0.5 × model footprint (never collision radius), 20% opacity.
   // Hidden while the sun casts real shadows; the avatar keeps its own blob.
+  // blobIndex maps building → instance id for the live editor.
+  const blobIndex = new Map<Building, number>();
+  let blobMeshRef: THREE.InstancedMesh | null = null;
   {
-    const spots: { x: number; z: number; r: number }[] = [];
+    const spots: { x: number; z: number; r: number; b: Building }[] = [];
     for (const b of BUILDINGS) {
       const [bx, bz] = b.pos;
       let foot = 0;
@@ -643,7 +880,7 @@ export async function buildWorld(
         const r = Math.hypot(ox, oz) + Math.max(dx, dz) / 2;
         if (r > foot) foot = r;
       }
-      if (foot > 0.1) spots.push({ x: bx, z: bz, r: Math.max(0.5, foot * 0.5) });
+      if (foot > 0.1) spots.push({ x: bx, z: bz, r: Math.max(0.5, foot * 0.5), b });
     }
     const blobGeo = new THREE.CircleGeometry(1, 24);
     blobGeo.rotateX(-Math.PI / 2);
@@ -663,6 +900,7 @@ export async function buildWorld(
       bbS.set(s.r, 1, s.r);
       bbM.compose(bbP, bbQ, bbS);
       blobMesh.setMatrixAt(i, bbM);
+      blobIndex.set(s.b, i);
     });
     blobMesh.count = spots.length;
     blobMesh.instanceMatrix.needsUpdate = true;
@@ -672,6 +910,106 @@ export async function buildWorld(
     blobMesh.computeBoundingSphere();
     scene.add(blobMesh);
     blobMeshes.push(blobMesh);
+    blobMeshRef = blobMesh;
+  }
+
+  function blobFoot(b: Building): number {
+    let foot = 0;
+    for (const pm of b.models) {
+      const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;
+      const box = boxes.get(pm.model);
+      if (!box) continue;
+      const dx = (box.max.x - box.min.x) * s;
+      const dz = (box.max.z - box.min.z) * s;
+      const [ox, , oz] = pm.offset ?? [0, 0, 0];
+      const r = Math.hypot(ox, oz) + Math.max(dx, dz) / 2;
+      if (r > foot) foot = r;
+    }
+    return Math.max(0.5, foot * 0.5);
+  }
+
+  // Dev live-edit: re-seat one building's instances in place. Scale stays
+  // out of the placement matrix (norm carries it), so even rescale is a
+  // matrix rewrite on the existing slots — no rebuild, no new meshes.
+  // The instance keeps its original chunk slot; the next reload re-chunks
+  // optimally. Colliders + prompt ride along; trees stay as placed.
+  function liveUpdateBuilding(b: Building): void {
+    const cos = Math.cos(b.rotationY);
+    const sin = Math.sin(b.rotationY);
+    const touched = new Set<THREE.InstancedMesh>();
+    const _mtx = new THREE.Matrix4();
+    const _p = new THREE.Vector3();
+    const _q = new THREE.Quaternion();
+    const _up = new THREE.Vector3(0, 1, 0);
+    const _one = new THREE.Vector3(1, 1, 1);
+    b.models.forEach((pm, pi) => {
+      const box = boxes.get(pm.model);
+      if (!box) return;
+      const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;
+      const norm = normaliseMatrix(box, pm.model, s);
+      const [ox, oy, oz] = pm.offset ?? [0, 0, 0];
+      const wx = b.pos[0] + ox * cos + oz * sin;
+      const wz = b.pos[1] - ox * sin + oz * cos;
+      _q.setFromAxisAngle(_up, b.rotationY + (pm.rotationY ?? 0));
+      _p.set(wx, oy, wz);
+      _mtx.compose(_p, _q, _one);
+      const locs = pieceLocs.get(b)?.get(pi);
+      if (!locs) return;
+      for (const loc of locs) {
+        _m.copy(_mtx).multiply(norm).multiply(loc.meshMatrix);
+        loc.inst.setMatrixAt(loc.id, _m);
+        loc.inst.instanceMatrix.needsUpdate = true;
+        touched.add(loc.inst);
+      }
+    });
+    for (const inst of touched) inst.computeBoundingSphere();
+    // Colliders ride along (same math as the build loop; mutate in place
+    // so the per-frame tick sees the new walls).
+    refs.colliders.length = 0;
+    for (const ob of BUILDINGS) {
+      const [bx, bz] = ob.pos;
+      const oc = Math.cos(ob.rotationY);
+      const os = Math.sin(ob.rotationY);
+      if (ob.collision.r > 0) refs.colliders.push({ x: bx, z: bz, r: ob.collision.r });
+      for (const bl of ob.blockers ?? []) {
+        refs.colliders.push({
+          x: bx + bl.dx * oc + bl.dz * os,
+          z: bz - bl.dx * os + bl.dz * oc,
+          r: bl.r,
+        });
+      }
+    }
+    // Prompt follows the building; height re-derived from boxes + scale.
+    {
+      const pr = refs.prompts.find((p) => p.building === b);
+      if (pr) {
+        const [px, pz] = promptWorldPos(b);
+        pr.x = px;
+        pr.z = pz;
+        let top = 0;
+        for (const pm of b.models) {
+          const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;
+          const box = boxes.get(pm.model);
+          if (!box) continue;
+          const h = (pm.offset?.[1] ?? 0) + (box.max.y - box.min.y) * s;
+          if (h > top) top = h;
+        }
+        pr.y = Math.max(4, top + 1.5);
+      }
+    }
+    // Blob disc follows (visible only when real shadows are off).
+    if (blobMeshRef) {
+      const id = blobIndex.get(b);
+      if (id !== undefined) {
+        const r = blobFoot(b);
+        const bp = new THREE.Vector3(b.pos[0], 0.055, b.pos[1]);
+        const bs = new THREE.Vector3(r, 1, r);
+        const bq = new THREE.Quaternion();
+        const bm = new THREE.Matrix4().compose(bp, bq, bs);
+        blobMeshRef.setMatrixAt(id, bm);
+        blobMeshRef.instanceMatrix.needsUpdate = true;
+      }
+    }
   }
 
   // Exterior rocks (Part C4): 60 + 6 boulders across 4 models (one

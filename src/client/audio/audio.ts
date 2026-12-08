@@ -13,6 +13,8 @@ const FILES: Record<SfxName | 'ambient', string> = {
   rocket: '/audio/rocket.ogg',
 };
 
+import { icon } from '../ui/icons';
+
 const MUTE_KEY = 'c7-muted';
 
 export interface AudioApi {
@@ -43,9 +45,19 @@ export function setupAudio(): AudioApi {
   const btn = document.createElement('button');
   btn.className = 'c7 c7-hud__btn';
   btn.style.cssText =
-    'position:fixed;right:20px;bottom:188px;z-index:10;font-size:22px;';
+    'position:fixed;right:20px;bottom:188px;z-index:10;font-size:22px;' +
+    'display:grid;place-items:center;';
   const paint = (): void => {
-    btn.textContent = muted ? '🔇' : '🔊';
+    btn.innerHTML =
+      `<span style="position:relative;display:inline-flex">` +
+      icon('sound', 28) +
+      (muted
+        ? `<span style="position:absolute;left:1px;right:1px;top:50%;height:4px;margin-top:-2px;` +
+          `background:var(--fault-critical);border:1px solid var(--ink-900);border-radius:2px;` +
+          `transform:rotate(-45deg)"></span>`
+        : '') +
+      `</span>`;
+    btn.style.opacity = muted ? '0.55' : '1';
     btn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
   };
   paint();

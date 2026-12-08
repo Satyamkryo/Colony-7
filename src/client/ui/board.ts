@@ -1,16 +1,17 @@
 import type { ColonyResponse, ColonySnapshot, SystemId } from '../../shared/colony';
 import { EPOCH_MS, SOL_LENGTH_MS } from '../../shared/time';
+import { iconSpan, type IconName } from './icons';
 
 // Town Board (permanent game code).
 // HUD top bar (credits pill + board toggle) plus the board sheet itself:
 // system bars, forecast, crew, latest report. Polls /api/colony
 // every 10 s; the sheet renders on open and on each poll while open.
 
-const SYS_META: { id: SystemId; name: string; icon: string }[] = [
-  { id: 'power', name: 'Power grid', icon: '⚡' },
-  { id: 'oxygen', name: 'Oxygen', icon: '💨' },
-  { id: 'life', name: 'Life support', icon: '❤️' },
-  { id: 'network', name: 'Network', icon: '📡' },
+const SYS_META: { id: SystemId; name: string; icon: IconName }[] = [
+  { id: 'power', name: 'Power grid', icon: 'power' },
+  { id: 'oxygen', name: 'Oxygen', icon: 'oxygen' },
+  { id: 'life', name: 'Life support', icon: 'life' },
+  { id: 'network', name: 'Network', icon: 'network' },
 ];
 
 function fmtSol(now: number): string {
@@ -25,17 +26,35 @@ export interface BoardHandle {
   dispose: () => void;
 }
 
+/** One-time DNA scrollbar for the sheet (native scrollbars aren't themed). */
+let scrollCssOn = false;
+function ensureScrollCss(): void {
+  if (scrollCssOn) return;
+  scrollCssOn = true;
+  const st = document.createElement('style');
+  st.textContent =
+    '#c7-board-sheet{scrollbar-width:thin;scrollbar-color:var(--cream-300) var(--navy-950)}' +
+    '#c7-board-sheet::-webkit-scrollbar{width:10px}' +
+    '#c7-board-sheet::-webkit-scrollbar-track{background:var(--navy-950);border-radius:6px}' +
+    '#c7-board-sheet::-webkit-scrollbar-thumb{background:var(--cream-300);border-radius:6px;' +
+    'border:2px solid var(--navy-950)}';
+  document.head.appendChild(st);
+}
+
 export function setupBoard(credits: () => number): BoardHandle {
+  ensureScrollCss();
   const hud = document.createElement('div');
   hud.className = 'c7 c7-hud';
   hud.id = 'c7-board-hud';
+  hud.style.cssText =
+    'position:fixed;top:8px;left:8px;right:8px;z-index:40;';
   const pill = document.createElement('div');
   pill.className = 'c7-hud__pill';
   const spacer = document.createElement('div');
   spacer.className = 'c7-hud__spacer';
   const toggle = document.createElement('button');
   toggle.className = 'c7 c7-hud__btn';
-  toggle.textContent = '📋';
+  toggle.innerHTML = iconSpan('board', 28);
   toggle.setAttribute('aria-label', 'Town Board');
   hud.append(pill, spacer, toggle);
   document.body.appendChild(hud);
@@ -43,20 +62,25 @@ export function setupBoard(credits: () => number): BoardHandle {
   const sheet = document.createElement('div');
   sheet.className = 'c7 c7-panel c7-panel--hud';
   sheet.id = 'c7-board-sheet';
-  sheet.style.display = 'none';
+  // Floating DNA card: centered, capped width/height, scrolls inside.
+  // Without this the panel is a full-width static block (stretched card).
+  sheet.style.cssText =
+    'position:fixed;left:50%;transform:translateX(-50%);top:76px;z-index:40;' +
+    'width:min(420px,92vw);max-height:66vh;overflow:auto;display:none;';
   document.body.appendChild(sheet);
 
   let open = false;
   let snap: ColonySnapshot | null = null;
 
   const render = (): void => {
-    pill.innerHTML = `<span>🪙</span><span class="c7-num">${credits()}</span>`;
+    pill.innerHTML =
+      iconSpan('credits', 28) + `<span class="c7-num">${credits()}</span>`;
     if (!open) return;
     if (!snap) {
       sheet.innerHTML = `<h2 class="c7-panel__title">Town Board</h2><p class="c7-muted">loading…</p>`;
       return;
     }
-    const bars = SYS_META.map(({ id, name, icon }) => {
+    const bars = `<div style="display:grid;gap:12px;margin:8px 0">` + SYS_META.map(({ id, name, icon }) => {
       const s = snap?.systems[id];
       if (!s) return '';
       const v = Math.round(s.computed);
@@ -65,21 +89,21 @@ export function setupBoard(credits: () => number): BoardHandle {
         s.fault === 'none'
           ? `<span class="c7-chip c7-chip--ok">ok</span>`
           : `<span class="c7-chip c7-chip--${s.fault}">${s.fault}</span>`;
-      return `<div class="c7-sysbar"><div class="c7-sysbar__name"><span>${icon}</span><span>${name}</span></div>${chip}<div class="c7-sysbar__track"><div class="c7-sysbar__fill ${fill}" style="width:${v}%"></div></div><div class="c7-sysbar__value">${v}</div></div>`;
-    }).join('');
+      return `<div class="c7-sysbar"><div class="c7-sysbar__name">${iconSpan(icon, 24)}<span>${name}</span></div>${chip}<div class="c7-sysbar__track"><div class="c7-sysbar__fill ${fill}" style="width:${v}%"></div></div><div class="c7-sysbar__value">${v}</div></div>`;
+    }).join('') + `</div>`;
     const fc = snap.forecast.severity
-      ? `🌩 ${snap.forecast.severity} storm incoming`
-      : '🌤 no storm on the scope';
+      ? `${iconSpan('storm', 24)} ${snap.forecast.severity} storm incoming`
+      : 'calm skies — no storm on the scope';
     const crew = snap.crew
-      ? `🏆 Yesterday: ${snap.crew.username} (${snap.crew.repairs} repairs)`
-      : '🏆 no crew yet — be the first';
+      ? `${iconSpan('star', 24)} Yesterday: ${snap.crew.username} (${snap.crew.repairs} repairs)`
+      : 'no crew yet — be the first';
     const crewTop =
       snap.crewTop.length > 0
-        ? `<div class="c7-result__rows" style="margin:8px 0">` +
+        ? `<div class="c7-result__rows" style="margin:8px 0;color:var(--ink-900)">` +
           snap.crewTop
             .map(
               (r, i) =>
-                `<div class="c7-result__row"><span>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} ${r.username}</span>` +
+                `<div class="c7-result__row"><span>${i === 0 ? iconSpan('star', 22) : `${i + 1}.`} ${r.username}</span>` +
                 `<span class="c7-num">${r.repairs}</span></div>`
             )
             .join('') +

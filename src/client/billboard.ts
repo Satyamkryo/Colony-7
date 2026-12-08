@@ -81,6 +81,12 @@ export function makeNameTag(username: string, isLive: boolean): THREE.Mesh {
     new THREE.PlaneGeometry(8, 2),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true })
   );
+  // The tag is UI, not geometry: it never occludes behind buildings.
+  // renderOrder + depthTest off keep the colonist findable — same reason
+  // the prompt bubble is DOM.
+  tag.material.toneMapped = false;
+  tag.material.depthTest = false;
+  tag.renderOrder = 999;
   return tag;
 }
 
@@ -100,8 +106,15 @@ export function makeAvatarCard(
   const card = new THREE.Mesh(
     geo,
     // Clean cut-out: transparency preserved, hard alpha edge, no glow.
+    // toneMapped off (see tag): keeps the colonist's colors punchy.
     new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5 })
   );
+  card.material.toneMapped = false;
+  // The card itself stays depth-tested: walking behind a tree or wall must
+  // occlude the body correctly, or the colonist reads as climbing assets.
+  // (Only the tag floats above everything — that's how you track them.)
+  card.material.depthTest = true;
+  card.renderOrder = 0;
   card.position.y = 0.2;
   card.rotation.x = TILT_X;
   group.add(card);

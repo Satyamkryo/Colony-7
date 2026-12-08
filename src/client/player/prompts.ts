@@ -41,8 +41,13 @@ export function setupPrompts(
   document.body.appendChild(goBtn);
 
   let current = -1;
+  // One GO per showing: firing disarms until the bubble hides (walk
+  // away) or a different prompt takes over. Button, bubble and keyboard
+  // all share this gate, so spam-clicking can't stack modals.
+  let firedFor = -2;
   const fire = (): void => {
-    if (current < 0) return;
+    if (current < 0 || current === firedFor) return;
+    firedFor = current;
     const p = refs.prompts[current];
     if (p) onAction(p.building);
   };
@@ -64,15 +69,26 @@ export function setupPrompts(
       const p = refs.prompts[i];
       if (!p) continue;
       const d = Math.hypot(playerPos.x - p.x, playerPos.z - p.z);
-      if (d < p.radius && d < bestD) {
-        bestD = d;
-        best = i;
-      }
+      if (d >= p.radius || d >= bestD) continue;
+      // Front-door rule: the player must stand on the prompt's side of
+      // the building (within ~65° of the prompt direction), not behind it.
+      const [bx, bz] = p.building.pos;
+      const dx = p.x - bx;
+      const dz = p.z - bz;
+      const px = playerPos.x - bx;
+      const pz = playerPos.z - bz;
+      const dl = Math.hypot(dx, dz) || 1;
+      const pl = Math.hypot(px, pz) || 1;
+      if ((dx * px + dz * pz) / (dl * pl) < 0.42) continue;
+      bestD = d;
+      best = i;
     }
     current = best;
     if (best < 0) {
       bubble.style.display = 'none';
       goBtn.style.display = 'none';
+      // Card hidden (walked away): re-arm GO for the next approach.
+      firedFor = -2;
       return;
     }
     const p = refs.prompts[best];
@@ -85,8 +101,14 @@ export function setupPrompts(
       bubble.style.display = 'none';
     } else {
       bubble.style.display = 'inline-flex';
-      bubble.style.left = `${((_v.x * 0.5 + 0.5) * window.innerWidth).toFixed(0)}px`;
-      bubble.style.top = `${((-_v.y * 0.5 + 0.5) * window.innerHeight - 12).toFixed(0)}px`;
+      // Phones run narrow viewports: clamp the bubble on-screen so the
+      // name never sits where the camera can't show it.
+      const rawX = (_v.x * 0.5 + 0.5) * window.innerWidth;
+      const rawY = (-_v.y * 0.5 + 0.5) * window.innerHeight - 12;
+      const x = Math.min(Math.max(rawX, 90), window.innerWidth - 90);
+      const y = Math.min(Math.max(rawY, 90), window.innerHeight - 40);
+      bubble.style.left = `${x.toFixed(0)}px`;
+      bubble.style.top = `${y.toFixed(0)}px`;
     }
     goBtn.style.display = 'inline-flex';
   };
