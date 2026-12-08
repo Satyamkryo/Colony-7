@@ -6,7 +6,7 @@
  * with DEV = false no debug UI shows. Server risk routes stay regardless
  * (deleted separately) — this flag is client-side only.
  */
-export const DEV = true;
+export const DEV = false;
 
 export const PLAYER_SPEED = 7;
 export const PLAYER_RADIUS = 0.5;
