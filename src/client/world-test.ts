@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildWorld, reportWorldStats, updateSunFollow } from './world/scene';
+import { buildWorld, reportWorldStats, updateShadowRig } from './world/scene';
 import { attachSky, setForcedPhase, PHASE_DAY, PHASE_NIGHT } from './world/sky';
 import { spawnMover, type Mover } from './world/movers';
 import { ROVER_LOOP, TOWN_RADIUS } from './world/town';
@@ -459,11 +459,11 @@ async function startWorld(
       last = now;
       if (dt > 0) {
         fpsEma += (1 / dt - fpsEma) * 0.05;
-        if (isTouch && !shadowsKilled && refs.sun.castShadow) {
+        if (isTouch && !shadowsKilled && refs.anyShadows()) {
           if (fpsEma < 50) lowFpsTime += dt;
           else lowFpsTime = 0;
           if (lowFpsTime > 3) {
-            refs.sun.castShadow = false;
+            refs.shadowKilled = true;
             shadowsKilled = true;
             setRiskSection('WORLD TEST: town scene', [
               'shadows OFF (mobile fps < 50 for 3 s)',
@@ -500,17 +500,16 @@ async function startWorld(
         dt,
         playing ? move : { x: 0, y: 0 },
         camera,
-        Math.min(1, Math.max(0, refs.sun.intensity / 2.7))
+        Math.min(1, Math.max(0, (refs.sun.intensity + refs.moon.intensity * 2) / 2.7))
       );
       refs.tickDamage(dt);
-      refs.setBlobFallback(!refs.sun.castShadow);
+      refs.setBlobFallback(!refs.anyShadows());
       rover?.update(dt);
       if (playing && !topdown && !topView) updateFollowCamera(camera, p, dt);
-      // Shadow box rides the player (Part A2); skipped in top view
-      // (the 260 m ortho shot doesn't need player tracking).
-      if (playing && !topdown && !topView && refs.sun.castShadow) {
-        updateSunFollow(refs, p);
-      }
+      // Shadow rig rides the player (FIX §1–2); skipped in top view
+      // (the 260 m ortho shot doesn't need player tracking). Runs even
+      // with shadows off so re-enable is seamless.
+      if (playing && !topdown && !topView) updateShadowRig(refs, p);
       if (playing) prompts.update(camera, p);
       requestAnimationFrame(tick);
     };
@@ -571,8 +570,8 @@ async function startWorld(
       });
     }
 
-    reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.sun.castShadow ? 'on' : 'off (mobile fps kill)'} · exposure 0.9`]);
-    setInterval(() => reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.sun.castShadow ? 'on' : 'off (mobile fps kill)'} · exposure 0.9`]), 3000);
+    reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.anyShadows() ? `on (${refs.shadowCaster() ?? '?'})` : 'off (mobile fps kill)'} · exposure 0.9`]);
+    setInterval(() => reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.anyShadows() ? `on (${refs.shadowCaster() ?? '?'})` : 'off (mobile fps kill)'} · exposure 0.9`]), 3000);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     setRiskSection('WORLD TEST: town scene', [

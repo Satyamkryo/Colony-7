@@ -82,13 +82,10 @@ try {
   const audio = setupAudio();
 
   let graphics: GraphicsMode = loadSettings().graphics;
-  // applyGraphics needs the town refs: defined after the town starts.
+  // Shadow rig owns the castShadow flags per frame (sun/moon handover);
+  // the mode just gates: low keeps day sun shadows but never moon shadows.
   const applyGraphics = (): void => {
-    const refs = town.getRefs();
-    if (!refs) return;
-    if (graphics === 'low') refs.sun.castShadow = false;
-    else if (graphics === 'high') refs.sun.castShadow = true;
-    // Auto: leave the default (on) + the mobile FPS fallback in place.
+    town.getRefs()?.setGraphicsMode(graphics);
   };
 
   const settingsUi = setupSettings({

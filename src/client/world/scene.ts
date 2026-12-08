@@ -29,9 +29,29 @@ import { MODEL_SCALE } from './models';
 import { loadModel } from './loader';
 import { applySurfaceDetail, type SurfKind } from './surface-detail';
 import { marsHeight, mulberry32 } from './terrain';
-import { fogState } from './sky';
+import { fogState, selectShadowCaster } from './sky';
 import { setRiskSection } from '../risk-panel';
-import { FOG_FAR, FOG_NEAR, WORLD_CHUNK } from '../config';
+import {
+  FOG_FAR,
+  FOG_NEAR,
+  LAMP_COUNT,
+  LAMP_GLOW,
+  LAMP_POST_H,
+  LAMP_RING_R,
+  MOON_COLOR,
+  MOON_DIR,
+  SHADOW_BOX,
+  SHADOW_DIST,
+  SHADOW_FAR,
+  SHADOW_MAP_DESKTOP,
+  SHADOW_MAP_MOBILE,
+  SHADOW_NEAR,
+  SHADOW_RADIUS_MOON,
+  SHADOW_RADIUS_SUN,
+  WINDOW_GLOW_K,
+  WORLD_CHUNK,
+} from '../config';
+import { windowGlowMats } from './loader';
 
 // Phase 1: hex-dome ground only (spec §§1–5 + §8).
 // No buildings, no greenery. Numbers come from town.ts; colours from §0.
@@ -77,8 +97,20 @@ export interface WorldRefs {
   colliders: { x: number; z: number; r: number }[];
   prompts: { building: Building; x: number; z: number; radius: number; y: number }[];
   sun: THREE.DirectionalLight;
+  /** Night moon: weak cool-blue, its own fixed MOON_DIR, same follow rig. */
+  moon: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   setLampGlow: (v: number) => void;
+  /** Phase-driven sun direction (sky.ts owns it); the rig only applies it. */
+  setSunDir: (x: number, y: number, z: number) => void;
+  /** Graphics mode for the shadow rig (low = no moon shadows, ever). */
+  setGraphicsMode: (mode: 'low' | 'auto' | 'high') => void;
+  /** Mobile fps kill-switch: set true to drop all real shadows (blobs stay). */
+  shadowKilled: boolean;
+  /** True while any light casts (drives the blob-shadow fallback). */
+  anyShadows: () => boolean;
+  /** Which light currently casts ('sun' | 'moon' | null) — debug readout. */
+  shadowCaster: () => 'sun' | 'moon' | null;
   /** Damage look (Monday M3): lawn wilt 0–1 + haze 0–1 (fog tighten). */
   setDamage: (wilt: number, haze: number) => void;
   /** Ease damage visuals toward their targets (~2 s fade). Call per frame. */
@@ -211,19 +243,45 @@ export async function buildWorld(
   sun.position.set(25, 30, 15);
   sun.castShadow = true;
   // Desktop 2048, phones 1024 (Part A2).
-  const shadowRes = window.matchMedia('(pointer: coarse)').matches ? 1024 : 2048;
+  const shadowRes = window.matchMedia('(pointer: coarse)').matches ? SHADOW_MAP_MOBILE : SHADOW_MAP_DESKTOP;
   sun.shadow.mapSize.set(shadowRes, shadowRes);
-  // ±40 m ortho box around the shadow target (the player).
-  sun.shadow.camera.left = -40;
-  sun.shadow.camera.right = 40;
-  sun.shadow.camera.top = 40;
-  sun.shadow.camera.bottom = -40;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 250;
+  // Ortho box rides the player (§FIX): covers the follow-cam frame with
+  // margin for tall casters; near/far tightened to the light distance.
+  sun.shadow.camera.left = -SHADOW_BOX;
+  sun.shadow.camera.right = SHADOW_BOX;
+  sun.shadow.camera.top = SHADOW_BOX;
+  sun.shadow.camera.bottom = -SHADOW_BOX;
+  sun.shadow.camera.near = SHADOW_NEAR;
+  sun.shadow.camera.far = SHADOW_FAR;
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.05;
+  sun.shadow.radius = SHADOW_RADIUS_SUN;
+  // Shadow rig (§FIX): the sky owns the light DIRECTION per phase (smooth,
+  // player-independent); the rig owns position + target. The old code let
+  // the sky slam an ABSOLUTE sun position every frame while the target rode
+  // the player — so the direction (position − target) swung with every step.
+  // Targets must live in the scene or matrixWorld stays identity.
   scene.add(sun);
   scene.add(sun.target);
+
+  // Moon (night): weak cool-blue, fixed MOON_DIR, same follow + texel-snap
+  // rig. Faint soft shadows (low intensity, larger PCF radius). NO point or
+  // spot lights anywhere — night pools come from emissive + glow sprites.
+  const moon = new THREE.DirectionalLight(MOON_COLOR, 0);
+  moon.position.set(MOON_DIR.x, MOON_DIR.y, MOON_DIR.z);
+  moon.castShadow = false;
+  moon.shadow.mapSize.set(shadowRes, shadowRes);
+  moon.shadow.camera.left = -SHADOW_BOX;
+  moon.shadow.camera.right = SHADOW_BOX;
+  moon.shadow.camera.top = SHADOW_BOX;
+  moon.shadow.camera.bottom = -SHADOW_BOX;
+  moon.shadow.camera.near = SHADOW_NEAR;
+  moon.shadow.camera.far = SHADOW_FAR;
+  moon.shadow.bias = -0.0005;
+  moon.shadow.normalBias = 0.05;
+  moon.shadow.radius = SHADOW_RADIUS_MOON;
+  scene.add(moon);
+  scene.add(moon.target);
 
   // Mars exterior (Part C1–C3): displaced terrain, tiled CC0 albedo +
   // normal, shader zones/apron/craters. Inside r = 106 stays exactly flat
@@ -562,12 +620,38 @@ export async function buildWorld(
   }
   const pieceLocs = new Map<Building, Map<number, PieceLoc[]>>();
   const boxes = new Map<string, THREE.Box3>();
+  // Night lamp rig handles (built at the end of buildWorld; null-safe).
+  let lampGlobeMat: THREE.MeshStandardMaterial | null = null;
+  let lampGlowMat: THREE.PointsMaterial | null = null;
   const refs: WorldRefs = {
     colliders: [],
     prompts: [],
     sun,
+    moon,
     hemi,
-    setLampGlow: () => {},
+    setLampGlow: (v: number) => {
+      // Emissive only, never lights: windows + lamp globes glow, glow
+      // sprites fade in. v rides the sky lamps factor (0 day → 1.2 night).
+      const k = Math.max(0, Math.min(1.2, v));
+      for (const m of windowGlowMats) m.emissiveIntensity = k * WINDOW_GLOW_K;
+      if (lampGlobeMat) lampGlobeMat.emissiveIntensity = k;
+      if (lampGlowMat) lampGlowMat.opacity = Math.min(1, k / 1.2) * 0.85;
+    },
+    setSunDir: (x: number, y: number, z: number) => {
+      rigSunDir.set(x, y, z);
+      if (rigSunDir.lengthSq() < 0.001) rigSunDir.set(25, 30, 15);
+      rigSunDir.normalize();
+    },
+    setGraphicsMode: (mode: 'low' | 'auto' | 'high') => {
+      rigGraphics = mode;
+    },
+    shadowKilled: false,
+    anyShadows: () => sun.castShadow || moon.castShadow,
+    shadowCaster: () => {
+      if (sun.castShadow) return 'sun';
+      if (moon.castShadow) return 'moon';
+      return null;
+    },
     setDamage: (wilt, haze) => {
       // Targets only — tickDamage eases toward them (~2 s fade).
       dmgTgt.wilt = Math.min(1, Math.max(0, wilt));
@@ -1216,21 +1300,140 @@ export async function buildWorld(
     scene.add(tracks);
   }
 
+  // Night lamp posts (FIX §5): thin dark posts + warm emissive globes ring
+  // the plaza, plus one additive glow sprite each (a single Points draw).
+  // Emissive + sprites only — NO shadow-casting point or spot lights.
+  {
+    const lampPts: number[] = [];
+    for (let i = 0; i < LAMP_COUNT; i++) {
+      const [lx, lz] = polar(LAMP_RING_R, 22.5 + (i * 360) / LAMP_COUNT);
+      lampPts.push(lx, 0, lz);
+      refs.colliders.push({ x: lx, z: lz, r: 0.3 });
+    }
+    const postGeo = new THREE.CylinderGeometry(0.12, 0.16, LAMP_POST_H, 8);
+    const postMat = new THREE.MeshStandardMaterial({
+      color: 0x2b2f36,
+      roughness: 0.6,
+      metalness: 0.3,
+    });
+    const posts = new THREE.InstancedMesh(postGeo, postMat, LAMP_COUNT);
+    const globeGeo = new THREE.SphereGeometry(0.32, 12, 12);
+    lampGlobeMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4048,
+      roughness: 0.4,
+      metalness: 0.1,
+      emissive: new THREE.Color(LAMP_GLOW),
+      emissiveIntensity: 0,
+    });
+    const globes = new THREE.InstancedMesh(globeGeo, lampGlobeMat, LAMP_COUNT);
+    const lm = new THREE.Matrix4();
+    for (let i = 0; i < LAMP_COUNT; i++) {
+      const x = lampPts[i * 3] ?? 0;
+      const z = lampPts[i * 3 + 2] ?? 0;
+      lm.makeTranslation(x, LAMP_POST_H / 2, z);
+      posts.setMatrixAt(i, lm);
+      lm.makeTranslation(x, LAMP_POST_H + 0.25, z);
+      globes.setMatrixAt(i, lm);
+    }
+    posts.instanceMatrix.needsUpdate = true;
+    globes.instanceMatrix.needsUpdate = true;
+    posts.castShadow = true;
+    // Globes never cast: a glowing globe blocking moonlight looks wrong.
+    globes.castShadow = false;
+    scene.add(posts);
+    scene.add(globes);
+    const gc = document.createElement('canvas');
+    gc.width = gc.height = 64;
+    const g2 = gc.getContext('2d');
+    if (g2) {
+      const grad = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,201,60,1)');
+      grad.addColorStop(0.4, 'rgba(255,201,60,0.45)');
+      grad.addColorStop(1, 'rgba(255,201,60,0)');
+      g2.fillStyle = grad;
+      g2.fillRect(0, 0, 64, 64);
+    }
+    const glowTex = new THREE.CanvasTexture(gc);
+    glowTex.colorSpace = THREE.SRGBColorSpace;
+    const glowGeo = new THREE.BufferGeometry();
+    const gp = new Float32Array(LAMP_COUNT * 3);
+    for (let i = 0; i < LAMP_COUNT; i++) {
+      gp[i * 3] = lampPts[i * 3] ?? 0;
+      gp[i * 3 + 1] = LAMP_POST_H + 0.25;
+      gp[i * 3 + 2] = lampPts[i * 3 + 2] ?? 0;
+    }
+    glowGeo.setAttribute('position', new THREE.BufferAttribute(gp, 3));
+    lampGlowMat = new THREE.PointsMaterial({
+      size: 5,
+      map: glowTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+    });
+    const glowPts = new THREE.Points(glowGeo, lampGlowMat);
+    glowPts.frustumCulled = false;
+    scene.add(glowPts);
+  }
+
   return refs;
 }
 
-const _sunDir = new THREE.Vector3();
+/** Rig state (single town): sky-driven sun direction + graphics mode. */
+const rigSunDir = new THREE.Vector3(25, 30, 15).normalize();
+let rigGraphics: 'low' | 'auto' | 'high' = 'auto';
+const _followT = new THREE.Vector3();
+const _snapV = new THREE.Vector3();
+const _moonDir = new THREE.Vector3(MOON_DIR.x, MOON_DIR.y, MOON_DIR.z).normalize();
 
 /**
- * Shadow box follows the player (Part A2): keep the sky-driven light
- * direction, hang the ortho box (±40 m) on the player. Call every frame.
+ * Park one shadow light on the texel-snapped target (uses the light's REAL
+ * shadow-camera matrices, so the snap matches three's lookAt/up exactly).
+ * updateMatrixWorld is called explicitly after every move.
  */
-export function updateSunFollow(refs: WorldRefs, playerPos: THREE.Vector3): void {
-  _sunDir.copy(refs.sun.position).sub(refs.sun.target.position);
-  if (_sunDir.lengthSq() < 0.001) _sunDir.set(25, 30, 15);
-  _sunDir.normalize();
-  refs.sun.target.position.copy(playerPos);
-  refs.sun.position.copy(playerPos).addScaledVector(_sunDir, 80);
+function placeShadowLight(
+  light: THREE.DirectionalLight,
+  dir: THREE.Vector3,
+  target: THREE.Vector3
+): void {
+  const cam = light.shadow.camera;
+  // First pass on the raw target so the shadow camera matrices are current.
+  light.target.position.copy(target);
+  light.position.copy(target).addScaledVector(dir, SHADOW_DIST);
+  light.updateMatrixWorld();
+  light.target.updateMatrixWorld();
+  light.shadow.updateMatrices(light);
+  cam.updateMatrixWorld();
+  cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  // Quantize the target in shadow-camera space, then map back to world.
+  const texelX = (cam.right - cam.left) / (light.shadow.mapSize.x || 1);
+  const texelY = (cam.top - cam.bottom) / (light.shadow.mapSize.y || 1);
+  _snapV.copy(target).applyMatrix4(cam.matrixWorldInverse);
+  _snapV.x = Math.round(_snapV.x / texelX) * texelX;
+  _snapV.y = Math.round(_snapV.y / texelY) * texelY;
+  _snapV.applyMatrix4(cam.matrixWorld);
+  light.target.position.copy(_snapV);
+  light.position.copy(_snapV).addScaledVector(dir, SHADOW_DIST);
+  light.target.updateMatrixWorld();
+}
+
+/**
+ * Shadow rig (FIX): one ortho box rides the player while the sun direction
+ * comes from the sky phase (never from player position) and the moon uses
+ * fixed MOON_DIR. Both lights park on the snapped target every frame; the
+ * brighter one casts (the dusk/dawn handover crosses while both are dark,
+ * so the direction never visibly jumps). Call every frame while playing.
+ */
+export function updateShadowRig(refs: WorldRefs, playerPos: THREE.Vector3): void {
+  _followT.set(playerPos.x, 0, playerPos.z);
+  placeShadowLight(refs.sun, rigSunDir, _followT);
+  placeShadowLight(refs.moon, _moonDir, _followT);
+  const caster = selectShadowCaster(refs.sun.intensity, refs.moon.intensity);
+  const killed = refs.shadowKilled;
+  refs.sun.castShadow = !killed && caster === 'sun';
+  // Graphics Low: no moon shadows, ever. Day sun shadows stay.
+  refs.moon.castShadow = !killed && caster === 'moon' && rigGraphics !== 'low';
 }
 
 export function reportWorldStats(renderer: THREE.WebGLRenderer, extra: string[] = []): void {

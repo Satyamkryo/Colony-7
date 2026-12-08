@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { phaseName, solPhase, type SolPhaseName } from '../../shared/time';
 import type { WorldRefs } from './scene';
+import { MOON_COLOR, MOON_INTENSITY } from '../config';
 
 // Colony 7 day/night (permanent game code).
 // One shared clock drives sky color, sun (angle, color, intensity),
@@ -16,6 +17,9 @@ interface Key {
   sunColor: number;
   sunI: number;
   sunPos: [number, number, number];
+  /** Moon (night) light: fixed MOON_DIR, fades in only when the sun is ~0. */
+  moonColor: number;
+  moonI: number;
   /** RoomEnvironment wash (Part A1 as tuned: full in day, ~gone at night). */
   env: number;
   /** Fog near/far for this phase — Mars nights close in. */
@@ -37,6 +41,8 @@ const KEYS: Key[] = [
     sunColor: 0xffe3c2,
     sunI: 2.7,
     sunPos: [25, 30, 15],
+    moonColor: MOON_COLOR,
+    moonI: 0,
     env: 0.6,
     fog: [80, 220],
     lamps: 0,
@@ -51,6 +57,8 @@ const KEYS: Key[] = [
     sunColor: 0xffe3c2,
     sunI: 2.7,
     sunPos: [25, 30, 15],
+    moonColor: MOON_COLOR,
+    moonI: 0,
     env: 0.6,
     fog: [80, 220],
     lamps: 0,
@@ -65,10 +73,30 @@ const KEYS: Key[] = [
     sunColor: 0xffb98a,
     sunI: 1.6,
     sunPos: [-40, 10, 12],
+    moonColor: MOON_COLOR,
+    moonI: 0,
     env: 0.25,
     fog: [50, 140],
     lamps: 0.5,
     stars: 0.1,
+  },
+  {
+    // Dusk handover gap: both lights ~dark, so the shadow-caster switch
+    // (sun → moon) has no visible direction jump.
+    t: 0.56,
+    sky: 0x4a3430,
+    hemiSky: 0x5a4a52,
+    hemiGround: 0x3a2a33,
+    hemiI: 0.3,
+    sunColor: 0xffb98a,
+    sunI: 0.05,
+    sunPos: [-40, 10, 12],
+    moonColor: MOON_COLOR,
+    moonI: 0.08,
+    env: 0.12,
+    fog: [42, 125],
+    lamps: 0.9,
+    stars: 0.5,
   },
   {
     t: 0.62,
@@ -77,8 +105,10 @@ const KEYS: Key[] = [
     hemiGround: 0x3a2a4a,
     hemiI: 0.22,
     sunColor: 0x8fa8d8,
-    sunI: 0.45,
+    sunI: 0,
     sunPos: [10, 30, -15],
+    moonColor: MOON_COLOR,
+    moonI: 0.45,
     env: 0.06,
     fog: [35, 110],
     lamps: 1.2,
@@ -91,12 +121,31 @@ const KEYS: Key[] = [
     hemiGround: 0x3a2a4a,
     hemiI: 0.22,
     sunColor: 0x8fa8d8,
-    sunI: 0.45,
+    sunI: 0,
     sunPos: [10, 30, -15],
+    moonColor: MOON_COLOR,
+    moonI: MOON_INTENSITY,
     env: 0.06,
     fog: [35, 110],
     lamps: 1.2,
     stars: 1,
+  },
+  {
+    // Dawn handover gap: mirror of dusk — switch back (moon → sun) in the dark.
+    t: 0.94,
+    sky: 0x4a3430,
+    hemiSky: 0x5a4a52,
+    hemiGround: 0x3a2a33,
+    hemiI: 0.3,
+    sunColor: 0xffb98a,
+    sunI: 0.05,
+    sunPos: [25, 30, 15],
+    moonColor: MOON_COLOR,
+    moonI: 0.08,
+    env: 0.12,
+    fog: [42, 125],
+    lamps: 0.9,
+    stars: 0.5,
   },
   {
     t: 1.0,
@@ -107,6 +156,8 @@ const KEYS: Key[] = [
     sunColor: 0xffe3c2,
     sunI: 2.7,
     sunPos: [25, 30, 15],
+    moonColor: MOON_COLOR,
+    moonI: 0,
     env: 0.6,
     fog: [80, 220],
     lamps: 0,
@@ -133,6 +184,8 @@ function lerpKey(phase: number): Key {
     hemiI: k0.hemiI + (k1.hemiI - k0.hemiI) * f,
     sunColor: _a.setHex(k0.sunColor).lerp(_b.setHex(k1.sunColor), f).getHex(),
     sunI: k0.sunI + (k1.sunI - k0.sunI) * f,
+    moonColor: _a.setHex(k0.moonColor).lerp(_b.setHex(k1.moonColor), f).getHex(),
+    moonI: k0.moonI + (k1.moonI - k0.moonI) * f,
     fog: [
       k0.fog[0] + ((k1.fog[0] ?? k0.fog[0]) - k0.fog[0]) * f,
       k0.fog[1] + ((k1.fog[1] ?? k0.fog[1]) - k0.fog[1]) * f,
@@ -168,6 +221,16 @@ export function setForcedPhase(p: number | null): void {
 /** Fixed sky points shared by the URL override and the debug buttons. */
 export const PHASE_DAY = 0.25;
 export const PHASE_NIGHT = 0.8;
+
+/**
+ * Shadow-caster handover (pure logic, unit-tested): whichever light is
+ * brighter casts. The dusk/dawn gap keys hold both near ~0, so the switch
+ * happens while neither contributes — no visible direction jump. Intensities
+ * cross exactly once per transition, so the choice never flaps.
+ */
+export function selectShadowCaster(sunI: number, moonI: number): 'sun' | 'moon' {
+  return moonI > sunI ? 'moon' : 'sun';
+}
 // The follow camera never shows the horizon, so there is no sky dome or
 // stars: the time-of-day colour drives the background and the fog, which
 // tints the far ground (peach morning, pink day, red sunset, navy night).
@@ -192,7 +255,12 @@ export function attachSky(
     refs.hemi.intensity = k.hemiI;
     refs.sun.color.setHex(k.sunColor);
     refs.sun.intensity = k.sunI;
-    refs.sun.position.set(k.sunPos[0], k.sunPos[1], k.sunPos[2]);
+    refs.moon.color.setHex(k.moonColor);
+    refs.moon.intensity = k.moonI;
+    // The sky owns the light DIRECTION only (per phase, smooth). Positions
+    // belong to the shadow rig (scene.ts): sun.position is never set here,
+    // so following the player can't bend the direction.
+    refs.setSunDir(k.sunPos[0] ?? 25, k.sunPos[1] ?? 30, k.sunPos[2] ?? 15);
     scene.environmentIntensity = k.env;
     refs.setLampGlow(k.lamps);
     return phaseName(phase);

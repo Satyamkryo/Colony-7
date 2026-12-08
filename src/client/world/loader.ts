@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { WINDOW_GLOW } from '../config';
 
 // Phase 2 step 2: cached glTF loader. Same model file is fetched once and
 // cloned per placement. §8.1: every loaded MeshStandardMaterial gets
@@ -52,6 +53,17 @@ const _rc = new THREE.Color();
 const _hsl = { h: 0, s: 0, l: 0 };
 const _foliageMix = new THREE.Color();
 
+/**
+ * Glass/window materials (interior light at night). Materials are shared —
+ * loadModel clones meshes but not materials — so one registry entry covers
+ * every placement and scene.ts setLampGlow updates them all in one pass.
+ */
+export const windowGlowMats: THREE.MeshStandardMaterial[] = [];
+
+function trackWindowGlow(mat: THREE.MeshStandardMaterial): void {
+  if (!windowGlowMats.includes(mat)) windowGlowMats.push(mat);
+}
+
 /** Deterministic 0–1 hash for foliage variation (per model + mesh). */
 function hash01(s: string): number {
   let h = 2166136261;
@@ -86,6 +98,10 @@ function recolorMaterial(
       mat.opacity = 0.4;
       mat.transparent = true;
       mat.depthWrite = false;
+      // Night interior light (scene.ts setLampGlow drives emissive).
+      mat.emissive = new THREE.Color(WINDOW_GLOW);
+      mat.emissiveIntensity = 0;
+      trackWindowGlow(mat);
     } else {
       if (/metal/.test(mat.name.toLowerCase())) {
         mat.color.copy(BARE_METAL);
@@ -107,6 +123,9 @@ function recolorMaterial(
     mat.opacity = 0.7;
     mat.transparent = true;
     mat.depthWrite = false;
+    mat.emissive = new THREE.Color(WINDOW_GLOW);
+    mat.emissiveIntensity = 0;
+    trackWindowGlow(mat);
     return;
   }
   // Solar panels: cells + frame share ONE dark texture, so they
@@ -227,6 +246,9 @@ function recolorMaterial(
       mat.transparent = true;
       mat.depthWrite = false;
     }
+    mat.emissive = new THREE.Color(WINDOW_GLOW);
+    mat.emissiveIntensity = 0;
+    trackWindowGlow(mat);
     return;
   }
   if (/solar|panel/.test(name)) {
