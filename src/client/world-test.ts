@@ -69,8 +69,8 @@ export interface TownHandle {
   getPlayerPos: () => THREE.Vector3 | null;
   /** Dive handoff: park the camera over the dome (fog off). */
   enterTopView: () => void;
-  /** Slow drift while the top view holds (absolute seconds). */
-  driftTop: (time: number) => void;
+  /** Slow drift while the top view holds; returns the look target. */
+  driftTop: (time: number) => THREE.Vector3;
   /** Restore fog + ranges when leaving the top view (no snap). */
   exitTopView: () => void;
 }
@@ -87,11 +87,11 @@ export function startTown(
   let playerPosOut: THREE.Vector3 | null = null;
   const topFns: {
     enter: () => void;
-    drift: (t: number) => void;
+    drift: (t: number) => THREE.Vector3;
     exit: () => void;
   } = {
     enter: () => {},
-    drift: (_t) => {},
+    drift: (_t) => new THREE.Vector3(0, 0, 0),
     exit: () => {},
   };
   const ready = startWorld(scene, renderer, camera, deps, (fn) => {
@@ -126,7 +126,7 @@ async function startWorld(
     refs: Awaited<ReturnType<typeof buildWorld>>;
     playerPos: THREE.Vector3;
     enterTopView: () => void;
-    driftTop: (t: number) => void;
+    driftTop: (t: number) => THREE.Vector3;
     exitTopView: () => void;
   }) => void
 ): Promise<void> {
@@ -388,8 +388,12 @@ async function startWorld(
         : `cam: follow zoom=${getZoom().toFixed(2)} far=${camera.far.toFixed(0)} fog=${scene.fog ? 'on' : 'off'}`;
     const audio = deps.audio;
     const vela = setupVela();
+    // No bubble on the title screen or during the dive: everything queues
+    // and the first message shows only after the HUD has faded in.
+    vela.setHeld(true);
     // Vela's greeting / return report waits for the HUD fade-in, never the dive.
     const greet = (): void => {
+      vela.setHeld(false);
       vela.say(
         velaGreeting(initStreak === 0 && initReport.length === 0, initReport.length)
       );
@@ -517,6 +521,7 @@ async function startWorld(
         topViewState.x = 10 * Math.sin(time * 0.15);
         topViewState.z = 10 * Math.cos(time * 0.13);
         applyTopView();
+        return new THREE.Vector3(topViewState.x, 0, topViewState.z);
       },
       exitTopView: () => {
         const bg = scene.background;

@@ -95,14 +95,31 @@ const { handle: title, onStart } = setupTitle(renderer, {
 });
 
 let townReady = false;
+let marsReady = false;
+const maybeEnableStart = (): void => {
+  if (!townReady || !marsReady) return;
+  // Warm the town's shaders now so the dive swap shows no blank frame.
+  renderer.compile(townScene, townCamera);
+  title.setLoading(1, true);
+  applyGraphics();
+};
 const town = startTown(townScene, renderer, townCamera, {
   audio,
-  onProgress: (p) => title.setLoading(p, townReady),
+  onProgress: (p) => title.setLoading(p, townReady && marsReady),
 });
 void town.ready.then(() => {
   townReady = true;
-  title.setLoading(1, true);
-  applyGraphics();
+  maybeEnableStart();
+});
+void title.whenMars.then(() => {
+  marsReady = true;
+  // Fade the instant boot loader into the title scene.
+  document.getElementById('boot-loader')?.classList.add('c7-boot--hidden');
+  window.setTimeout(
+    () => document.getElementById('boot-loader')?.remove(),
+    500
+  );
+  maybeEnableStart();
 });
 
 let state: 'title' | 'diving' | 'playing' = 'title';

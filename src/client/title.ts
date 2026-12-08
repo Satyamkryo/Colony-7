@@ -21,6 +21,8 @@ export interface TitleHandle {
   getCamera: () => THREE.PerspectiveCamera;
   setSpin: (v: boolean) => void;
   setStarFade: (a: number) => void;
+  /** Resolves when the Mars globe is loaded (or failed — never hangs). */
+  whenMars: Promise<void>;
 }
 
 const STAR_COUNT = 1500;
@@ -90,30 +92,87 @@ export function setupTitle(
   camera.lookAt(0, 0, 0);
 
   const warm = new THREE.DirectionalLight(0xffe3c2, 2.2);
-  warm.position.set(5, 3, 6);
+  warm.position.set(-5, 3, 6); // upper left: visible day/night terminator
   scene.add(warm);
-  scene.add(new THREE.AmbientLight(0x8a9bb5, 0.6));
+  scene.add(new THREE.AmbientLight(0x8a9bb5, 0.25));
 
   const stars = makeStars();
   scene.add(stars);
 
   let mars: THREE.Group | null = null;
-  void loadModel('models/mars/mars.glb').then((group) => {
-    // Fit the globe to r ≈ 1.6 regardless of source units.
-    group.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(group);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const longest = Math.max(size.x, size.y, size.z) || 1;
-    const s = 3.2 / longest;
-    group.scale.setScalar(s);
-    const center = new THREE.Vector3();
-    box.getCenter(center);
-    group.position.sub(center.multiplyScalar(s));
-    group.position.y += 0.2;
-    mars = group;
-    scene.add(group);
+  let resolveMars: () => void = () => {};
+  const whenMars = new Promise<void>((resolve) => {
+    resolveMars = resolve;
   });
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  void loadModel('models/mars/mars.glb').then(
+    (group) => {
+      // Fit the globe to r ≈ 1.6 regardless of source units.
+      group.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(group);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const longest = Math.max(size.x, size.y, size.z) || 1;
+      const s = 3.2 / longest;
+      group.scale.setScalar(s);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      group.position.sub(center.multiplyScalar(s));
+      group.position.y += 0.2;
+      // Texture discipline: sRGB colour, full anisotropy, mipmaps on.
+      group.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mm of mats) {
+            const std = mm as THREE.MeshStandardMaterial;
+            if (std.map) {
+              std.map.colorSpace = THREE.SRGBColorSpace;
+              std.map.anisotropy = maxAniso;
+              std.map.generateMipmaps = true;
+              std.map.needsUpdate = true;
+            }
+          }
+        }
+      });
+      // Thin atmosphere rim: slightly larger back-side shell, additive
+      // orange-pink fresnel so the limb glows against the dark.
+      const rim = new THREE.Mesh(
+        new THREE.SphereGeometry(1.66, 48, 48),
+        new THREE.ShaderMaterial({
+          uniforms: {},
+          vertexShader: `
+            varying vec3 vN;
+            varying vec3 vV;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              vN = normalize(normalMatrix * normal);
+              vV = normalize(-mv.xyz);
+              gl_Position = projectionMatrix * mv;
+            }`,
+          fragmentShader: `
+            varying vec3 vN;
+            varying vec3 vV;
+            void main() {
+              float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.5);
+              gl_FragColor = vec4(1.0, 0.55, 0.35, rim * 0.85);
+            }`,
+          side: THREE.BackSide,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      rim.position.copy(group.position);
+      scene.add(rim);
+      mars = group;
+      scene.add(group);
+      resolveMars();
+    },
+    () => {
+      // Mars failed: title still works (stars only), never hang Start.
+      resolveMars();
+    }
+  );
 
   // DOM overlay (design system; hidden with the title, not the HUD gate).
   const root = document.createElement('div');
@@ -121,9 +180,9 @@ export function setupTitle(
   root.innerHTML =
     `<img class="c7-title__wordmark" src="/logo/colony7-wordmark-600.png" alt="Colony 7">` +
     `<div class="c7-title__row">` +
-    `<button type="button" class="c7 c7-hud__btn c7-title__round" data-act="guide" aria-label="Guide">?</button>` +
+    `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="guide" aria-label="Guide">?</button>` +
     `<button type="button" class="c7 c7-btn c7-title__start" data-act="start" disabled>Loading colony… 0%</button>` +
-    `<button type="button" class="c7 c7-hud__btn c7-title__round" data-act="settings" aria-label="Settings">⚙︎</button>` +
+    `<button type="button" class="c7 c7-btn c7-btn--cream c7-title__round" data-act="settings" aria-label="Settings">⚙︎</button>` +
     `</div>`;
   document.body.appendChild(root);
 
@@ -161,7 +220,7 @@ export function setupTitle(
     },
     hide: () => {
       root.classList.add('c7-title--hidden');
-      window.setTimeout(() => root.remove(), 600);
+      window.setTimeout(() => root.remove(), 400);
     },
     getCamera: () => camera,
     setSpin: (v) => {
@@ -187,6 +246,7 @@ export function setupTitle(
         }
       });
     },
+    whenMars,
   };
 
   window.addEventListener('resize', () => {

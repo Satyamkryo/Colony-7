@@ -19,6 +19,8 @@ const PORTRAIT =
 
 export interface VelaApi {
   say: (text: string, ms?: number) => void;
+  /** Hold messages (title/dive): queued, shown on release, one at a time. */
+  setHeld: (v: boolean) => void;
 }
 
 export function setupVela(): VelaApi {
@@ -38,6 +40,7 @@ export function setupVela(): VelaApi {
 
   const queue: { text: string; ms: number }[] = [];
   let showing = false;
+  let held = false;
   const next = (): void => {
     const item = queue.shift();
     if (!item) {
@@ -53,7 +56,11 @@ export function setupVela(): VelaApi {
   return {
     say: (t, ms = 4200) => {
       queue.push({ text: t, ms });
-      if (!showing) next();
+      if (!showing && !held) next();
+    },
+    setHeld: (v) => {
+      held = v;
+      if (!held && !showing && queue.length > 0) next();
     },
   };
 }

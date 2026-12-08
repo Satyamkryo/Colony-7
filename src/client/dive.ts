@@ -1,8 +1,9 @@
 // Colony 7 intro dive (permanent game code): one continuous eased camera
-// sequence from the title Mars to the follow camera. Push-in (1.2 s) →
-// atmosphere flash (0.35 s, swap at the peak) → top view (0.6 s, drift) →
-// glide (1.6 s, smootherstep) to the exact follow pose. Any tap/click/key
-// skips to the end with a short fade. Short mode skips the push-in + flash.
+// sequence from the title Mars to the follow camera, driven by a SINGLE
+// elapsed-time value — no racing timers. Full: push-in (1.2 s) → flash
+// (0.35 s, swap at the peak) → top view (0.6 s, drift) → glide (1.6 s,
+// smootherstep) to the exact follow pose. Short: quick fade (0.4 s) → top →
+// glide. Any tap/click/key skips to the end with a short fade.
 import * as THREE from 'three';
 import { CAM_FOV, CAM_OFFSET } from './config';
 import { CAM_TARGET_CLAMP_R } from './world/town';
@@ -64,6 +65,8 @@ function followPose(playerPos: THREE.Vector3): {
   };
 }
 
+type Phase = 'push' | 'flash' | 'fade' | 'top' | 'glide' | 'done';
+
 export function startDive(deps: DiveDeps): DiveHandle {
   const { renderer, title, townScene, townCamera, town, mode } = deps;
   townCamera.fov = CAM_FOV;
@@ -74,26 +77,43 @@ export function startDive(deps: DiveDeps): DiveHandle {
   flash.style.opacity = '0';
   document.body.appendChild(flash);
 
-  type Phase = 'push' | 'flash' | 'fade' | 'top' | 'glide' | 'done';
-  let phase: Phase = mode === 'full' ? 'push' : 'fade';
-  let t = 0;
+  // Phase boundaries on ONE elapsed clock (seconds since dive start).
+  const T_PUSH_END = mode === 'full' ? PUSH_IN : 0;
+  const T_POST_END = T_PUSH_END + (mode === 'full' ? FLASH : FADE);
+  const T_TOP_END = T_POST_END + TOP_HOLD;
+  const T_GLIDE_END = T_TOP_END + GLIDE;
+
+  let elapsed = 0;
   let finished = false;
+  let swapped = false;
+  let glideBegun = false;
+  let loggedPhase: Phase | '' = '';
 
   const titleCam = title.getCamera();
   title.setSpin(false);
+  // Title UI clears in the first beat of the dive (spec: first 0.3 s).
+  title.hide();
 
-  // Glide endpoints, captured at glide start.
   let glideFrom = { pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
   let glideTo = { pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
+  let driftTgt = new THREE.Vector3(0, 0, 0);
 
   const setFlash = (a: number): void => {
     flash.style.transition = 'none';
-    flash.style.opacity = String(a);
+    flash.style.opacity = String(Math.min(1, Math.max(0, a)));
   };
 
-  let swapped = false;
+  const log = (phase: Phase): void => {
+    if (loggedPhase !== phase) {
+      loggedPhase = phase;
+      console.info(
+        `c7:dive ${phase} at ${(elapsed * 1000).toFixed(0)} ms (mode ${mode})`
+      );
+    }
+  };
 
   const doSwap = (): void => {
+    swapped = true;
     title.hide();
     title.dispose();
     town.enterTopView();
@@ -103,17 +123,15 @@ export function startDive(deps: DiveDeps): DiveHandle {
     town.exitTopView();
     glideFrom = {
       pos: townCamera.position.clone(),
-      tgt: new THREE.Vector3(0, 0, 0),
+      tgt: driftTgt.clone(),
     };
-    const pp = town.getPlayerPos() ?? new THREE.Vector3();
-    glideTo = followPose(pp);
+    glideTo = followPose(town.getPlayerPos() ?? new THREE.Vector3());
   };
 
   const finish = (): void => {
     if (finished) return;
     finished = true;
-    const pp = town.getPlayerPos() ?? new THREE.Vector3();
-    const end = followPose(pp);
+    const end = followPose(town.getPlayerPos() ?? new THREE.Vector3());
     townCamera.position.copy(end.pos);
     townCamera.lookAt(end.tgt);
     townCamera.fov = CAM_FOV;
@@ -122,15 +140,11 @@ export function startDive(deps: DiveDeps): DiveHandle {
   };
 
   const skip = (): void => {
-    if (finished || phase === 'done') return;
-    phase = 'done';
-    // Cover the cut, then land exactly on the follow pose.
+    if (finished) return;
+    // Cover the cut, land exactly on the follow pose after a short fade.
     flash.style.transition = `opacity ${SKIP_FADE}ms ease`;
     flash.style.opacity = '1';
-    if (!swapped) {
-      swapped = true;
-      doSwap();
-    }
+    if (!swapped) doSwap();
     town.exitTopView();
     window.setTimeout(() => {
       flash.style.opacity = '0';
@@ -146,79 +160,69 @@ export function startDive(deps: DiveDeps): DiveHandle {
     window.addEventListener('pointerdown', onPtr);
   }, 0);
 
+  const phaseAt = (t: number): Phase => {
+    if (t < T_PUSH_END) return 'push';
+    if (t < T_POST_END) return mode === 'full' ? 'flash' : 'fade';
+    if (t < T_TOP_END) return 'top';
+    if (t < T_GLIDE_END) return 'glide';
+    return 'done';
+  };
+
   const update = (dt: number, time: number): void => {
-    if (finished || phase === 'done') {
+    if (finished) {
       renderer.render(townScene, townCamera);
       return;
     }
-    t += dt;
+    elapsed += dt;
+    const phase = phaseAt(elapsed);
+    log(phase);
+
     if (phase === 'push') {
-      const k = Math.min(1, t / PUSH_IN);
+      const k = Math.min(1, elapsed / PUSH_IN);
       const e = k * k * k; // ease-in: accelerating toward Mars
       titleCam.position.lerpVectors(PUSH_FROM, PUSH_TO, e);
       titleCam.lookAt(MARS_CENTER);
       title.setStarFade(1 - 0.85 * k);
       title.render(dt, time);
-      if (k >= 1) {
-        phase = 'flash';
-        t = 0;
-      }
       return;
     }
-    if (phase === 'flash') {
-      const k = Math.min(1, t / FLASH);
-      // In for the first half, out for the second; swap at the peak.
+    if (phase === 'flash' || phase === 'fade') {
+      const dur = mode === 'full' ? FLASH : FADE;
+      const local = elapsed - T_PUSH_END;
+      const k = Math.min(1, local / dur);
+      // Triangular pulse, opaque for a single frame at the peak.
       setFlash(k < 0.5 ? k * 2 : (1 - k) * 2);
-      title.render(dt, time);
-      if (k >= 0.5 && !swapped) {
-        // Swap exactly once, at the opaque peak.
-        swapped = true;
+      if (!swapped && k >= 0.5) {
+        // Swap exactly once, at the opaque peak — and render the town from
+        // here on, so its first frames compile behind the overlay.
         doSwap();
       }
-      if (k >= 1) {
-        phase = 'top';
-        t = 0;
-        setFlash(0);
-      }
-      return;
-    }
-    if (phase === 'fade') {
-      // Short mode: quick crossfade from the title straight to the top view.
-      const k = Math.min(1, t / FADE);
-      setFlash(k < 0.5 ? k * 2 : (1 - k) * 2);
-      title.render(dt, time);
-      if (k >= 0.5 && !swapped) {
-        swapped = true;
-        doSwap();
-      }
-      if (k >= 1) {
-        phase = 'top';
-        t = 0;
-        setFlash(0);
-      }
+      if (!swapped) title.render(dt, time);
+      else renderer.render(townScene, townCamera);
+      if (k >= 1) setFlash(0);
       return;
     }
     if (phase === 'top') {
-      town.driftTop(time);
+      driftTgt = town.driftTop(time);
       renderer.render(townScene, townCamera);
-      if (t >= TOP_HOLD) {
-        phase = 'glide';
-        t = 0;
-        beginGlide();
-      }
       return;
     }
-    // Glide: smootherstep from the top pose to the exact follow pose.
-    const k = Math.min(1, t / GLIDE);
-    const e = smootherstep(k);
-    townCamera.position.lerpVectors(glideFrom.pos, glideTo.pos, e);
-    _tgt.lerpVectors(glideFrom.tgt, glideTo.tgt, e);
-    townCamera.lookAt(_tgt);
-    renderer.render(townScene, townCamera);
-    if (k >= 1) {
-      phase = 'done';
-      finish();
+    if (phase === 'glide') {
+      if (!glideBegun) {
+        glideBegun = true;
+        beginGlide();
+      }
+      const k = Math.min(1, (elapsed - T_TOP_END) / GLIDE);
+      const e = smootherstep(k);
+      townCamera.position.lerpVectors(glideFrom.pos, glideTo.pos, e);
+      _tgt.lerpVectors(glideFrom.tgt, glideTo.tgt, e);
+      townCamera.lookAt(_tgt);
+      renderer.render(townScene, townCamera);
+      if (k >= 1) finish();
+      return;
     }
+    renderer.render(townScene, townCamera);
+    finish();
   };
 
   return {

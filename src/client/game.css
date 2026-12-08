@@ -202,10 +202,11 @@ body.playing .c7-btn--round {
   padding: calc(var(--space-5) + env(safe-area-inset-top, 0px)) var(--space-4)
     calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.3s ease;
 }
 .c7-title--hidden {
   opacity: 0;
+  transition: opacity 0.3s ease;
 }
 .c7-title__wordmark {
   width: min(68vw, 320px);

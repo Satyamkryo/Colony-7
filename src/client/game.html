@@ -10,10 +10,57 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="full-screen" content="yes" />
     <meta name="x5-fullscreen" content="true" />
-    <meta name="360-fullscreen" content="true" />
+    <meta name="360fullscreen" content="true" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <style>
+      /* Instant boot state: visible before any JS or CSS file arrives. */
+      #boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: #0c1626;
+        transition: opacity 0.4s ease;
+      }
+      #boot-loader.c7-boot--hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #boot-loader img {
+        width: min(64vw, 300px);
+        height: auto;
+        display: block;
+      }
+      #boot-loader p {
+        margin: 0;
+        color: #a9b6d3;
+        font: 600 15px/20px system-ui, sans-serif;
+        animation: c7-boot-pulse 1.2s ease-in-out infinite alternate;
+      }
+      @keyframes c7-boot-pulse {
+        from {
+          opacity: 0.45;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-loader p {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot-loader" role="status" aria-label="Loading Colony 7">
+      <img src="/logo/colony7-wordmark-600.png" alt="Colony 7" />
+      <p>Loading…</p>
+    </div>
     <canvas id="bg"></canvas>
     <script type="module" src="game.ts" defer></script>
   </body>

@@ -72,7 +72,9 @@ export async function spawnPlayer(
   // Card art is built 7 units tall; scale the whole card + tag to real size.
   inner.scale.setScalar(AVATAR_HEIGHT / CARD_ART_HEIGHT);
   group.add(inner);
-  group.position.set(0, 0, 10);
+  // Spawn on open plaza ground, a few metres south of the tower door
+  // (door face z ≈ 10.6, collider r 10.5): open ground, facing the camera.
+  group.position.set(0, 0, 16);
   scene.add(group);
 
   const cardMesh = inner.children[0] as THREE.Mesh;
