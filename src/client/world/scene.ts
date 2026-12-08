@@ -182,7 +182,8 @@ function flatMesh(
 
 export async function buildWorld(
   scene: THREE.Scene,
-  renderer: THREE.WebGLRenderer
+  renderer: THREE.WebGLRenderer,
+  onProgress?: (done: number, total: number) => void
 ): Promise<WorldRefs> {
   setRiskSection(SECTION, ['loading ground…']);
   scene.clear();
@@ -682,12 +683,16 @@ export async function buildWorld(
   // Every unique model loads up front, in parallel. Awaiting one model per
   // chunk inside the loop below made startup pay N sequential fetch+parse
   // round trips; this pays roughly one fetch window plus total parse.
+  // onProgress reports preload 0→1 for the title screen (the bulk of load).
   const uniqueKeys = [...new Set([...placements.values()].map((p) => p.key))];
+  let loadedCount = 0;
   const loaded = await Promise.all(
     uniqueKeys.map(async (key) => {
       const group = await loadModel(key);
       group.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(group);
+      loadedCount++;
+      onProgress?.(loadedCount, uniqueKeys.length);
       return [key, { group, box }] as const;
     })
   );

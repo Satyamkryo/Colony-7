@@ -13,13 +13,19 @@ const STICK_RADIUS = 52;
 export interface Controls {
   /** Current move input, length <= 1. */
   move: MoveVec;
+  /** Master input gate: false while the title screen / dive owns the screen. */
+  enabled: boolean;
   dispose: () => void;
 }
 
 import { getZoom, setZoom } from './camera';
 
 export function setupControls(canvas: HTMLCanvasElement): Controls {
-  const state: Controls = { move: { x: 0, y: 0 }, dispose: () => {} };
+  const state: Controls = {
+    move: { x: 0, y: 0 },
+    enabled: true,
+    dispose: () => {},
+  };
   const stick: MoveVec = { x: 0, y: 0 };
   const keys = { up: false, down: false, left: false, right: false };
   const disposers: (() => void)[] = [];
@@ -182,6 +188,12 @@ export function setupControls(canvas: HTMLCanvasElement): Controls {
   };
 
   const update = (): void => {
+    if (!state.enabled) {
+      state.move.x = 0;
+      state.move.y = 0;
+      requestAnimationFrame(update);
+      return;
+    }
     let x = stick.x;
     let y = stick.y;
     if (keys.left) x -= 1;

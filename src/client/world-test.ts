@@ -10,7 +10,7 @@ import { adjustZoom, getZoom, snapFollowCamera, updateFollowCamera } from './pla
 import { setupPrompts } from './player/prompts';
 import { setupJobs } from './jobs/jobs';
 import { setupDamage } from './world/damage';
-import { setupAudio } from './audio/audio';
+import type { AudioApi } from './audio/audio';
 import { setupVela } from './vela/vela';
 import { openDeck } from './vela/deck';
 import {
@@ -49,26 +49,66 @@ function serverLines(snap: ColonySnapshot): string[] {
 // (async image loads) must not add themselves to the world.
 export let worldActive = false;
 
+export interface TownDeps {
+  /** Shared audio (set up at title boot so Start unlocks it). */
+  audio: AudioApi;
+  /** Title-screen progress 0→1 (init fetch + model preload). */
+  onProgress: (p01: number) => void;
+}
+
+export interface TownHandle {
+  /** Resolves when the town + player are ready to play. */
+  ready: Promise<void>;
+  /** Player input + follow camera: false on title/dive, true in play. */
+  setPlaying: (v: boolean) => void;
+  /** Vela's greeting / return report — call after the HUD fades in. */
+  greet: () => void;
+  /** Live refs (colliders, prompts, sun) for settings + dive. */
+  getRefs: () => Awaited<ReturnType<typeof buildWorld>> | null;
+  /** Player position for the dive glide target. */
+  getPlayerPos: () => THREE.Vector3 | null;
+}
+
 export function startTown(
   scene: THREE.Scene,
   renderer: THREE.WebGLRenderer,
-  camera: THREE.PerspectiveCamera
-): void {
-  if (DEV) document.getElementById('risk-perf-btn')?.remove();
-  void startWorld(scene, renderer, camera);
+  camera: THREE.PerspectiveCamera,
+  deps: TownDeps
+): TownHandle {
+  let setPlayingFn: (v: boolean) => void = () => {};
+  let greetFn: () => void = () => {};
+  let refsOut: Awaited<ReturnType<typeof buildWorld>> | null = null;
+  let playerPosOut: THREE.Vector3 | null = null;
+  const ready = startWorld(scene, renderer, camera, deps, (fn) => {
+    setPlayingFn = fn.setPlaying;
+    greetFn = fn.greet;
+    refsOut = fn.refs;
+    playerPosOut = fn.playerPos;
+  });
+  return {
+    ready,
+    setPlaying: (v) => setPlayingFn(v),
+    greet: () => greetFn(),
+    getRefs: () => refsOut,
+    getPlayerPos: () => playerPosOut,
+  };
 }
 
 async function startWorld(
   scene: THREE.Scene,
   renderer: THREE.WebGLRenderer,
-  camera: THREE.PerspectiveCamera
+  camera: THREE.PerspectiveCamera,
+  deps: TownDeps,
+  onBoot: (handles: {
+    setPlaying: (v: boolean) => void;
+    greet: () => void;
+    refs: Awaited<ReturnType<typeof buildWorld>>;
+    playerPos: THREE.Vector3;
+  }) => void
 ): Promise<void> {
   try {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio ?? 1, 1.5));
     worldActive = true;
-    // Template DOM overlay (title, counter, footer) belongs to the planet
-    // demo; it would cover the town and its links would steal touches.
-    document.querySelector('.overlay')?.remove();
     // Server backbone: identity, server-time delta, first colony snapshot.
     let serverDelta = 0;
     let playerName = 'stranger';
@@ -79,6 +119,11 @@ async function startWorld(
     // Startup overlap: the world build (model fetch+parse) and the server
     // round trip run concurrently instead of back-to-back.
     const t0 = performance.now();
+    let buildFrac = 0;
+    let initDone = false;
+    const report = (): void => {
+      deps.onProgress(Math.min(1, 0.05 + 0.9 * buildFrac + (initDone ? 0.05 : 0)));
+    };
     let refs: Awaited<ReturnType<typeof buildWorld>>;
     {
       const initPromise = (async (): Promise<void> => {
@@ -106,9 +151,18 @@ async function startWorld(
           throw new Error(`HTTP error! status: ${res.status}`);
         } catch {
           setRiskSection('WORLD TEST: server', ['init fetch failed (offline mode)']);
+        } finally {
+          initDone = true;
+          report();
         }
       })();
-      const [r] = await Promise.all([buildWorld(scene, renderer), initPromise]);
+      const [r] = await Promise.all([
+        buildWorld(scene, renderer, (done, total) => {
+          buildFrac = total > 0 ? done / total : 1;
+          report();
+        }),
+        initPromise,
+      ]);
       refs = r;
     }
     const loadMs = Math.round(performance.now() - t0);
@@ -184,6 +238,9 @@ async function startWorld(
       snapFollowCamera(camera, player.group.position);
     }
     const controls = setupControls(renderer.domElement);
+    // Input stays off until the game enters play (after title/dive).
+    controls.enabled = false;
+    let playing = false;
     // In the top view the zoom inputs below drive the debug height instead
     // of follow zoom (branch lives in each listener via topping()).
     // Desktop zoom: +/- keys and mouse wheel (touch uses pinch). In the top
@@ -305,11 +362,14 @@ async function startWorld(
       topping()
         ? `cam: top H=${topViewState.h.toFixed(0)} @[${topViewState.x.toFixed(0)},${topViewState.z.toFixed(0)}] far=${camera.far.toFixed(0)} near=${camera.near} fog=${scene.fog ? 'on' : 'off'}`
         : `cam: follow zoom=${getZoom().toFixed(2)} far=${camera.far.toFixed(0)} fog=${scene.fog ? 'on' : 'off'}`;
-    const audio = setupAudio();
+    const audio = deps.audio;
     const vela = setupVela();
-    vela.say(
-      velaGreeting(initStreak === 0 && initReport.length === 0, initReport.length)
-    );
+    // Vela's greeting / return report waits for the HUD fade-in, never the dive.
+    const greet = (): void => {
+      vela.say(
+        velaGreeting(initStreak === 0 && initReport.length === 0, initReport.length)
+      );
+    };
     // Fault + storm alerts (M4): announce onsets only, never repeats.
     const lastFaults = { power: 'none', oxygen: 'none', life: 'none', network: 'none' };
     let lastStorm: string | null = null;
@@ -373,41 +433,57 @@ async function startWorld(
       lastPhase = clockLine();
       const { move } = controls;
       const p = player.group.position;
-      p.x += move.x * PLAYER_SPEED * dt;
-      p.z += move.y * PLAYER_SPEED * dt;
-      // Walkable area is a circle around the plaza.
-      const fromCentre = Math.hypot(p.x, p.z);
-      if (fromCentre > TOWN_RADIUS) {
-        p.x = (p.x / fromCentre) * TOWN_RADIUS;
-        p.z = (p.z / fromCentre) * TOWN_RADIUS;
-      }
-      for (const c of refs.colliders) {
-        const dx = p.x - c.x;
-        const dz = p.z - c.z;
-        const d = Math.hypot(dx, dz);
-        const min = c.r + PLAYER_RADIUS;
-        if (d < min && d > 0.0001) {
-          p.x = c.x + (dx / d) * min;
-          p.z = c.z + (dz / d) * min;
+      // Before play (title/dive) the player stands still and the follow
+      // camera stays parked: the game drives the camera until handoff.
+      if (playing) {
+        p.x += move.x * PLAYER_SPEED * dt;
+        p.z += move.y * PLAYER_SPEED * dt;
+        // Walkable area is a circle around the plaza.
+        const fromCentre = Math.hypot(p.x, p.z);
+        if (fromCentre > TOWN_RADIUS) {
+          p.x = (p.x / fromCentre) * TOWN_RADIUS;
+          p.z = (p.z / fromCentre) * TOWN_RADIUS;
+        }
+        for (const c of refs.colliders) {
+          const dx = p.x - c.x;
+          const dz = p.z - c.z;
+          const d = Math.hypot(dx, dz);
+          const min = c.r + PLAYER_RADIUS;
+          if (d < min && d > 0.0001) {
+            p.x = c.x + (dx / d) * min;
+            p.z = c.z + (dz / d) * min;
+          }
         }
       }
       player.update(
         dt,
-        move,
+        playing ? move : { x: 0, y: 0 },
         camera,
         Math.min(1, Math.max(0, refs.sun.intensity / 2.7))
       );
       refs.tickDamage(dt);
       refs.setBlobFallback(!refs.sun.castShadow);
       rover?.update(dt);
-      if (!topdown && !topView) updateFollowCamera(camera, p, dt);
+      if (playing && !topdown && !topView) updateFollowCamera(camera, p, dt);
       // Shadow box rides the player (Part A2); skipped in top view
       // (the 260 m ortho shot doesn't need player tracking).
-      if (!topdown && !topView && refs.sun.castShadow) updateSunFollow(refs, p);
-      prompts.update(camera, p);
+      if (playing && !topdown && !topView && refs.sun.castShadow) {
+        updateSunFollow(refs, p);
+      }
+      if (playing) prompts.update(camera, p);
       requestAnimationFrame(tick);
     };
     tick();
+
+    onBoot({
+      setPlaying: (v) => {
+        playing = v;
+        controls.enabled = v;
+      },
+      greet,
+      refs,
+      playerPos: player.group.position,
+    });
 
     // Dev-only transform editor (move / rotate / scale buildings live in
     // the top view, copy the spec snippet back). Same debug bundle as the

@@ -1,0 +1,182 @@
+// Colony 7 title screen (permanent game code): spinning Mars + starfield
+// while the town builds in the background. Start is the first user gesture.
+import * as THREE from 'three';
+import { loadModel } from './world/loader';
+
+export interface TitleDeps {
+  onGuide: () => void;
+  onSettings: () => void;
+}
+
+export interface TitleHandle {
+  /** 0→1 town load fraction + ready flag for the Start button. */
+  setLoading: (p01: number, ready: boolean) => void;
+  /** Render one title frame (call every rAF while visible). */
+  render: (dt: number, time: number) => void;
+  /** Hide the title UI (fade handled in CSS via .c7-title--hidden). */
+  hide: () => void;
+  /** Free the Mars scene (textures, geometry, materials) after the swap. */
+  dispose: () => void;
+}
+
+const STAR_COUNT = 1500;
+
+function makeStars(): THREE.Points {
+  const pos = new Float32Array(STAR_COUNT * 3);
+  const size = new Float32Array(STAR_COUNT);
+  const phase = new Float32Array(STAR_COUNT);
+  for (let i = 0; i < STAR_COUNT; i++) {
+    // Shell r 30–60 so the globe (r ~1.6) never swallows them.
+    const r = 30 + Math.random() * 30;
+    const t = Math.random() * Math.PI * 2;
+    const p = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = r * Math.sin(p) * Math.cos(t);
+    pos[i * 3 + 1] = r * Math.cos(p);
+    pos[i * 3 + 2] = r * Math.sin(p) * Math.sin(t);
+    size[i] = 0.6 + Math.random() * 1.4;
+    phase[i] = Math.random() * Math.PI * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      attribute float aSize;
+      attribute float aPhase;
+      uniform float uTime;
+      varying float vTw;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = aSize * (240.0 / -mv.z);
+        vTw = 0.55 + 0.45 * sin(uTime * 1.6 + aPhase);
+      }`,
+    fragmentShader: `
+      varying float vTw;
+      void main() {
+        vec2 c = gl_PointCoord - vec2(0.5);
+        if (dot(c, c) > 0.25) discard;
+        gl_FragColor = vec4(1.0, 0.98, 0.94, vTw);
+      }`,
+    transparent: true,
+    depthWrite: false,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  return pts;
+}
+
+export function setupTitle(
+  renderer: THREE.WebGLRenderer,
+  deps: TitleDeps
+): { handle: TitleHandle; onStart: (cb: () => void) => void } {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0c1626);
+
+  const camera = new THREE.PerspectiveCamera(
+    50,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    200
+  );
+  camera.position.set(0, 0.6, 9);
+  camera.lookAt(0, 0, 0);
+
+  const warm = new THREE.DirectionalLight(0xffe3c2, 2.2);
+  warm.position.set(5, 3, 6);
+  scene.add(warm);
+  scene.add(new THREE.AmbientLight(0x8a9bb5, 0.6));
+
+  const stars = makeStars();
+  scene.add(stars);
+
+  let mars: THREE.Group | null = null;
+  void loadModel('models/mars/mars.glb').then((group) => {
+    // Fit the globe to r ≈ 1.6 regardless of source units.
+    group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(group);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const longest = Math.max(size.x, size.y, size.z) || 1;
+    const s = 3.2 / longest;
+    group.scale.setScalar(s);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    group.position.sub(center.multiplyScalar(s));
+    group.position.y += 0.2;
+    mars = group;
+    scene.add(group);
+  });
+
+  // DOM overlay (design system; hidden with the title, not the HUD gate).
+  const root = document.createElement('div');
+  root.className = 'c7 c7-title';
+  root.innerHTML =
+    `<img class="c7-title__wordmark" src="/logo/colony7-wordmark-600.png" alt="Colony 7">` +
+    `<div class="c7-title__row">` +
+    `<button type="button" class="c7 c7-hud__btn c7-title__round" data-act="guide" aria-label="Guide">?</button>` +
+    `<button type="button" class="c7 c7-btn c7-title__start" data-act="start" disabled>Loading colony… 0%</button>` +
+    `<button type="button" class="c7 c7-hud__btn c7-title__round" data-act="settings" aria-label="Settings">⚙︎</button>` +
+    `</div>`;
+  document.body.appendChild(root);
+
+  const startBtn = root.querySelector('[data-act="start"]') as HTMLButtonElement;
+  const guideBtn = root.querySelector('[data-act="guide"]') as HTMLButtonElement;
+  const settingsBtn = root.querySelector(
+    '[data-act="settings"]'
+  ) as HTMLButtonElement;
+  guideBtn.addEventListener('click', deps.onGuide);
+  settingsBtn.addEventListener('click', deps.onSettings);
+
+  let startCb: (() => void) | null = null;
+  startBtn.addEventListener('click', () => {
+    if (!startBtn.disabled) startCb?.();
+  });
+
+  const handle: TitleHandle = {
+    setLoading: (p01, ready) => {
+      if (ready) {
+        startBtn.disabled = false;
+        startBtn.textContent = 'Start';
+      } else {
+        startBtn.disabled = true;
+        startBtn.textContent = `Loading colony… ${Math.round(p01 * 100)}%`;
+      }
+    },
+    render: (dt, time) => {
+      if (mars) mars.rotation.y += dt * 0.12;
+      const mat = stars.material;
+      if (mat instanceof THREE.ShaderMaterial) {
+        mat.uniforms['uTime']!.value = time;
+      }
+      renderer.render(scene, camera);
+    },
+    hide: () => {
+      root.classList.add('c7-title--hidden');
+      window.setTimeout(() => root.remove(), 600);
+    },
+    dispose: () => {
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
+          o.geometry.dispose();
+          const m = o.material;
+          const mats = Array.isArray(m) ? m : [m];
+          for (const mm of mats) {
+            const std = mm as THREE.MeshStandardMaterial;
+            if (std.map) std.map.dispose();
+            mm.dispose();
+          }
+        }
+      });
+    },
+  };
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  return { handle, onStart: (cb) => { startCb = cb; } };
+}
