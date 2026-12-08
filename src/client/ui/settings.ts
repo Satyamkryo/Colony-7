@@ -5,6 +5,7 @@
 // panel reads it live on every open, so the HUD mute button and the panel
 // can never disagree.
 import type { AudioApi } from '../audio/audio';
+import { icon } from './icons';
 
 export interface Settings {
   music: boolean;
@@ -56,6 +57,11 @@ export function setupSettings(deps: SettingsDeps): {
   gearButton: HTMLButtonElement;
 } {
   let s = loadSettings();
+
+  /** Reduced motion also drops the HUD buttons' press scale (press-down stays). */
+  const applyMotionClass = (on: boolean): void => {
+    document.body.classList.toggle('c7-reduced-motion', on);
+  };
 
   const panel = document.createElement('div');
   panel.className = 'c7 c7-panel c7-settings c7-scroll c7-scroll--cream';
@@ -134,6 +140,7 @@ export function setupSettings(deps: SettingsDeps): {
       (v) => {
         s = { ...s, motion: v === 'on' };
         write(KEYS.motion, s.motion ? '1' : '0');
+        applyMotionClass(s.motion);
         render();
       }
     );
@@ -162,10 +169,12 @@ export function setupSettings(deps: SettingsDeps): {
     panel.appendChild(close);
   };
   render();
+  applyMotionClass(s.motion);
   document.body.appendChild(panel);
 
-  // Re-read on every open: the HUD mute button (same audio API + keys)
-  // may have changed Music/SFX since the panel last rendered.
+  // Re-read on every open: Music/SFX live in the audio API (single source
+  // of truth) and the panel repaints from it, so Settings and the game
+  // can never disagree.
   const openPanel = (): void => {
     s = loadSettings();
     render();
@@ -178,7 +187,7 @@ export function setupSettings(deps: SettingsDeps): {
   const gear = document.createElement('button');
   gear.type = 'button';
   gear.className = 'c7 c7-hud__btn c7-corner-btn';
-  gear.textContent = '⚙︎';
+  gear.innerHTML = icon('gear', 28);
   gear.setAttribute('aria-label', 'Settings');
   gear.addEventListener('click', () => {
     if (panel.style.display === 'none') openPanel();

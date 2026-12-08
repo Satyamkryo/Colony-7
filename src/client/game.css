@@ -32,11 +32,11 @@ body {
 }
 
 /* RISK TEST panel HIDE button (temporary scaffolding) */
-/* Sits below the Town Board HUD row (48px at top:12) so it never covers
-   the permanent 📋 board toggle. */
+/* Below the chat HUD button (stack ends ~284px) so it never covers the
+   permanent right-edge stack (Settings/?/licenses/chat). */
 #risk-panel-hide {
   position: fixed;
-  top: 68px;
+  top: 292px;
   right: 12px;
   z-index: 11;
   min-width: 56px;
@@ -200,13 +200,12 @@ body {
   border-radius: inherit;
 }
 
-/* HUD gate: HUD, joystick, prompts, mute and corner buttons fade in only
+/* HUD gate: HUD, joystick, prompts and corner buttons fade in only
    once play starts (body.playing). The title screen owns the screen before.
    visibility (not just opacity) so invisible controls can't be tapped;
    !important beats the inline pointer-events the game sets on bubbles. */
 #c7-board-hud,
 #c7-board-hud > *,
-.c7-mute,
 .c7-joy,
 .c7-corner-btn,
 .c7-prompt,
@@ -220,7 +219,6 @@ body {
 }
 body.playing #c7-board-hud,
 body.playing #c7-board-hud > *,
-body.playing .c7-mute,
 body.playing .c7-joy,
 body.playing .c7-corner-btn,
 body.playing .c7-prompt,
@@ -228,6 +226,44 @@ body.playing .c7-btn--round {
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;
+}
+
+/* HUD press effect (Part 8): press moves the icon down 3 px, shrinks its
+   bottom shadow and scales to 0.95, then springs back in ~120 ms. Works
+   for touch (:active fires on tap) and mouse. Reduce motion keeps the
+   press-down but drops the scale. */
+.c7-hud__btn {
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s ease-out,
+    opacity 0.4s ease,
+    visibility 0.4s ease;
+}
+/* The HUD gate above wins transitions inside #c7-board-hud: re-add the
+   press spring there without losing the play-fade. */
+#c7-board-hud .c7-hud__btn {
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s ease-out,
+    opacity 0.4s ease,
+    visibility 0.4s ease;
+}
+.c7-hud__btn:active {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 2px 0 var(--navy-950), 0 4px 10px rgba(12, 22, 38, 0.35);
+}
+.c7-btn--round:active {
+  transform: translateY(3px) scale(0.95);
+}
+@media (prefers-reduced-motion: reduce) {
+  .c7-hud__btn:active,
+  .c7-btn--round:active {
+    transform: translateY(3px) scale(1);
+  }
+}
+body.c7-reduced-motion .c7-hud__btn:active,
+body.c7-reduced-motion .c7-btn--round:active {
+  transform: translateY(3px) scale(1);
 }
 
 /* Floating +NN on reward: rides over the credits pill, drifts up, fades. */
