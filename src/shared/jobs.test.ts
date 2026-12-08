@@ -10,10 +10,13 @@ import {
   isJobType,
   isValidStars,
   jobSystem,
+  LOCATION_POOLS,
   nextStreak,
+  pickPoolTask,
   splitReward,
   validateCompleteInput,
 } from './jobs';
+import type { JobType } from './jobs';
 
 void describe('jobSystem', () => {
   void it('maps repair jobs to their fixed systems', () => {
@@ -95,7 +98,7 @@ void describe('assignments', () => {
     const seen = new Set<string>();
     for (let slot = 0; slot < 3; slot++) {
       for (let count = 0; count < 3; count++) {
-        for (const loc of ['power-station', 'shop', 'park-270', 'hab-a']) {
+        for (const loc of ['power-station', 'park-270', 'hab-a']) {
           seen.add(assignTaskType(loc, slot, count, [...allowed]));
         }
       }
@@ -104,10 +107,39 @@ void describe('assignments', () => {
     assert.ok(seen.size > 1);
   });
   void it('pushes difficulty up with the fault', () => {
-    assert.equal(assignDifficulty('none', 'shop', 3, 0), 'easy');
+    assert.equal(assignDifficulty('none', 'park-270', 3, 0), 'easy');
     assert.equal(assignDifficulty('critical', 'power-station', 3, 0), 'hard');
     assert.ok(['easy', 'medium'].includes(assignDifficulty('minor', 'power-station', 3, 0)));
     assert.ok(['medium', 'hard'].includes(assignDifficulty('major', 'power-station', 3, 0)));
+  });
+});
+
+void describe('pools', () => {
+  void it('every pool holds real job types', () => {
+    for (const [loc, pool] of Object.entries(LOCATION_POOLS)) {
+      assert.ok(pool.length > 0, `${loc} has an empty pool`);
+      for (const t of pool) assert.ok(isJobType(t), `${loc} has bogus type ${t}`);
+    }
+  });
+  void it('forces the pool-first job when broken', () => {
+    const a = pickPoolTask(['reroute', 'filterSwap'], 'major', 3, 0, 'power-station', []);
+    assert.equal(a?.type, 'reroute');
+    assert.ok(a?.difficulty === 'medium' || a?.difficulty === 'hard');
+  });
+  void it('falls through to the pool when the forced job is excluded', () => {
+    // (Patch-the-cracks cover arrives with game 2; until then the
+    // remaining pool entry is picked.)
+    const a = pickPoolTask(['reboot', 'filterSwap'], 'minor', 3, 0, 'repair-shop', ['reboot']);
+    assert.equal(a?.type, 'filterSwap');
+  });
+  void it('returns null when nothing in the pool can run', () => {
+    assert.equal(pickPoolTask(['reboot'], 'none', 3, 0, 'repair-shop', ['reboot']), null);
+  });
+  void it('picks deterministically from the pool when healthy', () => {
+    const pool: JobType[] = ['reroute', 'filterSwap', 'balance'];
+    const a = pickPoolTask(pool, 'none', 7, 0, 'park-150', []);
+    assert.equal(pickPoolTask(pool, 'none', 7, 0, 'park-150', [])?.type, a?.type);
+    assert.equal(a?.difficulty, 'easy');
   });
 });
 

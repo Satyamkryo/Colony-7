@@ -35,37 +35,42 @@ export interface TaskAssignment {
 }
 
 /**
- * Every location that can host a task: all buildings except the viewing
- * deck (which keeps its deck cutscene) plus the parks. The server assigns
- * each one a task; the client never picks types.
+ * Task pool per location (first = forced when the location's building is
+ * broken). Replaces the old every-task-everywhere model. Locations with no
+ * pool (comms dishes, shop, landing pad) show a Vela quip instead.
+ * New games extend these pools as they land.
  */
-export const TASK_LOCATION_IDS: string[] = [
-  'command-tower',
-  'power-station',
-  'oxygen-plant',
-  'life-support',
-  'comms-dishes',
-  'repair-shop',
-  'cargo-bay',
-  'greenhouse',
-  'greenhouse-fields',
-  'farm-plots',
-  'shop',
-  'hab-a',
-  'hab-b',
-  'hab-c',
-  'hab-d',
-  'hab-e',
-  'hab-f',
-  'hab-g',
-  'cafe',
-  'med-bay',
-  'storage',
-  'landing-pad',
-  'park-150',
-  'park-210',
-  'park-270',
-];
+export const LOCATION_POOLS: Record<string, JobType[]> = {
+  'command-tower': ['reboot'],
+  'power-station': ['reroute'],
+  'oxygen-plant': ['filterSwap'],
+  'life-support': ['balance'],
+  'repair-shop': ['reboot'],
+  'cargo-bay': ['delivery'],
+  greenhouse: ['balance'],
+  'greenhouse-fields': ['delivery'],
+  'farm-plots': ['delivery'],
+  'hab-a': ['delivery'],
+  'hab-b': ['delivery'],
+  'hab-c': ['delivery'],
+  'hab-d': ['delivery'],
+  'hab-e': ['delivery'],
+  'hab-f': ['delivery'],
+  'hab-g': ['delivery'],
+  cafe: ['delivery'],
+  'med-bay': ['delivery'],
+  storage: ['delivery'],
+  'park-150': ['reroute', 'filterSwap', 'balance'],
+  'park-210': ['reroute', 'filterSwap', 'balance'],
+  'park-270': ['reroute', 'filterSwap', 'balance'],
+};
+
+/**
+ * Per-location titles for the universal games ("Wipe the hab windows",
+ * "Seal the Oxygen Plant cracks"). Falls back to the generic game title.
+ * New games add their entries here as they land.
+ */
+export const LOCATION_TASK_TITLES: Record<string, Partial<Record<JobType, string>>> = {};
 
 /**
  * Repairable system housed at a location, if any: its live fault pushes
@@ -160,6 +165,8 @@ export function isJobType(t: unknown): t is JobType {
 /**
  * System a job heals. Reboot heals a robot instead (null); delivery heals
  * the client-chosen system (power/oxygen/life — never network).
+ * New universal games heal the location's system instead (see startJob),
+ * so they map to null here.
  */
 export function jobSystem(type: JobType): SystemId | null {
   switch (type) {
@@ -173,6 +180,37 @@ export function jobSystem(type: JobType): SystemId | null {
     case 'delivery':
       return null;
   }
+}
+
+/**
+ * Pick a location's task from its pool. When the location's building is
+ * broken (fault), the pool's first job is forced — unless a prerequisite
+ * excludes it, in which case Patch the cracks covers; with no fault the
+ * pick is deterministic per (location, slot, count). Returns null when
+ * nothing in the pool can run (prompt shows a quip instead).
+ * Pure and unit-tested; the server supplies `exclude` from live state.
+ */
+export function pickPoolTask(
+  pool: JobType[],
+  fault: Fault,
+  slot: number,
+  count: number,
+  locationId: string,
+  exclude: JobType[]
+): TaskAssignment | null {
+  const allowed = pool.filter((t) => !exclude.includes(t));
+  if (allowed.length === 0) return null;
+  if (fault !== 'none') {
+    const first = pool[0];
+    if (first && allowed.includes(first)) {
+      return { type: first, difficulty: assignDifficulty(fault, locationId, slot, count) };
+    }
+    if (allowed.includes('patchCracks' as JobType)) {
+      return { type: 'patchCracks' as JobType, difficulty: assignDifficulty(fault, locationId, slot, count) };
+    }
+  }
+  const type = assignTaskType(locationId, slot, count, allowed);
+  return { type, difficulty: assignDifficulty(fault, locationId, slot, count) };
 }
 
 /** Base credits before stars and diminishing, from task difficulty. */

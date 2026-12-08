@@ -396,6 +396,8 @@ function delivery(
 export interface MiniGameOpts extends MiniOpts {
   /** Delivery destination system (power/oxygen/life). */
   dest?: string;
+  /** Location-worded title ("Clean the hab windows"); generic per type if omitted. */
+  title?: string;
 }
 
 /**
@@ -422,8 +424,8 @@ export function playMini(
     reboot: ['Reboot the bot', 'Watch the pads, then repeat the sequence.'],
     delivery: ['Run the delivery', 'Pick the right crate, then HOLD TO LOAD.'],
   };
-  const [title, hint] = titles[type] ?? ['Job', 'Finish the task.'];
-  const stage = header(root, title, hint);
+  const [defTitle, hint] = titles[type] ?? ['Job', 'Finish the task.'];
+  const stage = header(root, opts.title ?? defTitle, hint);
   const limit = opts.timeLimit ?? 20;
   let resolveOuter!: (r: MiniResult | null) => void;
   const result = new Promise<MiniResult | null>((res) => {

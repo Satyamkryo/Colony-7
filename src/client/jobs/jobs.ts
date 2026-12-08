@@ -4,7 +4,7 @@
 // Locations without an assignment get a Vela line instead of a game.
 
 import type { JobCompleteResponse, JobStartResponse } from '../../shared/jobs';
-import { diminishMult } from '../../shared/jobs';
+import { diminishMult, LOCATION_TASK_TITLES } from '../../shared/jobs';
 import type { JobType, TaskAssignment, TaskDifficulty } from '../../shared/jobs';
 import { TASK_TIME_S } from '../../shared/tuning';
 import type { SystemId } from '../../shared/colony';
@@ -25,9 +25,16 @@ export const DIFF_LABEL: Record<TaskDifficulty, string> = {
   hard: 'Hard',
 };
 
-/** Prompt bubble line for an assigned task: "Reroute · Hard". */
-export function taskLabel(a: TaskAssignment): string {
-  return `${JOB_TITLE[a.type]} · ${DIFF_LABEL[a.difficulty]}`;
+/** Minigame/result title: location wording for universal games. */
+export function taskTitle(type: JobType, locationId?: string): string {
+  const local = locationId ? LOCATION_TASK_TITLES[locationId]?.[type] : undefined;
+  return local ?? JOB_TITLE[type];
+}
+
+/** Prompt bubble line for an assigned task: "Reroute · Hard", or the
+ * location's wording for universal games ("Clean the hab windows · Hard"). */
+export function taskLabel(a: TaskAssignment, locationId?: string): string {
+  return `${taskTitle(a.type, locationId)} · ${DIFF_LABEL[a.difficulty]}`;
 }
 
 function modal(): {
@@ -111,7 +118,6 @@ export interface JobOpts {
   onCredits: (net: number, balance: number, balanceAt: number) => void;
   onSystemHealed?: () => void;
   sfx?: (n: 'tap' | 'good' | 'bad') => void;
-  onDeck?: () => void;
   /** Live server assignments (locationId → task), refreshed by the poll. */
   getTasks: () => Record<string, TaskAssignment>;
   /** Guests practice without persisting: start/complete carry a session token. */
@@ -125,10 +131,6 @@ let guestNudged = false;
 export function setupJobs(opts: JobOpts): JobsApi {
   const openJob = (buildingId: string, buildingName: string): void => {
     opts.sfx?.('tap');
-    if (buildingId === 'viewing-deck') {
-      opts.onDeck?.();
-      return;
-    }
     // The task comes from the server assignment, never from the client.
     const assigned = opts.getTasks()[buildingId];
     const { root, close, setOnX } = modal();
@@ -160,12 +162,12 @@ export function setupJobs(opts: JobOpts): JobsApi {
       root,
       assigned.type === 'delivery'
         ? 'Crates are piling up at the Cargo Bay. Pick the right one and haul it over.'
-        : `${buildingName} needs hands. ${taskLabel(assigned)}. Make it fast, make it clean.`
+        : `${buildingName} needs hands. ${taskLabel(assigned, buildingId)}. Make it fast, make it clean.`
     );
     const startBtn = document.createElement('button');
     startBtn.className = 'c7 c7-btn';
     startBtn.style.width = '100%';
-    startBtn.textContent = `Start: ${taskLabel(assigned)}`;
+    startBtn.textContent = `Start: ${taskLabel(assigned, buildingId)}`;
     root.appendChild(startBtn);
     startBtn.addEventListener('click', () => {
       void runJob(root, assigned.type, opts, {
@@ -249,6 +251,7 @@ async function runJob(
     seed: start.seed,
     dest,
     timeLimit: TASK_TIME_S[playDiff],
+    title: taskLabel(start.assigned, ctl.locationId).split(' · ')[0] ?? playType,
   });
   const t0 = performance.now();
   let popped = false;
@@ -328,7 +331,7 @@ async function runJob(
     opts.onSystemHealed?.();
   }
   if (done.failed) opts.sfx?.('bad');
-  showResult(root, finishClose, playType, ctl.buildingName, done);
+  showResult(root, finishClose, playType, ctl.buildingName, ctl.locationId, done);
 }
 
 function pickDestination(
@@ -370,6 +373,7 @@ function showResult(
   close: () => void,
   type: JobType,
   buildingName: string,
+  locationId: string,
   done: JobCompleteResponse
 ): void {
   // Jobs before this one today set the band that priced this reward.
@@ -382,7 +386,7 @@ function showResult(
   if (nudge) guestNudged = true;
   root.innerHTML =
     `<div class="c7 c7-result" style="width:100%">` +
-    `<p class="c7-result__head">${done.failed ? 'Blown it' : JOB_TITLE[type]}</p>` +
+    `<p class="c7-result__head">${done.failed ? 'Blown it' : taskTitle(type, locationId)}</p>` +
     starsRow(done.failed ? 0 : done.stars) +
     `<div class="c7-result__rows">` +
     (done.failed

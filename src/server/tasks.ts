@@ -4,11 +4,10 @@
 // (~10 min) and after each completion at that location.
 import { redis } from '@devvit/web/server';
 import {
-  assignDifficulty,
-  assignTaskType,
-  JOB_TYPES,
+  LOCATION_POOLS,
   LOCATION_SYSTEM,
-  TASK_LOCATION_IDS,
+  pickPoolTask,
+  type JobType,
   type TaskAssignment,
 } from '../shared/jobs';
 import type { Fault, SystemId } from '../shared/colony';
@@ -35,37 +34,39 @@ export async function currentAssignment(
   locationId: string,
   inputs: AssignmentInputs
 ): Promise<TaskAssignment | null> {
-  if (!TASK_LOCATION_IDS.includes(locationId)) return null;
+  const pool = LOCATION_POOLS[locationId];
+  if (!pool) return null;
   const counts = await redis.hGetAll('tasks:count');
   const count = parseInt(counts[locationId] ?? '0', 10) || 0;
-  return pickAssignment(locationId, inputs, taskSlot(inputs.now), count);
+  return pickAssignment(pool, locationId, inputs, taskSlot(inputs.now), count);
 }
 
 function pickAssignment(
+  pool: JobType[],
   locationId: string,
   inputs: AssignmentInputs,
   slot: number,
   count: number
-): TaskAssignment {
-  const allowed = [...JOB_TYPES];
-  if (inputs.robotsBroken < 1) allowed.splice(allowed.indexOf('reboot'), 1);
-  if (inputs.crates < 1) allowed.splice(allowed.indexOf('delivery'), 1);
-  const type = assignTaskType(locationId, slot, count, allowed);
+): TaskAssignment | null {
+  const exclude: JobType[] = [];
+  if (inputs.robotsBroken < 1) exclude.push('reboot');
+  if (inputs.crates < 1) exclude.push('delivery');
   const sys = LOCATION_SYSTEM[locationId] ?? null;
   const fault = sys ? (inputs.faults[sys] ?? 'none') : 'none';
-  return { type, difficulty: assignDifficulty(fault, locationId, slot, count) };
+  return pickPoolTask(pool, fault, slot, count, locationId, exclude);
 }
 
-/** All locations' assignments for the colony snapshot (one Redis read). */
+/** All pooled locations' assignments for the colony snapshot (one Redis read). */
 export async function loadAssignments(
   inputs: AssignmentInputs
 ): Promise<Record<string, TaskAssignment>> {
   const counts = await redis.hGetAll('tasks:count');
   const slot = taskSlot(inputs.now);
   const out: Record<string, TaskAssignment> = {};
-  for (const locationId of TASK_LOCATION_IDS) {
+  for (const [locationId, pool] of Object.entries(LOCATION_POOLS)) {
     const count = parseInt(counts[locationId] ?? '0', 10) || 0;
-    out[locationId] = pickAssignment(locationId, inputs, slot, count);
+    const a = pickAssignment(pool, locationId, inputs, slot, count);
+    if (a) out[locationId] = a;
   }
   return out;
 }

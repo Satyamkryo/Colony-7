@@ -10,9 +10,10 @@ import {
   isJobType,
   isTaskDifficulty,
   jobSystem,
+  LOCATION_POOLS,
+  LOCATION_SYSTEM,
   nextStreak,
   splitReward,
-  TASK_LOCATION_IDS,
   validateCompleteInput,
   type JobCompleteResponse,
   type JobStartResponse,
@@ -80,7 +81,7 @@ export async function startJob(
   crates: number,
   now: number
 ): Promise<JobStartResponse> {
-  if (typeof locationId !== 'string' || !TASK_LOCATION_IDS.includes(locationId)) {
+  if (typeof locationId !== 'string' || !LOCATION_POOLS[locationId]) {
     throw new Error('unknown task location');
   }
   const assigned = await currentAssignment(locationId, {
@@ -91,7 +92,10 @@ export async function startJob(
   });
   if (!assigned) throw new Error('no task here right now');
   const type = assigned.type;
-  let sys: SystemId | null = jobSystem(type);
+  // Healing follows the location first (dust on the power station helps
+  // power), falling back to the type's fixed system. Reboot/delivery keep
+  // their own branches.
+  let sys: SystemId | null = LOCATION_SYSTEM[locationId] ?? jobSystem(type);
   if (type === 'delivery') {
     if (
       system !== 'power' &&

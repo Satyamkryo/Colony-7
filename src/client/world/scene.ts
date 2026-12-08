@@ -816,6 +816,8 @@ export async function buildWorld(
   // Prompts ride above the roofline: bubble height = tallest model top
   // + 1.5 m (min 4), so the bubble never sits inside a tall building.
   for (const b of BUILDINGS) {
+    // No viewing-deck prompt: the deck is walkable scenery only.
+    if (b.id === 'viewing-deck') continue;
     let top = 0;
     for (const pm of b.models) {
       const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;

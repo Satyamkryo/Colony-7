@@ -12,10 +12,10 @@ import { adjustZoom, getZoom, snapFollowCamera, updateFollowCamera } from './pla
 import { setupPrompts } from './player/prompts';
 import { setupChat } from './ui/chat';
 import { setupJobs, taskLabel } from './jobs/jobs';
+import { openDevTester } from './jobs/dev-tester';
 import { setupDamage } from './world/damage';
 import type { AudioApi } from './audio/audio';
 import { setupVela } from './vela/vela';
-import { openDeck } from './vela/deck';
 import {
   velaFault,
   velaGreeting,
@@ -383,6 +383,8 @@ async function startWorld(
     const topBtn = mkBtn('Top');
     const topInBtn = mkBtn('Top+');
     const topOutBtn = mkBtn('Top−');
+    const gamesBtn = mkBtn('Games');
+    gamesBtn.addEventListener('click', () => openDevTester());
     if (dbgBar) document.body.appendChild(dbgBar);
     // Active-mode highlight: the tapped phase button goes full opacity +
     // bold, the others dim. Otherwise Day-vs-Live-vs-Night is guesswork.
@@ -492,20 +494,14 @@ async function startWorld(
       getTasks: () => board.getTasks(),
       isGuest: () => !loggedIn,
       guestId: () => guestToken,
-      onDeck: () => {
-        void openDeck(
-          (t) => vela.say(t),
-          () => audio.sfx('rocket')
-        );
-      },
     });
     const goCallback = (b: { id: string; name: string }): void => {
       openJob(b.id, b.name);
     };
-    // Prompt bubble shows the live assignment: "Greenhouse · Reroute · Hard".
+    // Prompt bubble shows the live assignment: "Clean the hab windows · Hard".
     const prompts = setupPrompts(refs, goCallback, (b) => {
       const a = board.getTasks()[b.id];
-      return a ? `${b.name} · ${taskLabel(a)}` : b.name;
+      return a ? `${b.name} · ${taskLabel(a, b.id)}` : b.name;
     });
     // Live chat (Step 1): panel + own-avatar bubbles. Remote bubbles + live
     // avatars arrive with Step 2 presence.
