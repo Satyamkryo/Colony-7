@@ -155,6 +155,12 @@ void describe('pools', () => {
         `${loc} missing tendCrops`
       );
     }
+    for (const loc of ['cargo-bay', 'storage', 'cafe']) {
+      assert.ok(
+        (LOCATION_POOLS[loc] ?? []).includes('sortSupplies'),
+        `${loc} missing sortSupplies`
+      );
+    }
     for (const loc of ['power-station', 'repair-shop', 'hab-a', 'med-bay', 'command-tower']) {
       assert.ok(
         (LOCATION_POOLS[loc] ?? []).includes('wireMatch'),
@@ -214,6 +220,9 @@ void describe('guards', () => {
   });
   void it('accepts tend crops as a job type', () => {
     assert.equal(isJobType('tendCrops'), true);
+  });
+  void it('accepts sort supplies as a job type', () => {
+    assert.equal(isJobType('sortSupplies'), true);
   });
   void it('accepts guest session tokens, rejects junk and colons', () => {
     assert.equal(isGuestId('gabc123'), true);

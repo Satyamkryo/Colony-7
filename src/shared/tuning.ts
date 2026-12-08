@@ -59,6 +59,7 @@ export const GAME_TIME_LIMIT: Record<string, { easy: number; medium: number; har
   patchCracks: { easy: 35, medium: 32, hard: 30 },
   wireMatch: { easy: 16, medium: 14, hard: 12 },
   tendCrops: { easy: 20, medium: 20, hard: 20 },
+  sortSupplies: { easy: 30, medium: 30, hard: 30 },
 };
 /** Anti-cheat floor: completions faster than this are rejected. Set under
  * the fastest legit play (an easy reboot finishes in ~3 s) so real players

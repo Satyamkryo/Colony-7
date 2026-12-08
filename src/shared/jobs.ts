@@ -14,7 +14,8 @@ export type JobType =
   | 'dustSweep'
   | 'patchCracks'
   | 'wireMatch'
-  | 'tendCrops';
+  | 'tendCrops'
+  | 'sortSupplies';
 
 export const JOB_TYPES: JobType[] = [
   'reroute',
@@ -26,6 +27,7 @@ export const JOB_TYPES: JobType[] = [
   'patchCracks',
   'wireMatch',
   'tendCrops',
+  'sortSupplies',
 ];
 
 /** Per-instance task difficulty (Part 2): drives minigame params + reward. */
@@ -54,7 +56,7 @@ export const LOCATION_POOLS: Record<string, JobType[]> = {
   'oxygen-plant': ['filterSwap', 'dustSweep', 'patchCracks'],
   'life-support': ['balance', 'patchCracks'],
   'repair-shop': ['reboot', 'wireMatch'],
-  'cargo-bay': ['delivery'],
+  'cargo-bay': ['delivery', 'sortSupplies'],
   greenhouse: ['tendCrops', 'balance'],
   'greenhouse-fields': ['tendCrops', 'balance', 'delivery'],
   'farm-plots': ['tendCrops', 'balance', 'delivery'],
@@ -65,9 +67,9 @@ export const LOCATION_POOLS: Record<string, JobType[]> = {
   'hab-e': ['wireMatch', 'dustSweep', 'delivery'],
   'hab-f': ['wireMatch', 'dustSweep', 'delivery'],
   'hab-g': ['wireMatch', 'dustSweep', 'delivery'],
-  cafe: ['dustSweep', 'delivery'],
+  cafe: ['sortSupplies', 'dustSweep', 'delivery'],
   'med-bay': ['wireMatch', 'dustSweep', 'delivery'],
-  storage: ['delivery'],
+  storage: ['delivery', 'sortSupplies'],
   'park-150': ['tendCrops', 'dustSweep'],
   'park-210': ['tendCrops', 'dustSweep'],
   'park-270': ['tendCrops', 'dustSweep'],
@@ -90,9 +92,6 @@ export const LOCATION_TASK_TITLES: Record<string, Partial<Record<JobType, string
   },
   'life-support': { patchCracks: 'Seal the Life Support cracks' },
   'repair-shop': { wireMatch: 'Rewire the bots' },
-  'park-150': { dustSweep: 'Clean the park lamps' },
-  'park-210': { dustSweep: 'Clean the park lamps' },
-  'park-270': { dustSweep: 'Clean the park lamps' },
   'hab-a': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
   'hab-b': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
   'hab-c': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
@@ -101,7 +100,9 @@ export const LOCATION_TASK_TITLES: Record<string, Partial<Record<JobType, string
   'hab-f': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
   'hab-g': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
   'med-bay': { dustSweep: 'Wipe the med bay glass', wireMatch: 'Rewire the med bay' },
-  cafe: { dustSweep: 'Wipe the café windows' },
+  cafe: { dustSweep: 'Wipe the café windows', sortSupplies: 'Sort the café stock' },
+  'cargo-bay': { sortSupplies: 'Sort the cargo' },
+  storage: { sortSupplies: 'Sort the storage' },
   greenhouse: { tendCrops: 'Tend the greenhouse', balance: 'Balance the flow' },
   'greenhouse-fields': { tendCrops: 'Tend the fields' },
   'farm-plots': { tendCrops: 'Tend the farm plots' },
@@ -200,7 +201,8 @@ export function isJobType(t: unknown): t is JobType {
     t === 'dustSweep' ||
     t === 'patchCracks' ||
     t === 'wireMatch' ||
-    t === 'tendCrops'
+    t === 'tendCrops' ||
+    t === 'sortSupplies'
   );
 }
 
@@ -225,6 +227,7 @@ export function jobSystem(type: JobType): SystemId | null {
     case 'patchCracks':
     case 'wireMatch':
     case 'tendCrops':
+    case 'sortSupplies':
       return null;
   }
 }

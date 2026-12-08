@@ -684,6 +684,229 @@ function patchCracks(
   });
 }
 
+function sortSupplies(
+  stage: HTMLElement,
+  rng: () => number,
+  lvl: number,
+  stop: () => boolean
+): Promise<MiniResult> {
+  return new Promise((resolve) => {
+    // 8/10/12 items by level. Each must land in its bin: a wrong drop (or,
+    // on hard, hitting the floor) is a mistake and moves to the next item.
+    const total = [6, 8, 10, 12][lvl] ?? 8;
+    const falling = lvl >= 3;
+    const FALL_MS = 6000;
+    const AREA_H = 210;
+    interface Kind {
+      name: string;
+      bin: number;
+      svg: string;
+    }
+    const KINDS: Kind[] = [
+      {
+        name: 'battery',
+        bin: 0,
+        svg:
+          `<rect x="24" y="8" width="16" height="6" rx="2" fill="#1e2a3a"/>` +
+          `<rect x="18" y="14" width="28" height="36" rx="5" fill="#ffc93c" stroke="#1e2a3a" stroke-width="3"/>` +
+          `<path d="M32 22 L27 32 H31 L29 42 L37 30 H33 L35 22 Z" fill="#1e2a3a"/>`,
+      },
+      {
+        name: 'bottle',
+        bin: 1,
+        svg:
+          `<rect x="27" y="8" width="10" height="10" rx="2" fill="#1e2a3a"/>` +
+          `<path d="M27 18 h10 v6 c4 3 5 6 5 10 v14 a6 6 0 0 1 -6 6 h-8 a6 6 0 0 1 -6 -6 v-14 c0 -4 1 -7 5 -10 Z" fill="#5fc9f3" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round"/>`,
+      },
+      {
+        name: 'seed',
+        bin: 2,
+        svg:
+          `<path d="M20 18 h24 l-3 32 h-18 Z" fill="#4cbf5a" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round"/>` +
+          `<path d="M20 18 l4 -8 h16 l4 8" fill="none" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round"/>` +
+          `<path d="M32 36 v-8 M32 30 l-6 -5 M32 30 l6 -5" stroke="#1e2a3a" stroke-width="2.5" stroke-linecap="round" fill="none"/>`,
+      },
+      {
+        name: 'gear',
+        bin: 3,
+        svg:
+          `<g stroke="#1e2a3a" stroke-width="4" stroke-linecap="round">` +
+          `<path d="M32 8 v8 M32 48 v8 M8 32 h8 M48 32 h8 M15 15 l6 6 M43 43 l-6 -6 M49 15 l-6 6 M21 43 l6 -6"/></g>` +
+          `<circle cx="32" cy="32" r="11" fill="#c9d4e8" stroke="#1e2a3a" stroke-width="3"/>` +
+          `<circle cx="32" cy="32" r="4" fill="#1e2a3a"/>`,
+      },
+      {
+        name: 'tin',
+        bin: 1,
+        svg:
+          `<rect x="20" y="16" width="24" height="30" fill="#c9d4e8" stroke="#1e2a3a" stroke-width="3"/>` +
+          `<ellipse cx="32" cy="16" rx="12" ry="4" fill="#e8e6df" stroke="#1e2a3a" stroke-width="3"/>` +
+          `<rect x="20" y="26" width="24" height="8" fill="#ff7a59"/>`,
+      },
+    ];
+    const BINS = [
+      { label: 'Power', icon: 0 },
+      { label: 'Recycle', icon: 1 },
+      { label: 'Farm', icon: 2 },
+      { label: 'Parts', icon: 3 },
+    ];
+    stage.innerHTML =
+      `<div class="c7-label" style="margin-bottom:8px;text-align:center" data-status></div>` +
+      `<div data-area style="position:relative;width:100%;height:${AREA_H}px;touch-action:none"></div>` +
+      `<div data-bins style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px"></div>`;
+    const area = stage.querySelector('[data-area]') as HTMLElement;
+    const binsRow = stage.querySelector('[data-bins]') as HTMLElement;
+    const status = stage.querySelector('[data-status]') as HTMLElement;
+    const binEls: HTMLElement[] = [];
+    BINS.forEach((b) => {
+      const d = document.createElement('div');
+      d.style.cssText =
+        'border:3px solid var(--ink-900);border-radius:12px;background:var(--cream-100);' +
+        'padding:6px 2px;text-align:center;min-height:64px;';
+      const kind = KINDS[b.icon];
+      d.innerHTML =
+        `<svg viewBox="0 0 64 64" width="34" height="34" style="pointer-events:none">${kind?.svg ?? ''}</svg>` +
+        `<div class="c7-label" style="font-size:11px">${b.label}</div>`;
+      binsRow.appendChild(d);
+      binEls.push(d);
+    });
+    let sorted = 0;
+    let mistakes = 0;
+    let resolved = 0;
+    let over = false;
+    let item: { kind: number; el: HTMLDivElement; y: number; raf: number } | null = null;
+    const updateStatus = (): void => {
+      status.textContent = `${sorted} / ${total} sorted · ${mistakes} mistake${mistakes === 1 ? '' : 's'}`;
+    };
+    const finish = (r: MiniResult): void => {
+      if (over) return;
+      over = true;
+      if (item) {
+        cancelAnimationFrame(item.raf);
+        item.el.remove();
+        item = null;
+      }
+      resolve(r);
+    };
+    const endIfDone = (): void => {
+      if (resolved >= total) {
+        finish({ stars: mistakes === 0 ? 3 : mistakes === 1 ? 2 : mistakes <= 3 ? 1 : 0 });
+      } else {
+        spawn();
+      }
+    };
+    const spawn = (): void => {
+      if (over || stop()) return;
+      const kind = Math.floor(rng() * KINDS.length);
+      const el = document.createElement('div');
+      el.style.cssText =
+        'position:absolute;left:50%;top:0;width:72px;height:72px;margin-left:-36px;' +
+        'touch-action:none;cursor:grab;';
+      const k = KINDS[kind];
+      el.innerHTML =
+        `<svg viewBox="0 0 64 64" width="72" height="72" style="display:block;pointer-events:none;filter:drop-shadow(0 3px 0 rgba(30,42,58,0.35))">${k?.svg ?? ''}</svg>`;
+      el.setAttribute('aria-label', `Sort this item`);
+      area.appendChild(el);
+      const st = { kind, el, y: 0, raf: 0 };
+      item = st;
+      let last = performance.now();
+      const tick = (now: number): void => {
+        if (over || stop() || item !== st) return;
+        const dt = (now - last) / 1000;
+        last = now;
+        if (falling && !dragging) {
+          st.y += (AREA_H / (FALL_MS / 1000)) * dt;
+          if (st.y >= AREA_H - 72) {
+            // Landed unsorted: mistake, move on.
+            mistakes++;
+            updateStatus();
+            resolved++;
+            el.remove();
+            item = null;
+            endIfDone();
+            return;
+          }
+          el.style.transform = `translateY(${st.y.toFixed(1)}px)`;
+        }
+        st.raf = requestAnimationFrame(tick);
+      };
+      if (falling) st.raf = requestAnimationFrame(tick);
+    };
+    let dragging = false;
+    const onMove = (e: PointerEvent): void => {
+      if (!dragging || !item || over) return;
+      const ar = area.getBoundingClientRect();
+      const cx = Math.min(Math.max(e.clientX - ar.left, 36), ar.width - 36);
+      const cy = Math.min(Math.max(e.clientY - ar.top, 36), ar.height - 36);
+      item.el.style.left = `${cx - 36}px`;
+      item.el.style.top = `${cy - 36}px`;
+      item.el.style.transform = '';
+      item.y = cy - 36;
+    };
+    const onUp = (e: PointerEvent): void => {
+      if (!dragging || !item || over || stop()) {
+        dragging = false;
+        return;
+      }
+      dragging = false;
+      const st = item;
+      const hit = binEls.findIndex((b) => {
+        const r = b.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      });
+      const want = KINDS[st.kind]?.bin ?? -1;
+      if (hit >= 0 && hit === want) {
+        sorted++;
+        resolved++;
+        updateStatus();
+        st.el.remove();
+        item = null;
+        endIfDone();
+      } else if (hit >= 0) {
+        mistakes++;
+        updateStatus();
+        resolved++;
+        st.el.remove();
+        item = null;
+        const bin = binEls[hit];
+        if (bin) {
+          bin.style.background = 'var(--fault-critical)';
+          window.setTimeout(() => {
+            bin.style.background = '';
+          }, 300);
+        }
+        endIfDone();
+      } else {
+        // Dropped nowhere: snap back to the top.
+        st.y = 0;
+        st.el.style.left = '50%';
+        st.el.style.top = '0px';
+        st.el.style.transform = '';
+      }
+    };
+    area.addEventListener('pointerdown', (e) => {
+      if (over || stop() || !item || dragging) return;
+      e.preventDefault();
+      dragging = true;
+    });
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', () => {
+      dragging = false;
+    });
+    updateStatus();
+    spawn();
+    // Release window listeners when the game ends or quits.
+    const watch = window.setInterval(() => {
+      if (over || stop()) {
+        window.clearInterval(watch);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      }
+    }, 500);
+  });
+}
+
 function tendCrops(
   stage: HTMLElement,
   rng: () => number,
@@ -1078,6 +1301,7 @@ export function playMini(
     patchCracks: ['Seal the Cracks', 'Tap each crack before it spreads.'],
     wireMatch: ['Reconnect the Wires', 'Drag each wire to its matching socket.'],
     tendCrops: ['Tend the Crops', 'Water the thirsty pots, harvest the ripe ones.'],
+    sortSupplies: ['Sort Supplies', 'Drag each item into its bin.'],
   };
   const [defTitle, hint] = titles[type] ?? ['Job', 'Finish the task.'];
   const stage = header(root, opts.title ?? defTitle, hint);
@@ -1112,7 +1336,9 @@ export function playMini(
                   ? patchCracks(stage, rng, lvl, stop)
                   : type === 'wireMatch'
                     ? wireMatch(stage, rng, lvl, stop)
-                    : tendCrops(stage, rng, lvl, stop);
+                    : type === 'tendCrops'
+                      ? tendCrops(stage, rng, lvl, stop)
+                      : sortSupplies(stage, rng, lvl, stop);
   void game.then((r) => finish(r));
   // Quit (✕ / Esc / back gesture): loops and timers stop, the result
   // resolves null, and the caller reports nothing to the server.

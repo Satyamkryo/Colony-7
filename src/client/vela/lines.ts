@@ -42,6 +42,8 @@ export function velaJobStart(type: JobType, buildingName: string): string {
       return 'Wires everywhere. Match every symbol.';
     case 'tendCrops':
       return 'Thirsty crops. Water the brown ones, harvest the glowing ones.';
+    case 'sortSupplies':
+      return 'Supplies everywhere. Every item in its bin.';
   }
 }
 

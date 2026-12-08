@@ -21,6 +21,7 @@ export const JOB_TITLE: Record<JobType, string> = {
   patchCracks: 'Seal the Cracks',
   wireMatch: 'Reconnect the Wires',
   tendCrops: 'Tend the Crops',
+  sortSupplies: 'Sort Supplies',
 };
 
 export const DIFF_LABEL: Record<TaskDifficulty, string> = {
