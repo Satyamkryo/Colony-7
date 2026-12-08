@@ -116,6 +116,8 @@ function recolorMaterial(
   }
   // Med-bay dome: panels + struts share ONE atlas material, so they are
   // inseparable — greenhouse fallback (tinted 0.7, struts stay present).
+  // The dome is a large glass shell, not a window: it never joins the
+  // night-glow registry (tinted glass only, no warm interior light).
   if (model.includes('geodesicdome')) {
     mat.color.copy(DOME_GLASS);
     mat.roughness = 0.1;
@@ -123,9 +125,8 @@ function recolorMaterial(
     mat.opacity = 0.7;
     mat.transparent = true;
     mat.depthWrite = false;
-    mat.emissive = new THREE.Color(WINDOW_GLOW);
+    mat.emissive = new THREE.Color(0x000000);
     mat.emissiveIntensity = 0;
-    trackWindowGlow(mat);
     return;
   }
   // Solar panels: cells + frame share ONE dark texture, so they
