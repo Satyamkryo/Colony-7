@@ -116,9 +116,18 @@ export interface PlayerProfile {
   jobsToday: number;
 }
 
+export interface GuestProfile {
+  /** Display name (Guest-NNN). The client keeps it stable for the session. */
+  name: string;
+  /** Colonist suit index (into the client SUITS table). */
+  suit: number;
+}
+
 export interface InitResponse {
   type: 'colony-init';
   player: PlayerProfile | null;
+  /** Present when logged out: guests play but never persist. */
+  guest: GuestProfile | null;
   colony: ColonySnapshot;
   /** Newest-first colony events since the player's last visit. */
   report: string[];

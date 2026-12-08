@@ -257,8 +257,14 @@ export function setupChat(deps: ChatDeps): ChatHandle {
     unread = 0;
     badge.style.display = 'none';
     sheet.style.display = '';
+    syncReadOnly();
     stickAboveKeyboard();
-    input.focus({ preventScroll: true });
+    if (deps.isLoggedIn()) input.focus({ preventScroll: true });
+    else {
+      // Persistent (no auto-hide): the panel is read-only for guests.
+      note.textContent = 'Log in to chat.';
+      note.style.display = '';
+    }
   }
 
   function closePanel(): void {
@@ -383,6 +389,8 @@ export function setupChat(deps: ChatDeps): ChatHandle {
   // Long-press (touch) / right-click (desktop) → Report (+ Delete/Mute).
   let pressTimer: number | null = null;
   const openMenuFor = (msgEl: HTMLElement, x: number, y: number): void => {
+    // Guests have no report/delete actions.
+    if (!deps.isLoggedIn()) return;
     const id = msgEl.dataset.id;
     const from = msgEl.dataset.from;
     if (!id) return;
@@ -459,6 +467,16 @@ export function setupChat(deps: ChatDeps): ChatHandle {
       menu.style.display = 'none';
     }
   });
+
+  // Logged out = read-only: no input, emotes or picker, just the feed
+  // plus the login note. Guests can read but never send (the server 401s).
+  function syncReadOnly(): void {
+    const ro = !deps.isLoggedIn();
+    form.style.display = ro ? 'none' : '';
+    quick.style.display = ro ? 'none' : '';
+    if (ro) picker.style.display = 'none';
+  }
+  syncReadOnly();
 
   // Phone keyboard: keep the sheet above it via the visual viewport.
   function stickAboveKeyboard(): void {

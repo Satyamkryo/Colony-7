@@ -27,6 +27,13 @@ export function suitFor(username: string): Suit {
   return suit;
 }
 
+/** Guest look from the server profile (suit index into SUITS). */
+export function suitByIndex(i: number): Suit {
+  const suit = SUITS[((Math.floor(i) % SUITS.length) + SUITS.length) % SUITS.length];
+  if (!suit) throw new Error('suit table is empty');
+  return suit;
+}
+
 function hex(h: string): [number, number, number] {
   return [
     parseInt(h.slice(1, 3), 16),

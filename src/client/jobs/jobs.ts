@@ -114,7 +114,13 @@ export interface JobOpts {
   onDeck?: () => void;
   /** Live server assignments (locationId → task), refreshed by the poll. */
   getTasks: () => Record<string, TaskAssignment>;
+  /** Guests practice without persisting: start/complete carry a session token. */
+  isGuest: () => boolean;
+  guestId: () => string | null;
 }
+
+/** Shown once per session on the first unsaved guest reward. */
+let guestNudged = false;
 
 export function setupJobs(opts: JobOpts): JobsApi {
   const openJob = (buildingId: string, buildingName: string): void => {
@@ -201,8 +207,10 @@ async function runJob(
   }
   let start: JobStartResponse;
   try {
-    const body: { locationId: string; system?: SystemId } = { locationId: ctl.locationId };
+    const body: { locationId: string; system?: SystemId; guestId?: string } = { locationId: ctl.locationId };
     if (type === 'delivery') body.system = dest;
+    const gid = opts.guestId();
+    if (opts.isGuest() && gid) body.guestId = gid;
     start = await post<JobStartResponse>('/api/job/start', body);
   } catch (e) {
     if (!ctl.isOpen()) return;
@@ -288,11 +296,14 @@ async function runJob(
 
   let done: JobCompleteResponse;
   try {
-    done = await post<JobCompleteResponse>('/api/job/complete', {
+    const cbody: { jobId: string; stars: number; durationMs: number; guestId?: string } = {
       jobId: start.jobId,
       stars,
       durationMs,
-    });
+    };
+    const gid = opts.guestId();
+    if (opts.isGuest() && gid) cbody.guestId = gid;
+    done = await post<JobCompleteResponse>('/api/job/complete', cbody);
   } catch (e) {
     if (!ctl.isOpen()) return;
     root.innerHTML = '';
@@ -309,9 +320,10 @@ async function runJob(
     return;
   }
 
-  if (!done.failed) {
+  if (!done.failed && done.saved) {
     // Authoritative balance from the server: the HUD rolls to it at once.
     // The count-up plays the reward sound; the card stays silent on success.
+    // Guests skip this: nothing lands, the card shows what they WOULD have earned.
     opts.onCredits(done.net, done.balance, done.balanceAt);
     opts.onSystemHealed?.();
   }
@@ -362,6 +374,12 @@ function showResult(
 ): void {
   // Jobs before this one today set the band that priced this reward.
   const bandMult = done.failed ? 1 : diminishMult(Math.max(0, done.jobsToday - 1));
+  // Guests never save: "+N (not saved)" plus the login nudge, once per session.
+  const nudge =
+    !done.failed && !done.saved && !guestNudged
+      ? `<div class="c7-result__row"><span>Nice work! Log in to keep your credits and join the chat.</span><span></span></div>`
+      : '';
+  if (nudge) guestNudged = true;
   root.innerHTML =
     `<div class="c7 c7-result" style="width:100%">` +
     `<p class="c7-result__head">${done.failed ? 'Blown it' : JOB_TITLE[type]}</p>` +
@@ -369,7 +387,10 @@ function showResult(
     `<div class="c7-result__rows">` +
     (done.failed
       ? `<div class="c7-result__row"><span>No reward, try again</span><span class="c7-num">+0</span></div>`
-      : `<div class="c7-result__row"><span>${iconSpan('credits', 22)} Earned</span><span class="c7-num">+${done.net}</span></div>` +
+      : !done.saved
+        ? `<div class="c7-result__row"><span>${iconSpan('credits', 22)} Earned</span><span class="c7-num">+${done.net} (not saved)</span></div>` +
+          nudge
+        : `<div class="c7-result__row"><span>${iconSpan('credits', 22)} Earned</span><span class="c7-num">+${done.net}</span></div>` +
         (bandMult < 1
           ? `<div class="c7-result__row"><span>Daily bonus used up</span><span class="c7-num">×${bandMult}</span></div>`
           : '') +

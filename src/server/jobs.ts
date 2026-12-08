@@ -136,7 +136,14 @@ const FAILED_BASE = {
   jobsToday: 0,
   streak: 0,
   systemHealth: null,
+  saved: true,
 } as const;
+
+/** Server-side owner key. Guests have no userId: their token binds
+ * `guest:{sessionToken}`, and completions never persist anything. */
+export function isGuestOwner(owner: string): boolean {
+  return owner.startsWith('guest:');
+}
 
 /** Complete a job. Throws on unknown/foreign/expired jobs and bad timing. */
 export async function completeJob(
@@ -161,15 +168,49 @@ export async function completeJob(
     throw new Error(invalid);
   }
   const today = dayStr(now);
+  const guest = isGuestOwner(job.userId);
 
   // 0 stars = failed run: consume the job, pay and count nothing.
   if (stars === 0) {
     await redis.del(JOB_KEY(jobId));
+    if (guest) {
+      console.log(`c7:job guest=${job.userId} job=${jobId} failed stars=0 saved=false`);
+      return { ...FAILED_BASE, jobId, saved: false, balance: 0, balanceAt: now };
+    }
     const pkey = PLAYER_KEY(username);
     const praw = await redis.hGetAll(pkey);
     const balance = parseInt(praw['credits'] ?? '0', 10) || 0;
     console.log(`c7:job user=${username} job=${jobId} failed stars=0 balance=${balance}`);
     return { ...FAILED_BASE, jobId, balance, balanceAt: now };
+  }
+
+  // Guests practice for real but persist nothing: no credits, no streak,
+  // no crew, no heals, no reroll. The card shows what they WOULD have earned.
+  if (guest) {
+    const { gross, net } = splitReward(
+      baseReward(job.difficulty),
+      stars as 1 | 2 | 3,
+      0
+    );
+    console.log(
+      `c7:job guest=${job.userId} job=${jobId} loc=${job.locationId} type=${job.type} ` +
+        `diff=${job.difficulty} stars=${stars} gross=${gross} net=${net} saved=false`
+    );
+    await redis.del(JOB_KEY(jobId));
+    return {
+      type: 'job-complete',
+      jobId,
+      failed: false,
+      stars: stars as number,
+      gross,
+      net,
+      jobsToday: 0,
+      streak: 0,
+      systemHealth: null,
+      saved: false,
+      balance: 0,
+      balanceAt: now,
+    };
   }
 
   // Day rollover mirrors recordVisit: a new day starts counts at zero.
@@ -248,6 +289,7 @@ export async function completeJob(
     jobsToday,
     streak,
     systemHealth,
+    saved: true,
     balance,
     balanceAt: now,
   };

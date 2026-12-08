@@ -213,6 +213,12 @@ export function isValidStars(s: unknown): s is 0 | 1 | 2 | 3 {
   return s === 0 || s === 1 || s === 2 || s === 3;
 }
 
+/** Guest session token: 1–32 alphanumerics/dashes (no ':' — that prefix
+ * marks server-side guest owners and must never collide with usernames). */
+export function isGuestId(g: unknown): g is string {
+  return typeof g === 'string' && /^[A-Za-z0-9-]{1,32}$/.test(g);
+}
+
 /**
  * Pure validation for /api/job/complete (also used by the server route).
  * Returns the rejection reason, or null when the completion may proceed.
@@ -291,6 +297,8 @@ export interface JobCompleteResponse {
   streak: number;
   /** Persisted system health after the bump (null for reboot). */
   systemHealth: number | null;
+  /** False for guests: the reward is hypothetical, nothing was written. */
+  saved: boolean;
   /** Authoritative coin balance right after this reward landed. */
   balance: number;
   /** Server timestamp of the balance write: the client ignores any older

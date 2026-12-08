@@ -35,7 +35,10 @@ export interface BoardHandle {
   getTasks: () => Record<string, TaskAssignment>;
 }
 
-export function setupBoard(credits: () => number): BoardHandle {
+export function setupBoard(
+  credits: () => number,
+  opts?: { guest: () => boolean }
+): BoardHandle {
   const hud = document.createElement('div');
   hud.className = 'c7 c7-hud';
   hud.id = 'c7-board-hud';
@@ -76,7 +79,7 @@ export function setupBoard(credits: () => number): BoardHandle {
   let displayCredits: number | null = null;
 
   const render = (): void => {
-    const shown = displayCredits ?? credits();
+    const shown = opts?.guest() ? 'Guest' : String(displayCredits ?? credits());
     pill.innerHTML =
       iconSpan('credits', 28) + `<span class="c7-num">${shown}</span>`;
     chips.innerHTML = SYS_META.map(({ id, icon: ic }) => {

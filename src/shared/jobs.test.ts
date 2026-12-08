@@ -6,6 +6,7 @@ import {
   assignTaskType,
   baseReward,
   diminishMult,
+  isGuestId,
   isJobType,
   isValidStars,
   jobSystem,
@@ -131,5 +132,13 @@ void describe('guards', () => {
     assert.equal(isJobType('hacking'), false);
     assert.equal(isValidStars(3), true);
     assert.equal(isValidStars(4), false);
+  });
+  void it('accepts guest session tokens, rejects junk and colons', () => {
+    assert.equal(isGuestId('gabc123'), true);
+    assert.equal(isGuestId('Guest-XYZ-9'), true);
+    assert.equal(isGuestId('guest:abc'), false);
+    assert.equal(isGuestId(''), false);
+    assert.equal(isGuestId('a'.repeat(33)), false);
+    assert.equal(isGuestId(null), false);
   });
 });

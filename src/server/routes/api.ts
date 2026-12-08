@@ -14,6 +14,7 @@ import {
   recordVisit,
 } from '../colony';
 import { completeJob, startJob } from '../jobs';
+import { isGuestId } from '../../shared/jobs';
 import {
   clearChat,
   deleteChatMessage,
@@ -68,9 +69,16 @@ api.get('/init', async (c) => {
 
     if (!username) {
       const visitors = await recentVisitors(null, now);
+      // Guests play but never persist: random name + colonist suit from
+      // the server, kept stable for the session by the client.
+      const guest = {
+        name: `Guest-${100 + Math.floor(Math.random() * 900)}`,
+        suit: Math.floor(Math.random() * 7),
+      };
       return c.json<InitResponse>({
         type: 'colony-init',
         player: null,
+        guest,
         colony,
         report: [],
         visitors,
@@ -97,6 +105,7 @@ api.get('/init', async (c) => {
         streak: visit.streak,
         jobsToday: visit.jobsToday,
       },
+      guest: null,
       colony,
       report,
       visitors,
@@ -130,22 +139,30 @@ api.get('/colony', async (c) => {
 api.post('/job/start', async (c) => {
   try {
     const username = await reddit.getCurrentUsername();
-    if (!username) {
-      return c.json<ErrorResponse>(
-        { status: 'error', message: 'login required for jobs' },
-        401
-      );
-    }
     const body = (await c.req.json().catch(() => null)) as {
       locationId?: unknown;
       system?: unknown;
+      guestId?: unknown;
     } | null;
+    // Guests play with a session token (no userId): the token binds
+    // `guest:{id}` and completions persist nothing. The server enforces
+    // this — the client merely passes its session token through.
+    let owner: string | null = username ?? null;
+    if (!owner) {
+      if (!isGuestId(body?.guestId)) {
+        return c.json<ErrorResponse>(
+          { status: 'error', message: 'login required for jobs' },
+          401
+        );
+      }
+      owner = `guest:${body.guestId}`;
+    }
     const now = await effectiveNow();
     const snap = await loadSnapshot();
     const faults = {} as Record<SystemId, Fault>;
     for (const id of SYSTEM_IDS) faults[id] = snap.systems[id]?.fault ?? 'none';
     const res = await startJob(
-      username,
+      owner,
       body?.locationId,
       body?.system,
       faults,
@@ -169,17 +186,24 @@ api.post('/job/start', async (c) => {
 api.post('/job/complete', async (c) => {
   try {
     const username = await reddit.getCurrentUsername();
-    if (!username) {
-      return c.json<ErrorResponse>(
-        { status: 'error', message: 'login required for jobs' },
-        401
-      );
-    }
     const body = (await c.req.json().catch(() => null)) as {
       jobId?: unknown;
       stars?: unknown;
       durationMs?: unknown;
+      guestId?: unknown;
     } | null;
+    // Same owner rule as start: logged-in user, or the guest session token
+    // the job was issued to. Either way the server re-checks the token.
+    let owner: string | null = username ?? null;
+    if (!owner) {
+      if (!isGuestId(body?.guestId)) {
+        return c.json<ErrorResponse>(
+          { status: 'error', message: 'login required for jobs' },
+          401
+        );
+      }
+      owner = `guest:${body.guestId}`;
+    }
     if (typeof body?.jobId !== 'string') {
       return c.json<ErrorResponse>(
         { status: 'error', message: 'jobId is required' },
@@ -188,7 +212,7 @@ api.post('/job/complete', async (c) => {
     }
     const now = await effectiveNow();
     const res = await completeJob(
-      username,
+      owner,
       body.jobId,
       body?.stars,
       body?.durationMs,

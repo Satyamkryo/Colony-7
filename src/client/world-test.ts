@@ -7,6 +7,7 @@ import { ROVER_LOOP, TOWN_RADIUS } from './world/town';
 import { CAM_FAR, CAM_FOV, CAM_NEAR, DEV, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
+import { suitByIndex, type Suit } from './colonist';
 import { adjustZoom, getZoom, snapFollowCamera, updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
 import { setupChat } from './ui/chat';
@@ -152,6 +153,31 @@ async function startWorld(
     let playerName = 'stranger';
     let loggedIn = false;
     let playerSnoov: string | null = null;
+    // Guest session (Part 10): logged-out players get a server-dealt
+    // Guest-NNN name + colonist suit, kept stable for the session.
+    const GUEST_KEY = 'c7-guest';
+    let guestToken: string | null = null;
+    let guestSuit: Suit | null = null;
+    const readGuest = (): { name: string; suit: number; token: string } | null => {
+      try {
+        const raw = window.sessionStorage.getItem(GUEST_KEY);
+        if (!raw) return null;
+        const g = JSON.parse(raw) as { name?: unknown; suit?: unknown; token?: unknown };
+        if (typeof g.name !== 'string' || typeof g.suit !== 'number') return null;
+        if (!/^Guest-\d{3}$/.test(g.name)) return null;
+        if (typeof g.token !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(g.token)) return null;
+        return { name: g.name, suit: g.suit, token: g.token };
+      } catch {
+        return null;
+      }
+    };
+    const writeGuest = (g: { name: string; suit: number; token: string }): void => {
+      try {
+        window.sessionStorage.setItem(GUEST_KEY, JSON.stringify(g));
+      } catch {
+        // Private mode: guest lasts this page load.
+      }
+    };
     // Authoritative coins: only a server balance newer than the last
     // applied write may land. Polls never carry credits, so they can never
     // roll the pill back over a fresher reward.
@@ -178,6 +204,18 @@ async function startWorld(
               playerName = init.player?.username ?? 'stranger';
               loggedIn = init.player != null;
               playerSnoov = init.player?.snoovatarUrl ?? null;
+              if (!loggedIn && init.guest) {
+                const stored = readGuest();
+                const session = stored ?? {
+                  name: init.guest.name,
+                  suit: init.guest.suit,
+                  token: `g${Math.random().toString(36).slice(2, 12)}`,
+                };
+                writeGuest(session);
+                playerName = session.name;
+                guestToken = session.token;
+                guestSuit = suitByIndex(session.suit);
+              }
               wallet.credits = init.player?.credits ?? 0;
               wallet.at = init.colony.now;
               initReport = init.report;
@@ -218,6 +256,7 @@ async function startWorld(
     const player = await spawnPlayer(scene, {
       username: playerName,
       snoovatarUrl: playerSnoov,
+      ...(guestSuit ? { suit: guestSuit } : {}),
     });
     // Dev-only top-view state: height + ground target. The target lets the
     // top camera pan (click-hold-drag) so the whole dome is reachable.
@@ -318,7 +357,9 @@ async function startWorld(
     if (ROVER_LOOP.length > 0) {
       rover = await spawnMover(scene, 'models/space-kit/rover.glb', ROVER_LOOP, 6);
     }
-    const board = setupBoard(() => wallet.credits);
+    const board = setupBoard(() => wallet.credits, {
+      guest: () => !loggedIn,
+    });
     // Phase 1 review controls (WORLD TEST only, debug UI — delete before launch).
     // Phone has no URL bar, so the ?phase= / ?topdown= overrides get buttons.
     // Gated: with DEV = false no debug UI shows.
@@ -449,6 +490,8 @@ async function startWorld(
       },
       sfx: (n) => audio.sfx(n),
       getTasks: () => board.getTasks(),
+      isGuest: () => !loggedIn,
+      guestId: () => guestToken,
       onDeck: () => {
         void openDeck(
           (t) => vela.say(t),

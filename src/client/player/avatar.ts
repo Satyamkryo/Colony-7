@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadColonistBase, recolorColonist, suitFor } from '../colonist';
+import { loadColonistBase, recolorColonist, suitFor, type Suit } from '../colonist';
 import { makeAvatarCard, prepareAvatarImage, updateTagScale } from '../billboard';
 import type { MoveVec } from './controls';
 import { AVATAR_HEIGHT } from '../config';
@@ -37,6 +37,8 @@ export interface PlayerAvatar {
 export interface SpawnOptions {
   username: string;
   snoovatarUrl: string | null;
+  /** Guest look override: server-assigned suit instead of the name hash. */
+  suit?: Suit;
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -54,16 +56,17 @@ export async function spawnPlayer(
   opts: SpawnOptions
 ): Promise<PlayerAvatar> {
   let canvas: HTMLCanvasElement;
+  const suit = opts.suit ?? suitFor(opts.username);
   if (opts.snoovatarUrl) {
     try {
       canvas = prepareAvatarImage(await loadImage(opts.snoovatarUrl)).canvas;
     } catch {
       const base = await loadColonistBase();
-      canvas = prepareAvatarImage(recolorColonist(base, suitFor(opts.username))).canvas;
+      canvas = prepareAvatarImage(recolorColonist(base, suit)).canvas;
     }
   } else {
     const base = await loadColonistBase();
-    canvas = prepareAvatarImage(recolorColonist(base, suitFor(opts.username))).canvas;
+    canvas = prepareAvatarImage(recolorColonist(base, suit)).canvas;
   }
   const card = makeAvatarCard(toTexture(canvas), opts.username, true);
   // Player blob shadow travels with the card (not part of town instancing).
