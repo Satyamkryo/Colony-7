@@ -768,3 +768,39 @@ export const ROVER_LOOP: [number, number][] = [];
 export function promptWorldPos(b: Building): [number, number] {
   return [b.pos[0] + b.prompt.dx, b.pos[1] + b.prompt.dz];
 }
+
+/**
+ * Prompt footprint radius (local metres): the solid mass plus adjacent
+ * annexes and lawn pieces. Anything farther than collision.r + 12 is
+ * scatter (e.g. park-270's far trees), not footprint — those get their own
+ * per-spot triggers instead. Rotation-invariant: only distances are used.
+ */
+export function footprintR(b: Building): number {
+  const adj = b.collision.r + 12;
+  let r = b.collision.r;
+  for (const bl of b.blockers ?? []) {
+    const d = Math.hypot(bl.dx, bl.dz);
+    if (d <= adj) r = Math.max(r, d + bl.r);
+  }
+  for (const pm of b.models) {
+    const o = pm.offset;
+    if (!o) continue;
+    const d = Math.hypot(o[0] ?? 0, o[2] ?? 0);
+    if (d <= adj) r = Math.max(r, d + 2);
+  }
+  return r;
+}
+
+/**
+ * Scatter spots (world metres): blocker circles beyond the footprint —
+ * walk-up triggers so e.g. any park-270 tree raises the park prompt.
+ * Pure (rotation applied by the caller building the world).
+ */
+export function scatterSpots(b: Building): { dx: number; dz: number; r: number }[] {
+  const adj = b.collision.r + 12;
+  const out: { dx: number; dz: number; r: number }[] = [];
+  for (const bl of b.blockers ?? []) {
+    if (Math.hypot(bl.dx, bl.dz) > adj) out.push({ dx: bl.dx, dz: bl.dz, r: bl.r });
+  }
+  return out;
+}

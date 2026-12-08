@@ -20,7 +20,9 @@ import {
   SPOKE_BEARINGS,
   SPOKE_R_IN,
   TRACK_WPS,
+  footprintR,
   promptWorldPos,
+  scatterSpots,
   type Building,
   type LawnLot,
 } from './town';
@@ -95,7 +97,17 @@ const LOT_CORNER = 4;
 
 export interface WorldRefs {
   colliders: { x: number; z: number; r: number }[];
-  prompts: { building: Building; x: number; z: number; radius: number; y: number }[];
+  prompts: {
+    building: Building;
+    x: number;
+    z: number;
+    radius: number;
+    y: number;
+    /** Footprint radius (m): trigger measures from this edge, any side. */
+    footR: number;
+    /** World-space scatter spots (far blockers) with their own triggers. */
+    farSpots: { x: number; z: number; r: number }[];
+  }[];
   sun: THREE.DirectionalLight;
   /** Night moon: weak cool-blue, its own fixed MOON_DIR, same follow rig. */
   moon: THREE.DirectionalLight;
@@ -790,12 +802,20 @@ export async function buildWorld(
       if (h > top) top = h;
     }
     const [px, pz] = promptWorldPos(b);
+    const oc = Math.cos(b.rotationY);
+    const os = Math.sin(b.rotationY);
     refs.prompts.push({
       building: b,
       x: px,
       z: pz,
       radius: b.prompt.radius,
       y: Math.max(4, top + 1.5),
+      footR: footprintR(b),
+      farSpots: scatterSpots(b).map((s) => ({
+        x: b.pos[0] + s.dx * oc + s.dz * os,
+        z: b.pos[1] - s.dx * os + s.dz * oc,
+        r: s.r,
+      })),
     });
   }
 
@@ -1071,6 +1091,14 @@ export async function buildWorld(
         const [px, pz] = promptWorldPos(b);
         pr.x = px;
         pr.z = pz;
+        pr.footR = footprintR(b);
+        const oc = Math.cos(b.rotationY);
+        const os = Math.sin(b.rotationY);
+        pr.farSpots = scatterSpots(b).map((s) => ({
+          x: b.pos[0] + s.dx * oc + s.dz * os,
+          z: b.pos[1] - s.dx * os + s.dz * oc,
+          r: s.r,
+        }));
         let top = 0;
         for (const pm of b.models) {
           const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;

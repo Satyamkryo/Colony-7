@@ -12,6 +12,38 @@ export interface PromptHandle {
   dispose: () => void;
 }
 
+/** Pure trigger geometry for one prompt: footprint centre + ring. */
+export interface PromptSpot {
+  bx: number;
+  bz: number;
+  footR: number;
+  radius: number;
+  farSpots: { x: number; z: number; r: number }[];
+}
+
+/**
+ * Any-side pick, pure and unit-tested: distance to the footprint edge
+ * (bounding circle), scatter spots on their own, nearest edge wins.
+ * Returns the spot index, or -1 when nothing is in range.
+ */
+export function pickPromptIndex(spots: PromptSpot[], px: number, pz: number): number {
+  let best = -1;
+  let bestEdge = Infinity;
+  for (let i = 0; i < spots.length; i++) {
+    const s = spots[i];
+    if (!s) continue;
+    let edge = Math.hypot(px - s.bx, pz - s.bz) - s.footR;
+    for (const f of s.farSpots) {
+      const fe = Math.hypot(px - f.x, pz - f.z) - f.r;
+      if (fe < edge) edge = fe;
+    }
+    if (edge >= s.radius || edge >= bestEdge) continue;
+    bestEdge = edge;
+    best = i;
+  }
+  return best;
+}
+
 const _v = new THREE.Vector3();
 
 export function setupPrompts(
@@ -67,40 +99,44 @@ export function setupPrompts(
   window.addEventListener('keydown', onKey);
 
   const update = (camera: THREE.Camera, playerPos: THREE.Vector3): void => {
-    let best = -1;
-    let bestD = Infinity;
-    for (let i = 0; i < refs.prompts.length; i++) {
-      const p = refs.prompts[i];
-      if (!p) continue;
-      const d = Math.hypot(playerPos.x - p.x, playerPos.z - p.z);
-      if (d >= p.radius || d >= bestD) continue;
-      // Front-door rule: the player must stand on the prompt's side of
-      // the building (within ~65° of the prompt direction), not behind it.
-      const [bx, bz] = p.building.pos;
-      const dx = p.x - bx;
-      const dz = p.z - bz;
-      const px = playerPos.x - bx;
-      const pz = playerPos.z - bz;
-      const dl = Math.hypot(dx, dz) || 1;
-      const pl = Math.hypot(px, pz) || 1;
-      if ((dx * px + dz * pz) / (dl * pl) < 0.42) continue;
-      bestD = d;
-      best = i;
-    }
-    current = best;
-    if (best < 0) {
+    // Any-side rule: distance to the footprint edge (bounding circle from
+    // collision + adjacent annexes/lawn), not to the door point. Scatter
+    // spots (far park trees) trigger on their own. Nearest edge wins, so
+    // overlapping locations resolve to the closer one. No front-door cone.
+    const spots: PromptSpot[] = refs.prompts.map((p) => ({
+      bx: p?.building.pos[0] ?? 0,
+      bz: p?.building.pos[1] ?? 0,
+      footR: p?.footR ?? 0,
+      radius: p?.radius ?? 0,
+      farSpots: p?.farSpots ?? [],
+    }));
+    current = pickPromptIndex(spots, playerPos.x, playerPos.z);
+    if (current < 0) {
       bubble.style.display = 'none';
       goBtn.style.display = 'none';
       // Card hidden (walked away): re-arm GO for the next approach.
       firedFor = -2;
       return;
     }
-    const p = refs.prompts[best];
+    const p = refs.prompts[current];
     if (!p) return;
     if (nameEl) nameEl.textContent = getTaskLabel?.(p.building) ?? p.building.name;
-    // Float over the prompt spot (big buildings can be off-screen at this zoom).
+    // Float over the player's side: footprint edge toward the player at
+    // roofline height (big buildings can be off-screen at this zoom).
     // +2.5 m clears the player's name tag, which rides ~2–3 m up.
-    _v.set(p.x, p.y + 2.5, p.z).project(camera);
+    const [bx, bz] = p.building.pos;
+    let ex = playerPos.x - bx;
+    let ez = playerPos.z - bz;
+    const el = Math.hypot(ex, ez);
+    if (el > 0.001) {
+      const k = Math.min(p.footR, el) / el;
+      ex *= k;
+      ez *= k;
+    } else {
+      ex = 0;
+      ez = 0;
+    }
+    _v.set(bx + ex, p.y + 2.5, bz + ez).project(camera);
     if (_v.z > 1) {
       bubble.style.display = 'none';
     } else {
