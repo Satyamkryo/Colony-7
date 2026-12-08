@@ -101,8 +101,6 @@ Pack `License.txt` files are kept in `assets-source/` as proof.
 ### Audio
 | Asset | Author | Licence |
 |---|---|---|
-| Interface Sounds: tap (`select_001`), good (`confirmation_001`), bad (`error_004`), alarm (`glitch_001`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Sci-Fi Sounds: rocket launch (`explosionCrunch_000`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Ambient loop (`public/audio/ambient.mp3`, byte-identical to `outer_space.mp3`) | Source unverified | Licence unverified. Replace or confirm before reusing outside this project |
 
 ### Fonts

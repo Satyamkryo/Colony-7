@@ -27,10 +27,10 @@ export interface BoardHandle {
   dispose: () => void;
   /**
    * Roll the coin pill from its current number to `to` over ~0.8 s
-   * (ease-out) with a floating +NN and a coin sound. Called the moment a
+   * (ease-out) with a floating +NN. Called the moment a
    * job reward lands — no waiting for the next poll.
    */
-  pulseCredits: (to: number, net: number, sfx: () => void) => void;
+  pulseCredits: (to: number, net: number) => void;
   /** Latest server task assignments (locationId → task), {} until first poll. */
   getTasks: () => Record<string, TaskAssignment>;
 }
@@ -167,14 +167,13 @@ export function setupBoard(
       sheet.remove();
     },
     getTasks: (): Record<string, TaskAssignment> => snap?.tasks ?? {},
-    pulseCredits: (to: number, net: number, sfx: () => void) => {
+    pulseCredits: (to: number, net: number) => {
     const from = displayCredits ?? credits();
     if (net <= 0 || to === from) {
       displayCredits = null;
       render();
       return;
     }
-    sfx();
     const fl = document.createElement('span');
     fl.className = 'c7-hud__gain';
     fl.textContent = `+${net}`;

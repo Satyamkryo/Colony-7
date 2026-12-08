@@ -1,7 +1,7 @@
-// Colony 7 settings (permanent game code): Panel with Music, Sound
-// effects, Reduce motion, Chat. Persisted in localStorage; every read/write
+// Colony 7 settings (permanent game code): Panel with Music, Reduce
+// motion, Chat. Persisted in localStorage; every read/write
 // is guarded so private mode falls back to defaults.
-// Music/SFX state lives in the audio API (single source of truth): the
+// Music state lives in the audio API (single source of truth): the
 // panel reads it live on every open, so the HUD mute button and the panel
 // can never disagree.
 import type { AudioApi } from '../audio/audio';
@@ -9,7 +9,6 @@ import { icon } from './icons';
 
 export interface Settings {
   music: boolean;
-  sfx: boolean;
   /** Skip the dive: fade straight into the follow camera. */
   motion: boolean;
   /** Stored for the chat task; nothing reads it yet. */
@@ -18,7 +17,6 @@ export interface Settings {
 
 const KEYS = {
   music: 'c7-music',
-  sfx: 'c7-sfx',
   motion: 'c7-motion',
   chat: 'c7-chat',
 } as const;
@@ -42,7 +40,6 @@ function write(key: string, value: string): void {
 export function loadSettings(): Settings {
   return {
     music: read(KEYS.music) !== '0',
-    sfx: read(KEYS.sfx) !== '0',
     motion: read(KEYS.motion) === '1',
     chat: read(KEYS.chat) !== '0',
   };
@@ -121,17 +118,6 @@ export function setupSettings(deps: SettingsDeps): {
       }
     );
     row(
-      'Sound effects',
-      [
-        { value: 'on', label: 'On', active: deps.audio.sfxOn() },
-        { value: 'off', label: 'Off', active: !deps.audio.sfxOn() },
-      ],
-      (v) => {
-        deps.audio.setSfx(v === 'on');
-        render();
-      }
-    );
-    row(
       'Reduce motion',
       [
         { value: 'on', label: 'On', active: s.motion },
@@ -172,7 +158,7 @@ export function setupSettings(deps: SettingsDeps): {
   applyMotionClass(s.motion);
   document.body.appendChild(panel);
 
-  // Re-read on every open: Music/SFX live in the audio API (single source
+  // Re-read on every open: Music lives in the audio API (single source
   // of truth) and the panel repaints from it, so Settings and the game
   // can never disagree.
   const openPanel = (): void => {

@@ -18,6 +18,8 @@ export const JOB_TITLE: Record<JobType, string> = {
   reboot: 'Reboot the bot',
   delivery: 'Run the delivery',
   dustSweep: 'Dust Sweep',
+  patchCracks: 'Seal the Cracks',
+  wireMatch: 'Reconnect the Wires',
 };
 
 export const DIFF_LABEL: Record<TaskDifficulty, string> = {
@@ -130,7 +132,6 @@ let guestNudged = false;
 
 export function setupJobs(opts: JobOpts): JobsApi {
   const openJob = (buildingId: string, buildingName: string): void => {
-    opts.sfx?.('tap');
     // The task comes from the server assignment, never from the client.
     const assigned = opts.getTasks()[buildingId];
     const { root, close, setOnX } = modal();
@@ -325,12 +326,10 @@ async function runJob(
 
   if (!done.failed && done.saved) {
     // Authoritative balance from the server: the HUD rolls to it at once.
-    // The count-up plays the reward sound; the card stays silent on success.
     // Guests skip this: nothing lands, the card shows what they WOULD have earned.
     opts.onCredits(done.net, done.balance, done.balanceAt);
     opts.onSystemHealed?.();
   }
-  if (done.failed) opts.sfx?.('bad');
   showResult(root, finishClose, playType, ctl.buildingName, ctl.locationId, done);
 }
 

@@ -455,7 +455,6 @@ async function startWorld(
       topping()
         ? `cam: top H=${topViewState.h.toFixed(0)} @[${topViewState.x.toFixed(0)},${topViewState.z.toFixed(0)}] far=${camera.far.toFixed(0)} near=${camera.near} fog=${scene.fog ? 'on' : 'off'}`
         : `cam: follow zoom=${getZoom().toFixed(2)} far=${camera.far.toFixed(0)} fog=${scene.fog ? 'on' : 'off'}`;
-    const audio = deps.audio;
     const vela = setupVela();
     // No bubble on the title screen or during the dive: everything queues
     // and the first message shows only after the HUD has faded in.
@@ -474,23 +473,20 @@ async function startWorld(
       for (const sys of ['power', 'oxygen', 'life', 'network'] as const) {
         if (faults[sys] !== 'none' && lastFaults[sys] === 'none') {
           vela.say(velaFault(sys, faults[sys]));
-          audio.sfx('alarm');
         }
         lastFaults[sys] = faults[sys];
       }
       const sev = snap.forecast.severity ?? null;
       if (sev !== null && sev !== lastStorm) {
         vela.say(velaStorm(sev));
-        audio.sfx('alarm');
       }
       lastStorm = sev;
     });
     const { openJob } = setupJobs({
       onCredits: (net, balance, balanceAt) => {
         setWallet(balance, balanceAt);
-        board.pulseCredits(balance, net, () => audio.sfx('good'));
+        board.pulseCredits(balance, net);
       },
-      sfx: (n) => audio.sfx(n),
       getTasks: () => board.getTasks(),
       isGuest: () => !loggedIn,
       guestId: () => guestToken,

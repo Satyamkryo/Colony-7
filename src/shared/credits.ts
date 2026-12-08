@@ -86,18 +86,6 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Audio',
     rows: [
       {
-        asset: 'Interface Sounds: tap (select_001), good (confirmation_001), bad (error_004), alarm (glitch_001)',
-        author: 'Kenney (kenney.nl)',
-        licence: 'CC0',
-        href: CC0,
-      },
-      {
-        asset: 'Sci-Fi Sounds: rocket launch (explosionCrunch_000)',
-        author: 'Kenney (kenney.nl)',
-        licence: 'CC0',
-        href: CC0,
-      },
-      {
         asset: 'Ambient loop (public/audio/ambient.mp3, from outer_space.mp3)',
         author: 'Source unverified',
         licence: 'Licence unverified. Replace or confirm before reusing outside this project',
