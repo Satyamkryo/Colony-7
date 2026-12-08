@@ -247,7 +247,7 @@ function balance(
       } else if (checks >= 8) {
         resolve({ stars: 0 });
       } else {
-        ok.textContent = `STABILIZE (${checks} — off-balance)`;
+        ok.textContent = `STABILIZE (${checks}, off-balance)`;
       }
     });
   });

@@ -22,7 +22,7 @@ const CARDS: { icon: IconName; head: string; text: string }[] = [
   {
     icon: 'star',
     head: 'Colony 7',
-    text: 'A cozy dome on Mars — the whole subreddit keeps it alive.',
+    text: 'A cozy dome on Mars. The whole subreddit keeps it alive.',
   },
   {
     icon: 'robot',
@@ -32,12 +32,12 @@ const CARDS: { icon: IconName; head: string; text: string }[] = [
   {
     icon: 'credits',
     head: 'Jobs',
-    text: 'Short mini-games — worse faults pay more credits.',
+    text: 'Short mini-games. Worse faults pay more credits.',
   },
   {
     icon: 'streak',
     head: 'Come back daily',
-    text: 'Random storms, daily streaks — top the Crew of the Day.',
+    text: 'Random storms, daily streaks. Top the Crew of the Day.',
   },
 ];
 

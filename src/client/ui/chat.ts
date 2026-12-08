@@ -360,7 +360,7 @@ export function setupChat(deps: ChatDeps): ChatHandle {
           retryInMs?: number;
         } | null;
         const s = Math.ceil((body?.retryInMs ?? 3000) / 1000);
-        showNote(`Slow down — try again in ${s}s.`);
+        showNote(`Slow down. Try again in ${s}s.`);
         return;
       }
       if (res.status === 400) {
@@ -375,9 +375,9 @@ export function setupChat(deps: ChatDeps): ChatHandle {
         showNote('You are muted.');
         return;
       }
-      showNote('Chat failed — reconnecting…');
+      showNote('Chat failed. Reconnecting…');
     } catch {
-      showNote('Chat failed — reconnecting…');
+      showNote('Chat failed. Reconnecting…');
     }
   }
 

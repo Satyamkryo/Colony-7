@@ -44,7 +44,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: '3D models',
     rows: [
       {
-        asset: 'Space Base Bits — habitats, cargo, storage, rover (public/models/kaykit/)',
+        asset: 'Space Base Bits: habitats, cargo, storage, rover (public/models/kaykit/)',
         author: 'Kay Lousberg (KayKit)',
         licence: 'CC0',
         href: CC0,
@@ -56,7 +56,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         href: CC0,
       },
       {
-        asset: 'Ultimate Space Kit — domes, rocks, solar panels (public/models/quaternius/)',
+        asset: 'Ultimate Space Kit: domes, rocks, solar panels (public/models/quaternius/)',
         author: 'Quaternius',
         licence: 'CC0',
         href: CC0,
@@ -64,7 +64,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       {
         asset: 'Mars globe (public/models/mars/mars.glb, from 24881_Mars_1_6792.glb)',
         author: 'Source unverified',
-        licence: 'Licence unverified — replace or confirm before reusing outside this project',
+        licence: 'Licence unverified. Replace or confirm before reusing outside this project',
         unverified: true,
       },
     ],
@@ -86,13 +86,13 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Audio',
     rows: [
       {
-        asset: 'Interface Sounds — tap (select_001), good (confirmation_001), bad (error_004), alarm (glitch_001)',
+        asset: 'Interface Sounds: tap (select_001), good (confirmation_001), bad (error_004), alarm (glitch_001)',
         author: 'Kenney (kenney.nl)',
         licence: 'CC0',
         href: CC0,
       },
       {
-        asset: 'Sci-Fi Sounds — rocket launch (explosionCrunch_000)',
+        asset: 'Sci-Fi Sounds: rocket launch (explosionCrunch_000)',
         author: 'Kenney (kenney.nl)',
         licence: 'CC0',
         href: CC0,
@@ -100,7 +100,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       {
         asset: 'Ambient loop (public/audio/ambient.mp3, from outer_space.mp3)',
         author: 'Source unverified',
-        licence: 'Licence unverified — replace or confirm before reusing outside this project',
+        licence: 'Licence unverified. Replace or confirm before reusing outside this project',
         unverified: true,
       },
     ],
@@ -110,13 +110,13 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Fonts',
     rows: [
       {
-        asset: 'Pingsan — logo and big title moments (design-system/fonts/Pingsan/, public/Pingsan.ttf)',
+        asset: 'Pingsan: logo and big title moments (design-system/fonts/Pingsan/, public/Pingsan.ttf)',
         author: 'Khurasan',
         licence: 'Free for personal and commercial use',
         href: 'https://www.fontspace.com/pingsan-font-f112393',
       },
       {
-        asset: 'Fredoka, Nunito — UI text (loaded at runtime from Google Fonts)',
+        asset: 'Fredoka, Nunito: UI text (loaded at runtime from Google Fonts)',
         author: 'Google Fonts',
         licence: 'SIL Open Font License 1.1',
         href: 'https://openfontlicense.org',
@@ -145,7 +145,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Reddit content',
     rows: [
       {
-        asset: 'Snoovatars — player avatars, loaded at runtime',
+        asset: 'Snoovatars: player avatars, loaded at runtime',
         author: 'Belong to their Reddit users',
         licence: 'Shown with the player’s avatar; not redistributed',
       },

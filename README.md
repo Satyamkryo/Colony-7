@@ -15,7 +15,7 @@
 1. **Open the Colony 7 post** in the subreddit and tap to enter the colony. You appear as your own Reddit avatar (or a colonist in a coloured jumpsuit if you don't have one).
 2. **Walk around town** with the joystick (phone) or WASD / arrow keys (desktop).
 3. **Walk up to anything that's broken.** A prompt pops up ("Power Station is failing · tap to repair"). Tap it to start the job.
-4. **Do the job** — a 10–20 second mini-game. Harder faults pay more.
+4. **Do the job**: a 10–20 second mini-game. Harder faults pay more.
 5. **Earn credits**, keep your daily streak going, and climb **Crew of the Day** on the command tower.
 6. **Come back tomorrow.** The colony wears down over time, and solar storms can hit at any moment. Check the forecast on the town board.
 
@@ -75,7 +75,7 @@ Colony 7 is open source under the BSD-3-Clause licence. Third-party assets keep 
 
 ## Credits and licences
 
-The in-game Licenses panel renders the same list from [`src/shared/credits.ts`](src/shared/credits.ts) — the two can never drift.
+The in-game Licenses panel renders the same list from [`src/shared/credits.ts`](src/shared/credits.ts): the two can never drift.
 
 ### Game
 | Asset | Author | Licence |
@@ -86,10 +86,10 @@ The in-game Licenses panel renders the same list from [`src/shared/credits.ts`](
 ### 3D models
 | Asset | Author | Licence |
 |---|---|---|
-| Space Base Bits — habitats, cargo, storage, rover (`public/models/kaykit/`) | Kay Lousberg (KayKit) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Space Base Bits: habitats, cargo, storage, rover (`public/models/kaykit/`) | Kay Lousberg (KayKit) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Space Kit · Space Station Kit · Modular Space Kit · Nature Kit (`public/models/space-kit/`, `space-station-kit/`, `nature-kit/`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Ultimate Space Kit — domes, rocks, solar panels (`public/models/quaternius/`) | Quaternius | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Mars globe (`public/models/mars/mars.glb`, from `24881_Mars_1_6792.glb`) | Source unverified | Licence unverified — replace or confirm before reusing outside this project |
+| Ultimate Space Kit: domes, rocks, solar panels (`public/models/quaternius/`) | Quaternius | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Mars globe (`public/models/mars/mars.glb`, from `24881_Mars_1_6792.glb`) | Source unverified | Licence unverified. Replace or confirm before reusing outside this project |
 
 Pack `License.txt` files are kept in `assets-source/` as proof.
 
@@ -101,15 +101,15 @@ Pack `License.txt` files are kept in `assets-source/` as proof.
 ### Audio
 | Asset | Author | Licence |
 |---|---|---|
-| Interface Sounds — tap (`select_001`), good (`confirmation_001`), bad (`error_004`), alarm (`glitch_001`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Sci-Fi Sounds — rocket launch (`explosionCrunch_000`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Ambient loop (`public/audio/ambient.mp3`, byte-identical to `outer_space.mp3`) | Source unverified | Licence unverified — replace or confirm before reusing outside this project |
+| Interface Sounds: tap (`select_001`), good (`confirmation_001`), bad (`error_004`), alarm (`glitch_001`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Sci-Fi Sounds: rocket launch (`explosionCrunch_000`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Ambient loop (`public/audio/ambient.mp3`, byte-identical to `outer_space.mp3`) | Source unverified | Licence unverified. Replace or confirm before reusing outside this project |
 
 ### Fonts
 | Asset | Author | Licence |
 |---|---|---|
-| Pingsan — logo and big title moments (`design-system/fonts/Pingsan/`, `public/Pingsan.ttf`) | Khurasan | Free for personal and commercial use (per `LICENSE.txt`: “100% free for personal and commercial use”) — [source](https://www.fontspace.com/pingsan-font-f112393) |
-| Fredoka, Nunito — UI text (loaded at runtime from Google Fonts) | Google Fonts | [SIL Open Font License 1.1](https://openfontlicense.org) |
+| Pingsan: logo and big title moments (`design-system/fonts/Pingsan/`, `public/Pingsan.ttf`) | Khurasan | Free for personal and commercial use (per `LICENSE.txt`: “100% free for personal and commercial use”). [Source](https://www.fontspace.com/pingsan-font-f112393) |
+| Fredoka, Nunito: UI text (loaded at runtime from Google Fonts) | Google Fonts | [SIL Open Font License 1.1](https://openfontlicense.org) |
 
 ### Code & libraries
 | Asset | Author | Licence |
@@ -120,4 +120,4 @@ Pack `License.txt` files are kept in `assets-source/` as proof.
 ### Reddit content
 | Asset | Author | Licence |
 |---|---|---|
-| Snoovatars — player avatars, loaded at runtime | Belong to their Reddit users | Shown with the player’s avatar; not redistributed |
+| Snoovatars: player avatars, loaded at runtime | Belong to their Reddit users | Shown with the player's avatar; not redistributed |

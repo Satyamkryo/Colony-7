@@ -160,7 +160,7 @@ export function setupJobs(opts: JobOpts): JobsApi {
       root,
       assigned.type === 'delivery'
         ? 'Crates are piling up at the Cargo Bay. Pick the right one and haul it over.'
-        : `${buildingName} needs hands. ${taskLabel(assigned)} — make it fast, make it clean.`
+        : `${buildingName} needs hands. ${taskLabel(assigned)}. Make it fast, make it clean.`
     );
     const startBtn = document.createElement('button');
     startBtn.className = 'c7 c7-btn';
@@ -403,7 +403,7 @@ function showResult(
   velaSay(
     root,
     done.failed
-      ? 'That was rough. Shake the dust off and go again — the colony only pays for finished work.'
+      ? 'That was rough. Shake the dust off and go again. The colony only pays for finished work.'
       : done.stars >= 3
         ? 'Three stars. Don\u2019t let it go to your head.'
         : done.stars === 2

@@ -14,10 +14,10 @@ const SYS_NAME: Record<SystemId, string> = {
 
 export function velaGreeting(firstVisit: boolean, reportN: number): string {
   if (firstVisit) {
-    return 'New colonist. I\u2019m Vela — I run this dome. Touch a building, tap GO, try not to break anything.';
+    return 'New colonist. I\u2019m Vela. I run this dome. Touch a building, tap GO, try not to break anything.';
   }
   if (reportN > 0) {
-    return `Back on shift. ${reportN} thing${reportN === 1 ? '' : 's'} happened while you were gone — I kept the dome standing. Mostly.`;
+    return `Back on shift. ${reportN} thing${reportN === 1 ? '' : 's'} happened while you were gone. I kept the dome standing. Mostly.`;
   }
   return 'Back on shift. Quiet dome. Suspiciously quiet.';
 }
@@ -25,7 +25,7 @@ export function velaGreeting(firstVisit: boolean, reportN: number): string {
 export function velaJobStart(type: JobType, buildingName: string): string {
   switch (type) {
     case 'reroute':
-      return `${buildingName} is flickering. Reroute the grid — follow the numbers, sparky.`;
+      return `${buildingName} is flickering. Reroute the grid: follow the numbers, sparky.`;
     case 'filterSwap':
       return 'Filters are choking. Time it right, or breathe dust.';
     case 'balance':
@@ -39,7 +39,7 @@ export function velaJobStart(type: JobType, buildingName: string): string {
 
 export function velaJobDone(stars: number, failed: boolean): string {
   if (failed) {
-    return 'That was rough. Shake the dust off — the colony only pays for finished work.';
+    return 'That was rough. Shake the dust off. The colony only pays for finished work.';
   }
   if (stars >= 3) return 'Three stars. Don\u2019t let it go to your head.';
   if (stars === 2) return 'Solid work. The colony notices.';
@@ -48,7 +48,7 @@ export function velaJobDone(stars: number, failed: boolean): string {
 
 export function velaFault(system: SystemId, fault: Fault): string {
   if (fault === 'none') return `${cap(SYS_NAME[system])} is holding. Enjoy it while it lasts.`;
-  if (fault === 'minor') return `${cap(SYS_NAME[system])} is acting up. Minor fault — go pat it better.`;
+  if (fault === 'minor') return `${cap(SYS_NAME[system])} is acting up. Minor fault. Go pat it better.`;
   if (fault === 'major') return `Major fault on ${SYS_NAME[system]}. This is the part where you hurry.`;
   return `CRITICAL: ${SYS_NAME[system]} is failing. Drop everything.`;
 }
@@ -73,5 +73,5 @@ export function velaHint(kind: 'first-go' | 'board' | 'streak'): string {
   if (kind === 'board') {
     return 'That board? My report card for the whole dome. Read it before things blink red.';
   }
-  return 'Daily streak, colonist. One job a day keeps the dome — and my respect — alive.';
+  return 'Daily streak, colonist. One job a day keeps the dome, and my respect, alive.';
 }

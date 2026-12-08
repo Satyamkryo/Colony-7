@@ -111,10 +111,10 @@ export function setupBoard(
     }).join('') + `</div>`;
     const fc = snap.forecast.severity
       ? `${iconSpan('storm', 24)} ${snap.forecast.severity} storm incoming`
-      : 'calm skies — no storm on the scope';
+      : 'calm skies. No storm on the scope';
     const crew = snap.crew
       ? `${iconSpan('star', 24)} Yesterday: ${snap.crew.username} (${snap.crew.repairs} repairs)`
-      : 'no crew yet — be the first';
+      : 'no crew yet. Be the first';
     const crewTop =
       snap.crewTop.length > 0
         ? `<div class="c7-result__rows" style="margin:8px 0;color:var(--ink-900)">` +
