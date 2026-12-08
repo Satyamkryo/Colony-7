@@ -498,7 +498,7 @@ export async function colonyTick(): Promise<string[]> {
   return done;
 }
 
-/** Moderator demo seeding: faults, treasury, crates, broken bots, forecast. */
+/** Moderator demo seeding: faults, crates, broken bots, forecast. No tax in v1. */
 export async function seedDemo(now: number): Promise<string> {
   const setup: { id: SystemId; health: number; fault: Fault }[] = [
     { id: 'power', health: 62, fault: 'major' },
@@ -514,7 +514,6 @@ export async function seedDemo(now: number): Promise<string> {
       recoveryUntil: '0',
     });
   }
-  await redis.set('colony:treasury', '1250');
   const robots = await loadRobots();
   robots['bot-0'] = { working: false, system: 'power' };
   robots['bot-3'] = { working: false, system: 'oxygen' };
@@ -522,10 +521,10 @@ export async function seedDemo(now: number): Promise<string> {
   await landRocket(now);
   await saveForecast({ severity: 'strong', stormAt: now + 8 * 3600e3 });
   await addEvent('Strong storm forecast: impact in a few hours.', now);
-  return 'demo seeded: faults, treasury 1250, crates, 2 broken bots, forecast';
+  return 'demo seeded: faults, crates, 2 broken bots, forecast';
 }
 
-/** Full reset for the demo post. Treasury and offset go too. */
+/** Full reset for the demo post. Clock offset goes too. */
 export async function resetColony(now: number): Promise<string> {
   for (const id of SYSTEM_IDS) {
     await redis.hSet(SYS_KEY(id), {
@@ -540,7 +539,6 @@ export async function resetColony(now: number): Promise<string> {
   const crates = await redis.hGetAll('colony:crates');
   const ids = Object.keys(crates);
   if (ids.length > 0) await redis.hDel('colony:crates', ids);
-  await redis.set('colony:treasury', '0');
   await redis.set('colony:clock-offset', '0');
   await redis.zRemRangeByRank('colony:events', 0, -1);
   await addEvent('Colony reset by moderator.', now);

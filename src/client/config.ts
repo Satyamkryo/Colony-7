@@ -1,5 +1,13 @@
 // Colony 7 — all tunable client numbers live here. No magic numbers in logic.
 
+/**
+ * Dev-only tooling switch (WORLD TEST scaffolding: risk panel, PERF TEST,
+ * dev editor, top view). Satyam removes the dev branch before launch;
+ * with DEV = false no debug UI shows. Server risk routes stay regardless
+ * (deleted separately) — this flag is client-side only.
+ */
+export const DEV = true;
+
 export const PLAYER_SPEED = 7;
 export const PLAYER_RADIUS = 0.5;
 

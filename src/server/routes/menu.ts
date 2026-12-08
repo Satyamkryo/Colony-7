@@ -33,21 +33,6 @@ menu.post('/post-create', async (c) => {
   }
 });
 
-menu.post('/example-form', async (c) => {
-  return c.json<UiResponse>(
-    {
-      showForm: {
-        name: 'exampleForm',
-        form: {
-          title: 'Example form',
-          fields: [{ name: 'message', label: 'Message', type: 'string' }],
-        },
-      },
-    },
-    200
-  );
-});
-
 // Moderator demo actions (permanent game code, Build Plan §5). Post location,
 // moderator only — wired in devvit.json.
 menu.post('/demo-storm', async (c) => {

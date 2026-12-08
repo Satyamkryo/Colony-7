@@ -3,10 +3,6 @@ import type { UiResponse } from '@devvit/web/shared';
 import { applyStorm, effectiveNow, jumpToPhase } from '../colony';
 import type { StormSeverity } from '../../shared/colony';
 
-type ExampleFormValues = {
-  message?: string;
-};
-
 type StormFormValues = {
   severity?: string;
 };
@@ -16,20 +12,6 @@ type PhaseFormValues = {
 };
 
 export const forms = new Hono();
-
-forms.post('/example-submit', async (c) => {
-  const { message } = await c.req.json<ExampleFormValues>();
-  const trimmedMessage = typeof message === 'string' ? message.trim() : '';
-
-  return c.json<UiResponse>(
-    {
-      showToast: trimmedMessage
-        ? `Form says: ${trimmedMessage}`
-        : 'Form submitted with no message',
-    },
-    200
-  );
-});
 
 forms.post('/storm-submit', async (c) => {
   const { severity } = await c.req.json<StormFormValues>();

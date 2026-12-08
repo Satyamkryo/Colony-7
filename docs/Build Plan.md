@@ -54,7 +54,7 @@ Sci-fi meets greenery: warm white buildings, lush plants, golden lights, teal ac
 | Jobs v1 | Reroute (power), Filter swap (oxygen), Balance (life support), Robot reboot, Supply delivery |
 | Job length | 10–20 s, difficulty scales with fault severity |
 | Daily limit | Unlimited jobs, credits drop after job 5 and job 10 |
-| Tax | 20% of job credits → Colony Treasury (display only in v1) |
+| Tax | **No tax in v1** (full payout, no Treasury) |
 | Shop v1 | Name tag styles + walking trails (never edits the avatar) |
 | Upgrades | **None in v1** |
 | Leaderboard | Daily "Crew of the Day" on the command tower |
@@ -78,7 +78,7 @@ The dome itself is **not visible from inside** — you just see a pink Mars sky.
 
 Layout: compact town with short **roads**, dense and pretty, everything reachable in seconds.
 
-- **Command Tower** (center landmark) with the **Town Board**: system health bars, solar forecast, overnight/latest report, Colony Treasury, Crew of the Day.
+- **Command Tower** (center landmark) with the **Town Board**: system health bars, solar forecast, overnight/latest report, Crew of the Day.
 - **Power Station** — Reroute job.
 - **Oxygen Plant** — Filter swap job.
 - **Life Support Hub** — Balance job.
@@ -172,7 +172,7 @@ Shared rules:
 - Walk near the building/robot → contextual prompt bubble ("⚡ Power Station is failing — Repair") → action button.
 - 10–20 s each. Quitting earns nothing, no penalty.
 - Difficulty scales with fault severity; with no fault the same job is routine maintenance (easier, smaller reward).
-- End: compact result card — ⭐ rating (1–3), credits earned, tax line, system bar visibly ticking up.
+- End: compact result card — ⭐ rating (1–3), credits earned, system bar visibly ticking up.
 - Mini-games are 2D overlay screens (HTML/canvas) on top of the 3D view — keep them crisp and touch-friendly.
 
 ### ⚡ Reroute — Power grid (light puzzle)
@@ -210,7 +210,7 @@ Stars multiply: 1★ ×1, 2★ ×1.25, 3★ ×1.5.
 ## 7. Economy
 
 - **Diminishing rewards per day:** jobs 1–5 = 100%, 6–10 = 50%, 11+ = 20% (never zero).
-- **Tax:** 20% of every payout → **Colony Treasury** (shared counter on the Town Board; display only in v1, reserved for future upgrades). Result card shows it: "+50 credits · −10 maintenance tax".
+- **No tax in v1:** full payout on every job. No Colony Treasury. Result card shows it: "+50 credits · −10 maintenance tax".
 - **Shop (in-game only, never touches the real Reddit avatar):**
   - Name tags: Default (free), Neon, Gold, Holo, Glitch
   - Walking trails: Sparks, Leaves, Glowing footprints, Hearts, Data bits
@@ -344,7 +344,6 @@ Server is authoritative: validates job IDs, rejects impossibly fast completions,
 - `colony:crates` → hash crateId → {destination, expiresAt}
 - `colony:forecast` → hash {severity, windowStart, windowEnd, stormAt}
 - `colony:events` → list of recent events (for reports), capped
-- `colony:treasury` → int
 - `player:{userId}` → hash {credits, streak, lastPlayedDay, jobsToday, lastSeen, equippedTag, equippedTrail, owned (json), avatarUrl}
 - `lb:day:{yyyymmdd}` → zset userId → repairs
 - `visitors:recent` → zset userId → lastSeen (+ `visitor:{userId}` last location)

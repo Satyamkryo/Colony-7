@@ -1,6 +1,9 @@
 // Shared on-screen panel for Day-1 risk tests (temporary scaffolding).
 // Each test owns a named section; updates merge instead of clobbering.
 // HIDE/SHOW toggles the panel and stays that way; reload to reset.
+// Gated behind DEV: with DEV = false every call is a no-op and no debug
+// UI is created.
+import { DEV } from './config';
 const sections = new Map<string, string[]>();
 let hidden = false;
 
@@ -32,6 +35,7 @@ function render(): void {
 }
 
 export function setRiskSection(name: string, lines: string[]): void {
+  if (!DEV) return;
   sections.set(name, lines);
   ensureHideButton();
   render();

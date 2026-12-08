@@ -3,7 +3,7 @@ import { buildWorld, reportWorldStats, updateSunFollow } from './world/scene';
 import { attachSky, setForcedPhase, PHASE_DAY, PHASE_NIGHT } from './world/sky';
 import { spawnMover, type Mover } from './world/movers';
 import { ROVER_LOOP, TOWN_RADIUS } from './world/town';
-import { CAM_FAR, CAM_FOV, CAM_NEAR, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
+import { CAM_FAR, CAM_FOV, CAM_NEAR, DEV, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
 import { adjustZoom, getZoom, snapFollowCamera, updateFollowCamera } from './player/camera';
@@ -42,28 +42,20 @@ function serverLines(snap: ColonySnapshot): string[] {
   ];
 }
 
-// Phase 2 step 2 (temporary toggle, same pattern as PERF TEST).
-// One-way WORLD TEST button: swaps the planet scene for the town built
-// from town.ts. Reload the post to go back.
+// The town boots directly (no WORLD TEST button since the template planet
+// demo died). Reload the post to restart.
 
 // Set once the town takes over the scene: late-arriving risk-test cards
 // (async image loads) must not add themselves to the world.
 export let worldActive = false;
 
-export function setupWorldTest(
+export function startTown(
   scene: THREE.Scene,
   renderer: THREE.WebGLRenderer,
   camera: THREE.PerspectiveCamera
 ): void {
-  const btn = document.createElement('button');
-  btn.id = 'risk-world-btn';
-  btn.textContent = 'WORLD TEST';
-  document.body.appendChild(btn);
-  btn.addEventListener('click', () => {
-    btn.remove();
-    document.getElementById('risk-perf-btn')?.remove();
-    void startWorld(scene, renderer, camera);
-  });
+  if (DEV) document.getElementById('risk-perf-btn')?.remove();
+  void startWorld(scene, renderer, camera);
 }
 
 async function startWorld(
@@ -180,7 +172,8 @@ async function startWorld(
       const t = -camera.position.y / d.y;
       return [camera.position.x + d.x * t, camera.position.z + d.z * t];
     }
-    const topdown = new URLSearchParams(window.location.search).get('topdown') === '1';
+    const topdown =
+      DEV && new URLSearchParams(window.location.search).get('topdown') === '1';
     if (topdown) {
       // Phase 1 review aid: ?topdown=1 parks a straight-down debug camera
       // for the layout screenshot. Fog is killed in this mode only — at
@@ -196,7 +189,8 @@ async function startWorld(
     // Desktop zoom: +/- keys and mouse wheel (touch uses pinch). In the top
     // view the same inputs drive the debug height instead of follow zoom.
     // (topView is declared below; this closure only runs on user input.)
-    const topping = (): boolean => topdown || topView;
+    // Gated: without DEV the top view doesn't exist, so this is always false.
+    const topping = (): boolean => DEV && (topdown || topView);
     window.addEventListener('keydown', (e) => {
       if (topping()) {
         if (e.key === '+' || e.key === '=') setTopHeight(topViewState.h / 1.25);
@@ -227,15 +221,19 @@ async function startWorld(
     setupBoard(() => wallet.credits);
     // Phase 1 review controls (WORLD TEST only, debug UI — delete before launch).
     // Phone has no URL bar, so the ?phase= / ?topdown= overrides get buttons.
+    // Gated: with DEV = false no debug UI shows.
     let topView = topdown;
-    const dbgBar = document.createElement('div');
-    dbgBar.style.cssText =
+    let dbgBar: HTMLDivElement | null = null;
+    if (DEV) {
+    const bar = document.createElement('div');
+    dbgBar = bar;
+    bar.style.cssText =
       'position:fixed;left:8px;bottom:8px;z-index:30;display:flex;gap:8px;';
     const mkBtn = (label: string): HTMLButtonElement => {
       const b = document.createElement('button');
       b.textContent = label;
       b.style.cssText = 'padding:10px 14px;font-size:14px;opacity:0.9;';
-      dbgBar.appendChild(b);
+      bar.appendChild(b);
       return b;
     };
     const dayBtn = mkBtn('Day');
@@ -244,7 +242,7 @@ async function startWorld(
     const topBtn = mkBtn('Top');
     const topInBtn = mkBtn('Top+');
     const topOutBtn = mkBtn('Top−');
-    document.body.appendChild(dbgBar);
+    if (dbgBar) document.body.appendChild(dbgBar);
     // Active-mode highlight: the tapped phase button goes full opacity +
     // bold, the others dim. Otherwise Day-vs-Live-vs-Night is guesswork.
     const phaseBtns = [dayBtn, nightBtn, liveBtn];
@@ -294,6 +292,7 @@ async function startWorld(
         snapFollowCamera(camera, player.group.position);
       }
     });
+    } // end DEV debug bar
     const updateSky = attachSky(scene, refs);
     const clockLine = (): string => {
       const now = Date.now() + serverDelta;
@@ -413,17 +412,20 @@ async function startWorld(
     // Dev-only transform editor (move / rotate / scale buildings live in
     // the top view, copy the spec snippet back). Same debug bundle as the
     // Top/Day buttons — stripped before launch, never in prod.
-    const editor = setupDevEditor(renderer.domElement, scene, dbgBar, {
-      isTopActive: topping,
-      panPixels,
-      groundAt,
-      // Live re-seat: no rebuild, no respawn — the building's instances,
-      // colliders and prompt move in place, instantly.
-      applyLive: (b) => {
-        refs.updateBuilding(b);
-        editor.resync();
-      },
-    });
+    if (DEV && dbgBar) {
+      const bar: HTMLDivElement = dbgBar;
+      const editor = setupDevEditor(renderer.domElement, scene, bar, {
+        isTopActive: topping,
+        panPixels,
+        groundAt,
+        // Live re-seat: no rebuild, no respawn — the building's instances,
+        // colliders and prompt move in place, instantly.
+        applyLive: (b) => {
+          refs.updateBuilding(b);
+          editor.resync();
+        },
+      });
+    }
 
     reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.sun.castShadow ? 'on' : 'off (mobile fps kill)'} · exposure 0.9`]);
     setInterval(() => reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.sun.castShadow ? 'on' : 'off (mobile fps kill)'} · exposure 0.9`]), 3000);

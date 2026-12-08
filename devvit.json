@@ -34,13 +34,6 @@
         "endpoint": "/internal/menu/risk-ping"
       },
       {
-        "label": "Example form",
-        "description": "Show a simple form",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/example-form"
-      },
-      {
         "label": "Demo: trigger storm",
         "description": "Colony 7: solar storm now (pick severity)",
         "location": "post",
@@ -63,7 +56,7 @@
       },
       {
         "label": "Demo: seed state",
-        "description": "Colony 7: faults, treasury, crates, broken bots, forecast",
+        "description": "Colony 7: faults, crates, broken bots, forecast",
         "location": "post",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/demo-seed"
@@ -85,7 +78,6 @@
     ]
   },
   "forms": {
-    "exampleForm": "/internal/form/example-submit",
     "stormForm": "/internal/form/storm-submit",
     "phaseForm": "/internal/form/phase-submit"
   },
