@@ -24,6 +24,18 @@ export const CAM_FOV = 50;
 export const CAM_NEAR = 0.5;
 export const CAM_FAR = 400;
 
+/**
+ * Portrait framing (the Reddit app never rotates): when width/height drops
+ * under PORTRAIT_ASPECT the follow camera pulls back (× CAM_PORTRAIT_PULL)
+ * and widens (CAM_FOV_PORTRAIT) so the player still sees the road ahead
+ * plus the buildings either side. CAM_LOOK_AHEAD shifts the look target
+ * up-screen so the player sits slightly below the screen centre.
+ */
+export const PORTRAIT_ASPECT = 0.8;
+export const CAM_FOV_PORTRAIT = 58;
+export const CAM_PORTRAIT_PULL = 1.6;
+export const CAM_LOOK_AHEAD = 3.5;
+
 /** Height (m) of the action bubble over the prompt spot (above name tags). */
 export const PROMPT_BUBBLE_Y = 4;
 

@@ -5,9 +5,9 @@
 // smootherstep) to the exact follow pose. Short: quick fade (0.4 s) → top →
 // glide. Any tap/click/key skips to the end with a short fade.
 import * as THREE from 'three';
-import { CAM_FAR, CAM_FOV, CAM_NEAR, CAM_OFFSET } from './config';
+import { CAM_FAR, CAM_NEAR } from './config';
 import { CAM_TARGET_CLAMP_R } from './world/town';
-import { getZoom } from './player/camera';
+import { followLayout } from './player/camera';
 import type { TownHandle } from './world-test';
 import type { TitleHandle } from './title';
 
@@ -47,12 +47,9 @@ function followPose(playerPos: THREE.Vector3): {
   pos: THREE.Vector3;
   tgt: THREE.Vector3;
 } {
-  const zoom = getZoom();
-  const off = {
-    x: CAM_OFFSET.x * zoom,
-    y: CAM_OFFSET.y * zoom,
-    z: CAM_OFFSET.z * zoom,
-  };
+  // Same framing the follow camera uses (camera.ts followLayout): the glide
+  // lands exactly on the live pose, portrait pull-back included — no jump.
+  const { off, lookAhead } = followLayout();
   let tx = playerPos.x;
   let tz = playerPos.z;
   const d = Math.hypot(tx, tz);
@@ -62,7 +59,7 @@ function followPose(playerPos: THREE.Vector3): {
   }
   return {
     pos: new THREE.Vector3(tx + off.x, off.y, tz + off.z),
-    tgt: new THREE.Vector3(tx, 0, tz),
+    tgt: new THREE.Vector3(tx, 0, tz - lookAhead),
   };
 }
 
@@ -70,7 +67,7 @@ type Phase = 'push' | 'flash' | 'fade' | 'top' | 'glide' | 'done';
 
 export function startDive(deps: DiveDeps): DiveHandle {
   const { renderer, title, townScene, townCamera, town, mode } = deps;
-  townCamera.fov = CAM_FOV;
+  townCamera.fov = followLayout().fov;
   townCamera.updateProjectionMatrix();
 
   const flash = document.createElement('div');
@@ -192,7 +189,7 @@ export function startDive(deps: DiveDeps): DiveHandle {
     const end = followPose(town.getPlayerPos() ?? new THREE.Vector3());
     townCamera.position.copy(end.pos);
     townCamera.lookAt(end.tgt);
-    townCamera.fov = CAM_FOV;
+    townCamera.fov = followLayout().fov;
     townCamera.near = CAM_NEAR;
     townCamera.far = CAM_FAR;
     townCamera.updateProjectionMatrix();

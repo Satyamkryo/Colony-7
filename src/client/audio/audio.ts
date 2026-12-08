@@ -78,7 +78,8 @@ export function setupAudio(): AudioApi {
   const btn = document.createElement('button');
   btn.className = 'c7 c7-hud__btn c7-mute';
   btn.style.cssText =
-    'position:fixed;right:20px;bottom:188px;z-index:10;font-size:22px;' +
+    'position:fixed;right:max(20px, env(safe-area-inset-right, 0px));bottom:188px;' +
+    'z-index:10;font-size:22px;' +
     'display:grid;place-items:center;';
   const paint = (): void => {
     const off = !music && !sfx;

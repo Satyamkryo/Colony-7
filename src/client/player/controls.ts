@@ -62,8 +62,8 @@ export function setupControls(canvas: HTMLCanvasElement): Controls {
     const joy = document.createElement('div');
     joy.className = 'c7 c7-joy';
     joy.style.position = 'fixed';
-    joy.style.left = '20px';
-    joy.style.bottom = '20px';
+    joy.style.left = 'max(20px, env(safe-area-inset-left, 0px))';
+    joy.style.bottom = 'max(20px, env(safe-area-inset-bottom, 0px))';
     joy.style.zIndex = '10';
     joy.style.touchAction = 'none';
     const knob = document.createElement('div');

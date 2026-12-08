@@ -25,6 +25,7 @@ export interface VelaApi {
 
 export function setupVela(): VelaApi {
   const box = document.createElement('div');
+  box.id = 'c7-vela-toast';
   box.style.cssText =
     'position:fixed;left:50%;transform:translateX(-50%);bottom:220px;' +
     'z-index:40;width:340px;max-width:92vw;display:none;';

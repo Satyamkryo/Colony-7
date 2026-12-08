@@ -108,7 +108,7 @@ export function setupCredits(): {
   });
 
   // In-town button: same corner-button slot as the Guide/Settings buttons
-  // (HUD-gated by the shared .c7-corner-btn rule, third in the sibling row).
+  // (HUD-gated by the shared .c7-corner-btn rule, stacked on the right edge).
   const hud = document.createElement('button');
   hud.type = 'button';
   hud.className = 'c7 c7-hud__btn c7-corner-btn';

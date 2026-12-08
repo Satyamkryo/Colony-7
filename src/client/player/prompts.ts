@@ -34,8 +34,8 @@ export function setupPrompts(
   goBtn.className = 'c7 c7-btn c7-btn--round';
   goBtn.textContent = 'GO';
   goBtn.style.position = 'fixed';
-  goBtn.style.right = '20px';
-  goBtn.style.bottom = '96px';
+  goBtn.style.right = 'max(20px, env(safe-area-inset-right, 0px))';
+  goBtn.style.bottom = 'max(96px, calc(env(safe-area-inset-bottom, 0px) + 76px))';
   goBtn.style.zIndex = '10';
   goBtn.style.display = 'none';
   document.body.appendChild(goBtn);

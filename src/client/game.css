@@ -110,6 +110,21 @@ body {
   font-weight: 800;
 }
 
+/* Vela toast: bottom-centre on desktop; on portrait phones it docks under
+   the HUD so it never covers the player, the joystick or GO. The toast box
+   carries inline positioning, so the portrait rule overrides it. */
+@media (max-aspect-ratio: 8/10) {
+  #c7-vela-toast {
+    top: max(76px, calc(env(safe-area-inset-top, 0px) + 68px)) !important;
+    bottom: auto !important;
+    left: 12px !important;
+    right: 12px !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+}
+
 /* Town Board HUD (permanent game UI) */
 #c7-board-hud {
   position: fixed;
@@ -177,22 +192,70 @@ body.playing .c7-btn--round {
   pointer-events: auto !important;
 }
 
-/* In-HUD corner buttons (settings gear, guide ?, licenses) top-right. */
+/* Compact per-system chips sharing the top HUD row (icon + %, no labels). */
+.c7-hud__sysrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.c7-hud__sys {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 44px;
+  background: var(--navy-900);
+  color: var(--on-navy);
+  border: 3px solid var(--navy-950);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-hud);
+  font-family: var(--font-display);
+}
+.c7-hud__sys svg {
+  display: block;
+}
+.c7-hud__sys b {
+  font-size: 11px;
+  line-height: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.c7-hud__sys b.is-low {
+  color: var(--fault-minor);
+}
+.c7-hud__sys b.is-critical {
+  color: var(--fault-critical);
+}
+@media (max-width: 360px) {
+  .c7-hud {
+    gap: var(--space-1);
+  }
+  .c7-hud__sys {
+    width: 34px;
+  }
+}
+
+/* In-HUD corner buttons: a vertical stack on the right edge under the top
+   HUD bar (mute sits bottom-right above GO). Explicit per-button placement:
+   DOM order isn't adjacent, so sibling selectors can't be trusted. */
 .c7-corner-btn {
   position: fixed;
-  top: 12px;
-  right: 12px;
+  right: max(12px, env(safe-area-inset-right, 0px));
   z-index: 10;
   font-family: var(--font-display);
   font-size: 20px;
   /* Light icon on the navy fill (currentColor) — dark-on-dark is invisible. */
   color: var(--on-navy);
 }
-.c7-corner-btn + .c7-corner-btn {
-  right: 68px;
+.c7-corner-btn[aria-label='Settings'] {
+  top: max(68px, calc(env(safe-area-inset-top, 0px) + 60px));
 }
-.c7-corner-btn + .c7-corner-btn + .c7-corner-btn {
-  right: 124px;
+.c7-corner-btn[aria-label='Guide'] {
+  top: max(124px, calc(env(safe-area-inset-top, 0px) + 116px));
+}
+.c7-corner-btn[aria-label='Licenses'] {
+  top: max(180px, calc(env(safe-area-inset-top, 0px) + 172px));
 }
 .c7-corner-btn svg {
   display: block;
