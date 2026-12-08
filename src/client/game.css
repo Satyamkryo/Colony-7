@@ -372,6 +372,15 @@ body.playing .c7-btn--round {
   padding-right: var(--space-3);
   font-size: 15px;
 }
+/* Option state: unselected rests at cream secondary with muted text and no
+   press shift; selected is the primary teal with a ✓ tick. */
+.c7-settings__row .c7-btn--cream {
+  color: var(--ink-600);
+  transform: none;
+}
+.c7-settings__tick {
+  font-weight: 700;
+}
 .c7-settings__close {
   width: 100%;
   min-height: 52px;

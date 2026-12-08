@@ -82,8 +82,19 @@ export function setupSettings(deps: SettingsDeps): {
       for (const o of options) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'c7 c7-btn' + (o.active ? ' is-pressed' : '');
-        b.textContent = o.label;
+        // Selected = primary teal (dark text, ✓ tick); unselected = cream
+        // secondary (muted text). No is-pressed: resting elevation for both.
+        b.className = 'c7 c7-btn' + (o.active ? '' : ' c7-btn--cream');
+        if (o.active) {
+          const tick = document.createElement('span');
+          tick.className = 'c7-settings__tick';
+          tick.textContent = '✓';
+          tick.setAttribute('aria-hidden', 'true');
+          b.appendChild(tick);
+          b.append(document.createTextNode(o.label));
+        } else {
+          b.textContent = o.label;
+        }
         b.setAttribute('aria-pressed', o.active ? 'true' : 'false');
         b.addEventListener('click', () => pick(o.value));
         div.appendChild(b);
