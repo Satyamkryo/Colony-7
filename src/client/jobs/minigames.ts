@@ -514,6 +514,176 @@ function dustSweep(
   });
 }
 
+function patchCracks(
+  stage: HTMLElement,
+  rng: () => number,
+  lvl: number,
+  stop: () => boolean
+): Promise<MiniResult> {
+  return new Promise((resolve) => {
+    // Total cracks and pacing by level (index 1–3 like the other games;
+    // index 0 mirrors easy so a 0 can never flood or divide by zero).
+    const total = [6, 8, 10, 12][lvl] ?? 8;
+    const spawnEvery = ([2.4, 2.4, 2.0, 1.6][lvl] ?? 2) * 1000;
+    const growMs = [9000, 9000, 7500, 6000][lvl] ?? 9000;
+    stage.innerHTML =
+      `<div data-wall style="position:relative;width:100%;height:280px;background:var(--cream-100);` +
+      `border:3px solid var(--ink-900);border-radius:12px;overflow:hidden;touch-action:none"></div>` +
+      `<div data-status class="c7-label" style="margin-top:8px;text-align:center">Seal them all</div>`;
+    const wall = stage.querySelector('[data-wall]') as HTMLElement;
+    const status = stage.querySelector('[data-status]') as HTMLElement;
+    let sealed = 0;
+    let misses = 0;
+    let spawned = 0;
+    let over = false;
+    interface Crack {
+      el: SVGSVGElement;
+      path: SVGPolylineElement;
+      hit: SVGPolylineElement;
+      pts: [number, number][];
+      x: number;
+      y: number;
+      ang: number;
+      len: number;
+      maxLen: number;
+      dead: boolean;
+    }
+    const active = new Set<Crack>();
+    const paint = (c: Crack): void => {
+      const pts = c.pts.slice(0, Math.max(2, Math.round(c.len))).map((p) => p.join(',')).join(' ');
+      c.path.setAttribute('points', pts);
+      c.hit.setAttribute('points', pts);
+    };
+    const finish = (m: MiniResult): void => {
+      if (over) return;
+      over = true;
+      window.clearInterval(spawnId);
+      window.clearInterval(tickId);
+      resolve(m);
+    };
+    const updateStatus = (): void => {
+      status.textContent = `${sealed} sealed · ${misses} missed`;
+    };
+    const endIfDone = (): void => {
+      if (sealed + misses >= total && active.size === 0) {
+        finish({ stars: misses === 0 ? 3 : misses === 1 ? 2 : misses === 2 ? 1 : 0 });
+      }
+    };
+    const seal = (c: Crack): void => {
+      if (c.dead || over || stop()) return;
+      c.dead = true;
+      active.delete(c);
+      sealed++;
+      updateStatus();
+      // Teal patch over the crack.
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      r.setAttribute('x', String(c.x - 34));
+      r.setAttribute('y', String(c.y - 14));
+      r.setAttribute('width', '68');
+      r.setAttribute('height', '28');
+      r.setAttribute('rx', '10');
+      r.setAttribute('fill', '#1fb5a8');
+      r.setAttribute('stroke', '#1e2a3a');
+      r.setAttribute('stroke-width', '3');
+      r.setAttribute('transform', `rotate(${(c.ang * 180) / Math.PI} ${c.x} ${c.y})`);
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', String(c.x - 18));
+      dot.setAttribute('cy', String(c.y - 5));
+      dot.setAttribute('r', '4');
+      dot.setAttribute('fill', '#d3f4ef');
+      g.appendChild(r);
+      g.appendChild(dot);
+      c.el.replaceWith(g);
+      window.setTimeout(() => g.remove(), 900);
+      endIfDone();
+    };
+    const miss = (c: Crack): void => {
+      if (c.dead || over || stop()) return;
+      c.dead = true;
+      active.delete(c);
+      misses++;
+      updateStatus();
+      c.path.setAttribute('stroke', '#c92a3e');
+      window.setTimeout(() => c.el.remove(), 600);
+      endIfDone();
+    };
+    const spawn = (): void => {
+      if (over || stop() || spawned >= total) return;
+      spawned++;
+      const w = Math.max(200, wall.clientWidth || 280);
+      const h = 280;
+      const x = 50 + rng() * (w - 100);
+      const y = 45 + rng() * (h - 90);
+      const ang = rng() * Math.PI;
+      // Jagged crack: 8 short segments in a wandering direction.
+      const pts: [number, number][] = [];
+      let px = x;
+      let py = y;
+      let a = ang;
+      for (let i = 0; i < 8; i++) {
+        pts.push([px, py]);
+        a += (rng() - 0.5) * 1.1;
+        const stepLen = 9 + rng() * 6;
+        px += Math.cos(a) * stepLen;
+        py += Math.sin(a) * stepLen;
+      }
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none';
+      const pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      pl.setAttribute('fill', 'none');
+      pl.setAttribute('stroke', '#1e2a3a');
+      pl.setAttribute('stroke-width', '4');
+      pl.setAttribute('stroke-linecap', 'round');
+      pl.setAttribute('stroke-linejoin', 'round');
+      // Fat invisible twin: taps land anywhere near the crack, but each
+      // crack keeps its own target (no full-box overlap stealing taps).
+      const hit = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      hit.setAttribute('fill', 'none');
+      hit.setAttribute('stroke', 'rgba(0,0,0,0)');
+      hit.setAttribute('stroke-width', '28');
+      hit.setAttribute('stroke-linecap', 'round');
+      hit.setAttribute('stroke-linejoin', 'round');
+      hit.setAttribute('pointer-events', 'stroke');
+      svg.appendChild(hit);
+      svg.appendChild(pl);
+      wall.appendChild(svg);
+      const c: Crack = { el: svg, path: pl, hit, pts, x, y, ang, len: 2, maxLen: 8, dead: false };
+      paint(c);
+      active.add(c);
+      svg.addEventListener('pointerdown', (e: PointerEvent) => {
+        e.stopPropagation();
+        seal(c);
+      });
+    };
+    const tickId = window.setInterval(() => {
+      if (over || stop()) {
+        window.clearInterval(tickId);
+        window.clearInterval(spawnId);
+        return;
+      }
+      for (const c of [...active]) {
+        if (c.dead) continue;
+        c.len += 8 / (growMs / 100);
+        if (c.len >= c.maxLen) miss(c);
+        else paint(c);
+      }
+    }, 100);
+    const spawnId = window.setInterval(() => {
+      if (over || stop()) {
+        window.clearInterval(spawnId);
+        return;
+      }
+      spawn();
+      if (spawned >= total) window.clearInterval(spawnId);
+    }, spawnEvery);
+    // First crack immediately so the panel never sits empty.
+    spawn();
+    updateStatus();
+  });
+}
+
 function delivery(
   stage: HTMLElement,
   rng: () => number,
@@ -625,6 +795,7 @@ export function playMini(
     reboot: ['Reboot the bot', 'Watch the pads, then repeat the sequence.'],
     delivery: ['Run the delivery', 'Pick the right crate, then HOLD TO LOAD.'],
     dustSweep: ['Dust Sweep', 'Swipe to wipe the dust clean.'],
+    patchCracks: ['Seal the Cracks', 'Tap each crack before it spreads.'],
   };
   const [defTitle, hint] = titles[type] ?? ['Job', 'Finish the task.'];
   const stage = header(root, opts.title ?? defTitle, hint);
@@ -653,7 +824,9 @@ export function playMini(
             ? reboot(stage, rng, lvl)
             : type === 'delivery'
               ? delivery(stage, rng, opts.dest ?? 'power', stop)
-              : dustSweep(stage, rng, lvl, stop, opts.title ?? 'Dust Sweep', limit);
+              : type === 'dustSweep'
+                ? dustSweep(stage, rng, lvl, stop, opts.title ?? 'Dust Sweep', limit)
+                : patchCracks(stage, rng, lvl, stop);
   void game.then((r) => finish(r));
   // Quit (✕ / Esc / back gesture): loops and timers stop, the result
   // resolves null, and the caller reports nothing to the server.

@@ -17,6 +17,21 @@ import {
   validateCompleteInput,
 } from './jobs';
 import type { JobType } from './jobs';
+import { GAME_TIME_LIMIT, TASK_REWARD } from './tuning';
+
+void describe('reward tables', () => {
+  void it('pays easy 10 / medium 20 / hard 35', () => {
+    assert.deepEqual(TASK_REWARD, { easy: 10, medium: 20, hard: 35 });
+  });
+  void it('gives every game a countdown matching its star economy', () => {
+    const from = (t: JobType, d: 'easy' | 'medium' | 'hard'): number =>
+      GAME_TIME_LIMIT[t]?.[d] ?? NaN;
+    assert.ok(from('dustSweep', 'hard') < from('dustSweep', 'easy'));
+    for (const t of ['reroute', 'filterSwap', 'balance', 'reboot', 'delivery', 'dustSweep', 'patchCracks'] as JobType[]) {
+      assert.ok(from(t, 'easy') > 0 && from(t, 'hard') > 0, `${t} has limits`);
+    }
+  });
+});
 
 void describe('jobSystem', () => {
   void it('maps repair jobs to their fixed systems', () => {
@@ -135,10 +150,10 @@ void describe('pools', () => {
     assert.ok(a?.difficulty === 'medium' || a?.difficulty === 'hard');
   });
   void it('falls through to the pool when the forced job is excluded', () => {
-    // (Patch-the-cracks cover arrives with game 2; until then the
-    // remaining pool entry is picked.)
-    const a = pickPoolTask(['reboot', 'filterSwap'], 'minor', 3, 0, 'repair-shop', ['reboot']);
-    assert.equal(a?.type, 'filterSwap');
+    // Patch-the-cracks cover: the fallback wins over a random pick.
+    const a = pickPoolTask(['reboot', 'patchCracks'], 'minor', 3, 0, 'repair-shop', ['reboot']);
+    assert.equal(a?.type, 'patchCracks');
+    assert.ok(a?.difficulty === 'easy' || a?.difficulty === 'medium');
   });
   void it('returns null when nothing in the pool can run', () => {
     assert.equal(pickPoolTask(['reboot'], 'none', 3, 0, 'repair-shop', ['reboot']), null);

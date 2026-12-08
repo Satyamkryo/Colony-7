@@ -11,7 +11,8 @@ export type JobType =
   | 'balance'
   | 'reboot'
   | 'delivery'
-  | 'dustSweep';
+  | 'dustSweep'
+  | 'patchCracks';
 
 export const JOB_TYPES: JobType[] = [
   'reroute',
@@ -20,6 +21,7 @@ export const JOB_TYPES: JobType[] = [
   'reboot',
   'delivery',
   'dustSweep',
+  'patchCracks',
 ];
 
 /** Per-instance task difficulty (Part 2): drives minigame params + reward. */
@@ -44,9 +46,9 @@ export interface TaskAssignment {
  */
 export const LOCATION_POOLS: Record<string, JobType[]> = {
   'command-tower': ['reboot'],
-  'power-station': ['reroute'],
-  'oxygen-plant': ['filterSwap', 'dustSweep'],
-  'life-support': ['balance'],
+  'power-station': ['reroute', 'patchCracks'],
+  'oxygen-plant': ['filterSwap', 'dustSweep', 'patchCracks'],
+  'life-support': ['balance', 'patchCracks'],
   'repair-shop': ['reboot'],
   'cargo-bay': ['delivery'],
   greenhouse: ['balance'],
@@ -73,7 +75,12 @@ export const LOCATION_POOLS: Record<string, JobType[]> = {
  * New games add their entries here as they land.
  */
 export const LOCATION_TASK_TITLES: Record<string, Partial<Record<JobType, string>>> = {
-  'oxygen-plant': { dustSweep: 'Wipe the Oxygen vents' },
+  'power-station': { patchCracks: 'Seal the Power Station cracks' },
+  'oxygen-plant': {
+    dustSweep: 'Wipe the Oxygen vents',
+    patchCracks: 'Seal the Oxygen Plant cracks',
+  },
+  'life-support': { patchCracks: 'Seal the Life Support cracks' },
   'park-150': { dustSweep: 'Clean the park lamps' },
   'park-210': { dustSweep: 'Clean the park lamps' },
   'park-270': { dustSweep: 'Clean the park lamps' },
@@ -175,7 +182,8 @@ export function isJobType(t: unknown): t is JobType {
     t === 'balance' ||
     t === 'reboot' ||
     t === 'delivery' ||
-    t === 'dustSweep'
+    t === 'dustSweep' ||
+    t === 'patchCracks'
   );
 }
 
@@ -197,6 +205,7 @@ export function jobSystem(type: JobType): SystemId | null {
     case 'delivery':
       return null;
     case 'dustSweep':
+    case 'patchCracks':
       return null;
   }
 }
@@ -224,8 +233,8 @@ export function pickPoolTask(
     if (first && allowed.includes(first)) {
       return { type: first, difficulty: assignDifficulty(fault, locationId, slot, count) };
     }
-    if (allowed.includes('patchCracks' as JobType)) {
-      return { type: 'patchCracks' as JobType, difficulty: assignDifficulty(fault, locationId, slot, count) };
+    if (allowed.includes('patchCracks')) {
+      return { type: 'patchCracks', difficulty: assignDifficulty(fault, locationId, slot, count) };
     }
   }
   const type = assignTaskType(locationId, slot, count, allowed);

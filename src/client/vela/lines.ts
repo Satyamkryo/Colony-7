@@ -36,6 +36,8 @@ export function velaJobStart(type: JobType, buildingName: string): string {
       return 'Crates at the Cargo Bay. Right crate, right system, hold to load.';
     case 'dustSweep':
       return 'Dust everywhere. Wipe it clean.';
+    case 'patchCracks':
+      return 'Cracks in the wall. Seal them before they spread.';
   }
 }
 

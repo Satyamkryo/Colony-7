@@ -44,6 +44,20 @@ export const TASK_REWARD = { easy: 10, medium: 20, hard: 35 } as const;
 export const TASK_REROLL_MS = 10 * 60 * 1000;
 /** Minigame time limit by difficulty (seconds). */
 export const TASK_TIME_S = { easy: 25, medium: 20, hard: 15 } as const;
+/**
+ * Minigame time limits by game and difficulty (seconds). The classic five
+ * share the old flat bands; new games bring their own star economy, so the
+ * countdown must match it exactly (runJob and the DEV tester both read this).
+ */
+export const GAME_TIME_LIMIT: Record<string, { easy: number; medium: number; hard: number }> = {
+  reroute: { ...TASK_TIME_S },
+  filterSwap: { ...TASK_TIME_S },
+  balance: { ...TASK_TIME_S },
+  reboot: { ...TASK_TIME_S },
+  delivery: { ...TASK_TIME_S },
+  dustSweep: { easy: 12, medium: 10, hard: 8 },
+  patchCracks: { easy: 35, medium: 32, hard: 30 },
+};
 /** Anti-cheat floor: completions faster than this are rejected. Set under
  * the fastest legit play (an easy reboot finishes in ~3 s) so real players
  * never eat a false rejection; sub-second scripts still bounce. */

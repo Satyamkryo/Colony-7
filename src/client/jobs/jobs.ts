@@ -118,7 +118,6 @@ export interface JobsApi {
 export interface JobOpts {
   onCredits: (net: number, balance: number, balanceAt: number) => void;
   onSystemHealed?: () => void;
-  sfx?: (n: 'tap' | 'good' | 'bad') => void;
   /** Live server assignments (locationId → task), refreshed by the poll. */
   getTasks: () => Record<string, TaskAssignment>;
   /** Guests practice without persisting: start/complete carry a session token. */
