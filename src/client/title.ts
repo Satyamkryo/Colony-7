@@ -17,6 +17,10 @@ export interface TitleHandle {
   hide: () => void;
   /** Free the Mars scene (textures, geometry, materials) after the swap. */
   dispose: () => void;
+  /** Dive controls: camera dolly, globe spin, starfield fade. */
+  getCamera: () => THREE.PerspectiveCamera;
+  setSpin: (v: boolean) => void;
+  setStarFade: (a: number) => void;
 }
 
 const STAR_COUNT = 1500;
@@ -41,7 +45,7 @@ function makeStars(): THREE.Points {
   geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
   geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uFade: { value: 1 } },
     vertexShader: `
       attribute float aSize;
       attribute float aPhase;
@@ -55,10 +59,11 @@ function makeStars(): THREE.Points {
       }`,
     fragmentShader: `
       varying float vTw;
+      uniform float uFade;
       void main() {
         vec2 c = gl_PointCoord - vec2(0.5);
         if (dot(c, c) > 0.25) discard;
-        gl_FragColor = vec4(1.0, 0.98, 0.94, vTw);
+        gl_FragColor = vec4(1.0, 0.98, 0.94, vTw * uFade);
       }`,
     transparent: true,
     depthWrite: false,
@@ -134,6 +139,7 @@ export function setupTitle(
   startBtn.addEventListener('click', () => {
     if (!startBtn.disabled) startCb?.();
   });
+  let spin = true;
 
   const handle: TitleHandle = {
     setLoading: (p01, ready) => {
@@ -146,7 +152,7 @@ export function setupTitle(
       }
     },
     render: (dt, time) => {
-      if (mars) mars.rotation.y += dt * 0.12;
+      if (spin && mars) mars.rotation.y += dt * 0.12;
       const mat = stars.material;
       if (mat instanceof THREE.ShaderMaterial) {
         mat.uniforms['uTime']!.value = time;
@@ -156,6 +162,16 @@ export function setupTitle(
     hide: () => {
       root.classList.add('c7-title--hidden');
       window.setTimeout(() => root.remove(), 600);
+    },
+    getCamera: () => camera,
+    setSpin: (v) => {
+      spin = v;
+    },
+    setStarFade: (a) => {
+      const m = stars.material;
+      if (m instanceof THREE.ShaderMaterial) {
+        m.uniforms['uFade']!.value = Math.min(1, Math.max(0, a));
+      }
     },
     dispose: () => {
       scene.traverse((o) => {

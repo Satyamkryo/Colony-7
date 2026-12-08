@@ -67,6 +67,12 @@ export interface TownHandle {
   getRefs: () => Awaited<ReturnType<typeof buildWorld>> | null;
   /** Player position for the dive glide target. */
   getPlayerPos: () => THREE.Vector3 | null;
+  /** Dive handoff: park the camera over the dome (fog off). */
+  enterTopView: () => void;
+  /** Slow drift while the top view holds (absolute seconds). */
+  driftTop: (time: number) => void;
+  /** Restore fog + ranges when leaving the top view (no snap). */
+  exitTopView: () => void;
 }
 
 export function startTown(
@@ -79,11 +85,23 @@ export function startTown(
   let greetFn: () => void = () => {};
   let refsOut: Awaited<ReturnType<typeof buildWorld>> | null = null;
   let playerPosOut: THREE.Vector3 | null = null;
+  const topFns: {
+    enter: () => void;
+    drift: (t: number) => void;
+    exit: () => void;
+  } = {
+    enter: () => {},
+    drift: (_t) => {},
+    exit: () => {},
+  };
   const ready = startWorld(scene, renderer, camera, deps, (fn) => {
     setPlayingFn = fn.setPlaying;
     greetFn = fn.greet;
     refsOut = fn.refs;
     playerPosOut = fn.playerPos;
+    topFns.enter = fn.enterTopView;
+    topFns.drift = fn.driftTop;
+    topFns.exit = fn.exitTopView;
   });
   return {
     ready,
@@ -91,6 +109,9 @@ export function startTown(
     greet: () => greetFn(),
     getRefs: () => refsOut,
     getPlayerPos: () => playerPosOut,
+    enterTopView: () => topFns.enter(),
+    driftTop: (t) => topFns.drift(t),
+    exitTopView: () => topFns.exit(),
   };
 }
 
@@ -104,6 +125,9 @@ async function startWorld(
     greet: () => void;
     refs: Awaited<ReturnType<typeof buildWorld>>;
     playerPos: THREE.Vector3;
+    enterTopView: () => void;
+    driftTop: (t: number) => void;
+    exitTopView: () => void;
   }) => void
 ): Promise<void> {
   try {
@@ -483,6 +507,29 @@ async function startWorld(
       greet,
       refs,
       playerPos: player.group.position,
+      enterTopView: () => {
+        topViewState.x = 0;
+        topViewState.z = 0;
+        scene.fog = null;
+        applyTopView();
+      },
+      driftTop: (time) => {
+        topViewState.x = 10 * Math.sin(time * 0.15);
+        topViewState.z = 10 * Math.cos(time * 0.13);
+        applyTopView();
+      },
+      exitTopView: () => {
+        const bg = scene.background;
+        scene.fog = new THREE.Fog(
+          bg instanceof THREE.Color ? bg.getHex() : 0xf6b8a0,
+          FOG_NEAR,
+          FOG_FAR
+        );
+        camera.near = CAM_NEAR;
+        camera.far = CAM_FAR;
+        camera.updateProjectionMatrix();
+        renderer.domElement.style.cursor = '';
+      },
     });
 
     // Dev-only transform editor (move / rotate / scale buildings live in

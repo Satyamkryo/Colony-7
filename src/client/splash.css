@@ -22,7 +22,7 @@ body {
   justify-content: center;
   min-height: 100dvh;
   background: var(--navy-950);
-  font-family: var(--font-body);
+  font-family: var(--font-sans);
   overflow: hidden;
   padding: var(--space-4);
 }
@@ -121,7 +121,7 @@ body {
 }
 
 .c7-splash__tagline {
-  font-family: var(--font-body);
+  font-family: var(--font-sans);
   font-size: 15px;
   line-height: 20px;
   color: var(--on-navy-muted);

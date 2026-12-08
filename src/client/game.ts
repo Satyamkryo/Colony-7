@@ -10,6 +10,28 @@ import { setupAudio } from './audio/audio';
 import { setupTitle } from './title';
 import { setupGuide } from './ui/guide';
 import { loadSettings, setupSettings, type GraphicsMode } from './ui/settings';
+import { startDive, type DiveHandle } from './dive';
+import { snapFollowCamera } from './player/camera';
+
+const DIVE_DAY_KEY = 'c7-dive-day';
+
+function utcDay(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+function readDiveDay(): string | null {
+  try {
+    return window.localStorage.getItem(DIVE_DAY_KEY);
+  } catch {
+    return null;
+  }
+}
+function writeDiveDay(day: string): void {
+  try {
+    window.localStorage.setItem(DIVE_DAY_KEY, day);
+  } catch {
+    // Private mode: dive plays every open.
+  }
+}
 
 const canvas = document.getElementById('bg') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ antialias: true, canvas });
@@ -83,18 +105,42 @@ void town.ready.then(() => {
   applyGraphics();
 });
 
-let state: 'title' | 'playing' = 'title';
+let state: 'title' | 'diving' | 'playing' = 'title';
+let dive: DiveHandle | null = null;
+const enterPlaying = (): void => {
+  state = 'playing';
+  document.body.classList.add('playing');
+  town.setPlaying(true);
+  window.setTimeout(() => town.greet(), 450);
+};
 onStart(() => {
   if (state !== 'title' || !townReady) return;
   void town.ready.then(() => {
-    state = 'playing';
-    // Part 5 replaces this instant handoff with the dive. Reduce-motion
-    // players keep this fade (settings.motion skips the dive entirely).
-    title.hide();
-    title.dispose();
-    document.body.classList.add('playing');
-    town.setPlaying(true);
-    window.setTimeout(() => town.greet(), 450);
+    const settings = loadSettings();
+    if (settings.motion) {
+      // Reduce motion: fade straight into the follow camera, no dive.
+      const pp = town.getPlayerPos();
+      if (pp) snapFollowCamera(townCamera, pp);
+      title.hide();
+      title.dispose();
+      enterPlaying();
+      return;
+    }
+    const today = utcDay();
+    const mode = readDiveDay() === today ? 'short' : 'full';
+    writeDiveDay(today);
+    state = 'diving';
+    dive = startDive({
+      renderer,
+      title,
+      townScene,
+      townCamera,
+      town,
+      mode,
+      onDone: () => {
+        enterPlaying();
+      },
+    });
   });
 });
 
@@ -105,6 +151,8 @@ const loop = (): void => {
   last = now;
   if (state === 'title') {
     title.render(dt, now / 1000);
+  } else if (state === 'diving' && dive) {
+    dive.update(dt, now / 1000);
   } else {
     renderer.render(townScene, townCamera);
   }
