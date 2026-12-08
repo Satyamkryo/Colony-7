@@ -3,7 +3,7 @@
 // immediately (no walking, no server call, no reward) and shows stars +
 // time, then returns to the list.
 import { JOB_TYPES, TASK_DIFFICULTIES, type JobType, type TaskDifficulty } from '../../shared/jobs';
-import { TASK_TIME_S } from '../../shared/tuning';
+import { GAME_TIME_LIMIT } from '../../shared/tuning';
 import { playMini } from './minigames';
 import { JOB_TITLE, DIFF_LABEL } from './jobs';
 
@@ -60,7 +60,7 @@ export function openDevTester(): void {
       difficulty,
       seed: Math.floor(Math.random() * 0xffffffff),
       dest: 'power',
-      timeLimit: TASK_TIME_S[difficulty],
+      timeLimit: GAME_TIME_LIMIT[type]?.[difficulty] ?? 20,
       title: JOB_TITLE[type],
     });
     session = s;
