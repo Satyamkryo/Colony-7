@@ -82,6 +82,6 @@ docs/            build plan
 | Devvit three.js starter template | Reddit Inc. | BSD-3-Clause (see [`LICENSE`](LICENSE)) |
 | *3D models (in `public/models/`, recolored in code)* | Kenney Space Kit, Space Station Kit, Modular Space Kit, Nature Kit (kenney.nl, CC0) + Quaternius Ultimate Space Kit (quaternius.com, CC0) | CC0, copied per-model; see pack `License.txt` files in `assets-source/` |
 | *Mars ground textures (`public/textures/mars/`)* | "Arid ground textures" by pansapiens (OpenGameArt, CC0) | CC0, downscaled from 2048px sources in `assets-source/textures/` |
-| *Mars globe (`public/models/mars/mars.glb`, `public/textures/mars-globe.jpg`)* | TODO: Mars globe licence — source not recorded, do not guess | Licence unverified; replace or confirm before reusing outside this project |
+| *Mars globe (`public/models/mars/mars.glb`)* | TODO: Mars globe licence — source not recorded, do not guess | Licence unverified; replace or confirm before reusing outside this project |
 
 Snoovatars shown in the game belong to their Reddit users and are loaded from Reddit at runtime.

@@ -110,11 +110,11 @@ const approx = (actual, expected, label) => {
 const EXPECT = [
   [(b) => b === 'command-tower', 'basemodule_E.glb', { w: 19.4, h: 14.4 }],
   [(b) => b.startsWith('hab'), 'basemodule_', { w: 11, h: 5 }],
-  [(b) => b === 'life-support', 'basemodule_D.glb', { w: 16.8, d: 14.7, h: 6.9 }],
+  [(b) => b === 'life-support', 'basemodule_D.glb', { w: 15.4, d: 17.4, h: 6.9 }],
   [(b) => b === 'repair-shop', 'basemodule_garage.glb', { w: 11, d: 13, h: 5.5 }],
   [(b) => b === 'shop', 'basemodule_C.glb', { w: 9, h: 4.5 }],
   [(b) => b === 'cargo-bay', 'cargodepot_A.glb', { w: 12.4, h: 6.7 }],
-  [(b) => b === 'storage', 'cargodepot_B.glb', { w: 13.0, h: 6.4 }],
+  [(b) => b === 'storage', 'cargodepot_B.glb', { w: 18.8, h: 6.4 }],
   [(b) => b === 'repair-shop', 'spacetruck.glb', { long: 4.5 }],
 ];
 

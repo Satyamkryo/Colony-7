@@ -1,5 +1,5 @@
-/* Colony 7 feed splash — light by design: no three.js, no images except
-   the Mars globe + wordmark. Space, globe, wordmark, tagline, status, button. */
+/* Colony 7 feed splash — light by design: no three.js, no colony fetch.
+   Dark space, wordmark, Enter button. Nothing else. */
 @import '../../design-system/tokens.css';
 @import '../../design-system/components.css';
 
@@ -77,93 +77,15 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
+  justify-content: center;
+  gap: var(--space-5);
   width: min(100%, 380px);
 }
 
 .c7-splash__wordmark {
-  width: min(72vw, 300px);
+  width: min(84vw, 340px);
   height: auto;
   display: block;
-}
-
-/* Mars: the equator ring (middle row of the globe's cube-cross texture) as a
-   seamless repeat-x strip — the full 4:3 diffuse has white padding between
-   its faces, which is what washed the top half out. The strip is 4:1, so it
-   renders at 4x element width and drifts exactly one tile per loop. */
-.c7-splash__globe {
-  position: relative;
-  width: min(52vw, 190px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 3px solid var(--navy-950);
-  background-color: #7a3b22;
-  background-image: url('/textures/mars-globe.jpg');
-  background-size: 400% auto;
-  background-repeat: repeat-x;
-  background-position-x: 0;
-  animation: c7-drift 70s linear infinite;
-  overflow: hidden;
-}
-.c7-splash__globe::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  /* Terminator: rich rust stays untouched, one side falls to shade. */
-  background:
-    linear-gradient(
-      100deg,
-      rgba(30, 10, 5, 0.62) 0%,
-      rgba(30, 10, 5, 0) 42%,
-      rgba(30, 10, 5, 0) 68%,
-      rgba(10, 4, 2, 0.8) 100%
-    ),
-    radial-gradient(
-      circle at 50% 50%,
-      transparent 62%,
-      rgba(10, 5, 8, 0.5) 100%
-    );
-  pointer-events: none;
-}
-@keyframes c7-drift {
-  to {
-    /* One full 4x tile: (container − image) × p = −image ⇒ p = 4/3. */
-    background-position-x: -133.3333%;
-  }
-}
-
-.c7-splash__tagline {
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 20px;
-  color: var(--on-navy-muted);
-  text-align: center;
-}
-
-/* Live colony status: hidden until the fetch succeeds. Never an error. */
-.c7-splash__status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  padding: var(--space-2) var(--space-3);
-  background: var(--navy-800);
-  border: 3px solid var(--navy-950);
-  border-radius: var(--radius-pill);
-  color: var(--on-navy);
-  font-family: var(--font-display);
-  font-size: 15px;
-  line-height: 20px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.c7-splash__status[hidden] {
-  display: none;
-}
-.c7-splash__status svg {
-  flex: none;
 }
 
 .c7-splash__enter {
@@ -175,8 +97,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .c7-splash__stars,
-  .c7-splash__stars::after,
-  .c7-splash__globe {
+  .c7-splash__stars::after {
     animation: none;
   }
 }

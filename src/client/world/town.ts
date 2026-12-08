@@ -388,7 +388,7 @@ export const BUILDINGS: Building[] = [
     pos: [-18.7, -65.4],
     rotationY: 1.88, // ≈ 108° — dev-editor live value
     models: [
-      M('models/kaykit/basemodule_D.glb', [0, 0, 0], 0, 6.88),
+      M('models/kaykit/basemodule_D.glb', [0, 0, 0], 1.61, 6.88),
       M('models/kaykit/roofmodule_base.glb', [0, 6.19, 0], 0, 6.88),
     ],
     prompt: promptFor([-18.7, -65.4], 8.5),
@@ -471,41 +471,41 @@ export const BUILDINGS: Building[] = [
   {
     id: 'cargo-bay',
     name: 'Cargo Bay',
-    pos: [45, 52.6],
-    rotationY: -2.44, // ≈ 220° — dev-editor live value
+    pos: [42, 50.6],
+    rotationY: 2.24, // ≈ 128° — dev-editor live value
     models: [
       M('models/kaykit/cargodepot_A.glb', [0, 0, 0], 0, 6),
-      M('models/kaykit/cargo_A_stacked.glb', [8, 0, 5], 0, 4),
-      M('models/kaykit/cargo_B_packed.glb', [-7.5, 0, 6], 0, 4),
-      M('models/kaykit/cargo_B_packed.glb', [-6, 0, 7.2], 0.5, 4),
+      M('models/kaykit/cargo_A_stacked.glb', [3, 0, 10], 0, 4),
+      M('models/kaykit/cargo_B_packed.glb', [-2.5, 0, 12], 0, 4),
+      M('models/kaykit/cargo_B_packed.glb', [-6, 0, 11.2], 0.5, 4),
     ],
-    prompt: promptFor([45, 52.6], 9),
+    prompt: promptFor([42, 50.6], 9),
     collision: { kind: 'circle', r: 9 },
     blockers: [
-      { dx: 8, dz: 5, r: 2.5 },
-      { dx: -7.5, dz: 6, r: 1.5 },
-      { dx: -6, dz: 7.2, r: 1.5 },
+      { dx: 3, dz: 10, r: 2.5 },
+      { dx: -2.5, dz: 12, r: 1.5 },
+      { dx: -6, dz: 11.2, r: 1.5 },
     ],
   },
   {
     id: 'storage',
     name: 'Storage Yard',
-    pos: [19.2, 65.4],
-    rotationY: -1.56, // ≈ 271° — dev-editor live value
+    pos: [20.2, 65.4],
+    rotationY: 0.26, // ≈ 15° — dev-editor live value
     models: [
-      M('models/kaykit/cargodepot_B.glb', [0, 0, 0], 0, 6.25),
-      M('models/kaykit/containers_A.glb', [-4, 0, 6], 0, 6.25),
-      M('models/kaykit/containers_B.glb', [-1.5, 0, 6.5], 0, 6.25),
-      M('models/kaykit/containers_C.glb', [1.5, 0, 6.5], 0, 6.25),
-      M('models/kaykit/containers_D.glb', [4, 0, 6], 0, 6.25),
+      M('models/kaykit/cargodepot_B.glb', [-1, 0, -3], 3.88, 6.25),
+      M('models/kaykit/containers_A.glb', [-8, 0, -9], 0, 6.25),
+      M('models/kaykit/containers_B.glb', [-9.5, 0, 1.5], 0, 6.25),
+      M('models/kaykit/containers_C.glb', [9.5, 0, -1.5], 0, 6.25),
+      M('models/kaykit/containers_D.glb', [6, 0, -10], 0, 6.25),
     ],
-    prompt: promptFor([19.2, 65.4], 7),
+    prompt: promptFor([20.2, 65.4], 7),
     collision: { kind: 'circle', r: 7 },
     blockers: [
-      { dx: -4, dz: 6, r: 2 },
-      { dx: -1.5, dz: 6.5, r: 2 },
-      { dx: 1.5, dz: 6.5, r: 2 },
-      { dx: 4, dz: 6, r: 2 },
+      { dx: -8, dz: -9, r: 2 },
+      { dx: -9.5, dz: 1.5, r: 2 },
+      { dx: 9.5, dz: -1.5, r: 2 },
+      { dx: 6, dz: -10, r: 2 },
     ],
   },
   {
