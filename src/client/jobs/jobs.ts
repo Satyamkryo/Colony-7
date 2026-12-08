@@ -20,6 +20,7 @@ export const JOB_TITLE: Record<JobType, string> = {
   dustSweep: 'Dust Sweep',
   patchCracks: 'Seal the Cracks',
   wireMatch: 'Reconnect the Wires',
+  tendCrops: 'Tend the Crops',
 };
 
 export const DIFF_LABEL: Record<TaskDifficulty, string> = {

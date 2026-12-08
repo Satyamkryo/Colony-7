@@ -27,7 +27,7 @@ void describe('reward tables', () => {
     const from = (t: JobType, d: 'easy' | 'medium' | 'hard'): number =>
       GAME_TIME_LIMIT[t]?.[d] ?? NaN;
     assert.ok(from('dustSweep', 'hard') < from('dustSweep', 'easy'));
-    for (const t of ['reroute', 'filterSwap', 'balance', 'reboot', 'delivery', 'dustSweep', 'patchCracks'] as JobType[]) {
+    for (const t of ['reroute', 'filterSwap', 'balance', 'reboot', 'delivery', 'dustSweep', 'patchCracks', 'wireMatch', 'tendCrops'] as JobType[]) {
       assert.ok(from(t, 'easy') > 0 && from(t, 'hard') > 0, `${t} has limits`);
     }
   });
@@ -143,6 +143,18 @@ void describe('pools', () => {
         `${loc} missing dustSweep`
       );
     }
+    for (const loc of ['power-station', 'oxygen-plant', 'life-support']) {
+      assert.ok(
+        (LOCATION_POOLS[loc] ?? []).includes('patchCracks'),
+        `${loc} missing patchCracks`
+      );
+    }
+    for (const loc of ['greenhouse', 'greenhouse-fields', 'farm-plots', 'park-150']) {
+      assert.ok(
+        (LOCATION_POOLS[loc] ?? []).includes('tendCrops'),
+        `${loc} missing tendCrops`
+      );
+    }
     for (const loc of ['power-station', 'repair-shop', 'hab-a', 'med-bay', 'command-tower']) {
       assert.ok(
         (LOCATION_POOLS[loc] ?? []).includes('wireMatch'),
@@ -199,6 +211,9 @@ void describe('guards', () => {
   });
   void it('accepts wire match as a job type', () => {
     assert.equal(isJobType('wireMatch'), true);
+  });
+  void it('accepts tend crops as a job type', () => {
+    assert.equal(isJobType('tendCrops'), true);
   });
   void it('accepts guest session tokens, rejects junk and colons', () => {
     assert.equal(isGuestId('gabc123'), true);

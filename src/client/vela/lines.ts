@@ -40,6 +40,8 @@ export function velaJobStart(type: JobType, buildingName: string): string {
       return 'Cracks in the wall. Seal them before they spread.';
     case 'wireMatch':
       return 'Wires everywhere. Match every symbol.';
+    case 'tendCrops':
+      return 'Thirsty crops. Water the brown ones, harvest the glowing ones.';
   }
 }
 

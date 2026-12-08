@@ -13,7 +13,8 @@ export type JobType =
   | 'delivery'
   | 'dustSweep'
   | 'patchCracks'
-  | 'wireMatch';
+  | 'wireMatch'
+  | 'tendCrops';
 
 export const JOB_TYPES: JobType[] = [
   'reroute',
@@ -24,6 +25,7 @@ export const JOB_TYPES: JobType[] = [
   'dustSweep',
   'patchCracks',
   'wireMatch',
+  'tendCrops',
 ];
 
 /** Per-instance task difficulty (Part 2): drives minigame params + reward. */
@@ -53,9 +55,9 @@ export const LOCATION_POOLS: Record<string, JobType[]> = {
   'life-support': ['balance', 'patchCracks'],
   'repair-shop': ['reboot', 'wireMatch'],
   'cargo-bay': ['delivery'],
-  greenhouse: ['balance'],
-  'greenhouse-fields': ['delivery'],
-  'farm-plots': ['delivery'],
+  greenhouse: ['tendCrops', 'balance'],
+  'greenhouse-fields': ['tendCrops', 'balance', 'delivery'],
+  'farm-plots': ['tendCrops', 'balance', 'delivery'],
   'hab-a': ['wireMatch', 'dustSweep', 'delivery'],
   'hab-b': ['wireMatch', 'dustSweep', 'delivery'],
   'hab-c': ['wireMatch', 'dustSweep', 'delivery'],
@@ -66,9 +68,9 @@ export const LOCATION_POOLS: Record<string, JobType[]> = {
   cafe: ['dustSweep', 'delivery'],
   'med-bay': ['wireMatch', 'dustSweep', 'delivery'],
   storage: ['delivery'],
-  'park-150': ['reroute', 'filterSwap', 'balance', 'dustSweep'],
-  'park-210': ['reroute', 'filterSwap', 'balance', 'dustSweep'],
-  'park-270': ['reroute', 'filterSwap', 'balance', 'dustSweep'],
+  'park-150': ['tendCrops', 'dustSweep'],
+  'park-210': ['tendCrops', 'dustSweep'],
+  'park-270': ['tendCrops', 'dustSweep'],
 };
 
 /**
@@ -100,6 +102,12 @@ export const LOCATION_TASK_TITLES: Record<string, Partial<Record<JobType, string
   'hab-g': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
   'med-bay': { dustSweep: 'Wipe the med bay glass', wireMatch: 'Rewire the med bay' },
   cafe: { dustSweep: 'Wipe the café windows' },
+  greenhouse: { tendCrops: 'Tend the greenhouse', balance: 'Balance the flow' },
+  'greenhouse-fields': { tendCrops: 'Tend the fields' },
+  'farm-plots': { tendCrops: 'Tend the farm plots' },
+  'park-150': { dustSweep: 'Clean the park lamps', tendCrops: 'Tend the park plants' },
+  'park-210': { dustSweep: 'Clean the park lamps', tendCrops: 'Tend the park plants' },
+  'park-270': { dustSweep: 'Clean the park lamps', tendCrops: 'Tend the park plants' },
 };
 
 /**
@@ -191,7 +199,8 @@ export function isJobType(t: unknown): t is JobType {
     t === 'delivery' ||
     t === 'dustSweep' ||
     t === 'patchCracks' ||
-    t === 'wireMatch'
+    t === 'wireMatch' ||
+    t === 'tendCrops'
   );
 }
 
@@ -215,6 +224,7 @@ export function jobSystem(type: JobType): SystemId | null {
     case 'dustSweep':
     case 'patchCracks':
     case 'wireMatch':
+    case 'tendCrops':
       return null;
   }
 }

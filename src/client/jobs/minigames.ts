@@ -684,6 +684,119 @@ function patchCracks(
   });
 }
 
+function tendCrops(
+  stage: HTMLElement,
+  rng: () => number,
+  lvl: number,
+  stop: () => void
+): Promise<MiniResult> {
+  return new Promise((resolve) => {
+    // 3x3 beds (easy/medium), 4x3 on hard. Pots call out for water (dry)
+    // or harvest (ripe); tapping a content pot is a mistake.
+    const cols = lvl >= 3 ? 4 : 3;
+    const rows = 3;
+    const total = cols * rows;
+    const needed = [0, 10, 12, 14][lvl] ?? 10;
+    const spawnMs = [0, 1100, 850, 650][lvl] ?? 1000;
+    stage.innerHTML =
+      `<div class="c7-label" style="margin-bottom:8px;text-align:center" data-status>0 / ${needed} tended</div>` +
+      `<div data-beds style="display:grid;gap:8px;touch-action:none"></div>`;
+    const beds = stage.querySelector('[data-beds]') as HTMLElement;
+    const status = stage.querySelector('[data-status]') as HTMLElement;
+    beds.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    type CellState = 'ok' | 'dry' | 'ripe';
+    interface Cell {
+      btn: HTMLButtonElement;
+      state: CellState;
+    }
+    const cells: Cell[] = [];
+    let correct = 0;
+    let mistakes = 0;
+    let over = false;
+    const paint = (c: Cell, i: number): void => {
+      const sprout =
+        c.state === 'dry'
+          ? `<path d="M32 44 C30 34 28 30 22 28" stroke="#8a744e" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+            `<path d="M46 16 C46 10 42 6 38 6 C34 6 31 10 31 16 C31 22 38 26 38 26 C38 26 46 22 46 16 Z" fill="#5fc9f3" stroke="#1e2a3a" stroke-width="2"/>`
+          : c.state === 'ripe'
+            ? `<circle cx="32" cy="24" r="12" fill="#ffc93c" opacity="0.35"/>` +
+              `<ellipse cx="32" cy="26" rx="6" ry="9" fill="#ffc93c" stroke="#1e2a3a" stroke-width="2"/>` +
+              `<path d="M32 35 L32 46 M32 38 L26 34 M32 38 L38 34" stroke="#1e2a3a" stroke-width="2" stroke-linecap="round"/>`
+            : `<path d="M32 46 L32 34 M32 38 L25 32 M32 38 L39 32" stroke="#4cbf5a" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+      c.btn.innerHTML =
+        `<svg viewBox="0 0 64 64" width="100%" height="100%" style="display:block;pointer-events:none">` +
+        `<path d="M16 40 H48 L44 58 H20 Z" fill="#b4532a" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round"/>` +
+        `<ellipse cx="32" cy="40" rx="14" ry="4" fill="${c.state === 'dry' ? '#3f2f26' : '#5a4230'}"/>` +
+        sprout +
+        `</svg>`;
+      c.btn.setAttribute('aria-label', `Pot ${i + 1}: ${c.state === 'ok' ? 'content' : c.state === 'dry' ? 'thirsty, water it' : 'ripe, harvest it'}`);
+    };
+    const updateStatus = (): void => {
+      status.textContent = `${correct} / ${needed} tended · ${mistakes} mistake${mistakes === 1 ? '' : 's'}`;
+    };
+    const finish = (r: MiniResult): void => {
+      if (over) return;
+      over = true;
+      window.clearInterval(spawnId);
+      resolve(r);
+    };
+    for (let i = 0; i < total; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.cssText =
+        'aspect-ratio:1;border:3px solid var(--ink-900);border-radius:12px;' +
+        'background:var(--cream-100);padding:4px;cursor:pointer;';
+      const c: Cell = { btn: b, state: 'ok' };
+      paint(c, i);
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (over || stop()) return;
+        if (c.state === 'ok') {
+          mistakes++;
+          b.style.background = 'var(--fault-critical)';
+          window.setTimeout(() => {
+            b.style.background = '';
+          }, 250);
+        } else {
+          correct++;
+          c.state = 'ok';
+          paint(c, i);
+          b.style.background = 'var(--teal-100)';
+          window.setTimeout(() => {
+            b.style.background = '';
+          }, 250);
+        }
+        updateStatus();
+        if (correct >= needed) {
+          finish({ stars: mistakes === 0 ? 3 : mistakes <= 2 ? 2 : mistakes <= 4 ? 1 : 0 });
+        } else if (mistakes >= 5) {
+          finish({ stars: 0 });
+        }
+      });
+      beds.appendChild(b);
+      cells.push(c);
+    }
+    const seedNeed = (): void => {
+      const calm = cells.filter((c) => c.state === 'ok');
+      if (calm.length === 0) return;
+      const c = calm[Math.floor(rng() * calm.length)];
+      if (!c) return;
+      c.state = rng() < 0.5 ? 'dry' : 'ripe';
+      paint(c, cells.indexOf(c));
+    };
+    seedNeed();
+    seedNeed();
+    const spawnId = window.setInterval(() => {
+      if (over || stop()) {
+        window.clearInterval(spawnId);
+        return;
+      }
+      seedNeed();
+    }, spawnMs);
+    updateStatus();
+  });
+}
+
 function wireMatch(
   stage: HTMLElement,
   rng: () => number,
@@ -964,6 +1077,7 @@ export function playMini(
     dustSweep: ['Dust Sweep', 'Swipe to wipe the dust clean.'],
     patchCracks: ['Seal the Cracks', 'Tap each crack before it spreads.'],
     wireMatch: ['Reconnect the Wires', 'Drag each wire to its matching socket.'],
+    tendCrops: ['Tend the Crops', 'Water the thirsty pots, harvest the ripe ones.'],
   };
   const [defTitle, hint] = titles[type] ?? ['Job', 'Finish the task.'];
   const stage = header(root, opts.title ?? defTitle, hint);
@@ -996,7 +1110,9 @@ export function playMini(
                 ? dustSweep(stage, rng, lvl, stop, opts.title ?? 'Dust Sweep', limit)
                 : type === 'patchCracks'
                   ? patchCracks(stage, rng, lvl, stop)
-                  : wireMatch(stage, rng, lvl, stop);
+                  : type === 'wireMatch'
+                    ? wireMatch(stage, rng, lvl, stop)
+                    : tendCrops(stage, rng, lvl, stop);
   void game.then((r) => finish(r));
   // Quit (✕ / Esc / back gesture): loops and timers stop, the result
   // resolves null, and the caller reports nothing to the server.
