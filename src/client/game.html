@@ -91,12 +91,42 @@
         border: 3px solid #1e2a3a;
         box-shadow: 0 4px 0 #0b6b63;
         overflow: hidden;
+        position: relative;
+      }
+      /* Indeterminate sweep: pure CSS, visible while the bundle downloads.
+         loading.ts adds .c7-boot--live the moment it runs, killing the
+         sweep so the bar shows real progress from 0%. No inline JS needed. */
+      #boot-track::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 40%;
+        background: linear-gradient(
+          100deg,
+          transparent 0%,
+          rgba(31, 181, 168, 0.55) 50%,
+          transparent 100%
+        );
+        animation: c7-boot-sweep 1.1s linear infinite;
+      }
+      #boot-loader.c7-boot--live #boot-track::after {
+        display: none;
+      }
+      @keyframes c7-boot-sweep {
+        from {
+          left: -40%;
+        }
+        to {
+          left: 100%;
+        }
       }
       #boot-bar {
         height: 100%;
         width: 0%;
         border-radius: 999px;
         background: #1fb5a8;
+        position: relative;
       }
       #boot-pct {
         margin: 0;
@@ -130,8 +160,12 @@
       }
       @media (prefers-reduced-motion: reduce) {
         #boot-stars,
-        #boot-stars::after {
+        #boot-stars::after,
+        #boot-track::after {
           animation: none;
+        }
+        #boot-track::after {
+          display: none;
         }
       }
     </style>
@@ -145,103 +179,10 @@
         <div id="boot-track"><div id="boot-bar"></div></div>
         <span id="boot-pct">0%</span>
       </div>
-      <p class="c7-boot__line" id="boot-tip"></p>
+      <p class="c7-boot__line" id="boot-tip">Tip: harder faults pay more. Obviously.</p>
       <button id="boot-retry" type="button">Retry</button>
     </div>
     <canvas id="bg"></canvas>
-    <script>
-      // Boot controller: runs before the bundle. Eases the bar to 15% while
-      // the bundle downloads, then the game drives window.c7Progress.
-      (function () {
-        var bar = document.getElementById('boot-bar');
-        var pct = document.getElementById('boot-pct');
-        var status = document.getElementById('boot-status');
-        var tip = document.getElementById('boot-tip');
-        var retry = document.getElementById('boot-retry');
-        var loader = document.getElementById('boot-loader');
-        var tips = [
-          'Tip: harder faults pay more. Obviously.',
-          'Tip: top up the grid before a storm hits.',
-          'Tip: reboot broken robots before they unionise.',
-          'Tip: crates will not carry themselves. Deliver them.',
-          'Tip: repair the red stuff first. It is red for a reason.',
-          'Tip: come back daily. Mars notices.',
-          'Tip: streaks grow. So does the forecast.'
-        ];
-        var tipIdx = 0;
-        function showTip() {
-          if (tip && tips.length) {
-            tip.textContent = tips[tipIdx % tips.length];
-            tipIdx++;
-          }
-        }
-        showTip();
-        var tipTimer = window.setInterval(showTip, 3000);
-        var t0 = performance.now();
-        var target = 0;
-        var shown = 0;
-        var done = false;
-        var failed = false;
-        function paint(v, label) {
-          if (bar) bar.style.width = v.toFixed(1) + '%';
-          if (pct) pct.textContent = Math.round(v) + '%';
-          if (label && status) status.textContent = label;
-        }
-        // Creep to 15% while the bundle downloads.
-        var creep = window.setInterval(function () {
-          if (done || failed) return;
-          target = Math.min(15, target + 1.5);
-        }, 300);
-        function tick() {
-          if (done || failed) return;
-          shown += (target - shown) * 0.12;
-          if (target - shown < 0.1) shown = target;
-          paint(shown);
-          requestAnimationFrame(tick);
-        }
-        requestAnimationFrame(tick);
-        function finish() {
-          if (done || failed) return;
-          done = true;
-          window.clearInterval(creep);
-          window.clearInterval(tipTimer);
-          var wait = Math.max(0, 600 - (performance.now() - t0));
-          window.setTimeout(function () {
-            if (loader) loader.classList.add('c7-boot--hidden');
-            window.setTimeout(function () {
-              if (loader) loader.remove();
-            }, 500);
-          }, wait);
-        }
-        window.c7Progress = function (p01, label) {
-          if (done || failed) return;
-          window.clearInterval(creep);
-          var v = Math.max(0, Math.min(1, p01)) * 100;
-          if (v > target) target = v;
-          if (label && status) status.textContent = label;
-          if (v >= 100) finish();
-        };
-        function fail(message) {
-          if (done || failed) return;
-          failed = true;
-          window.clearInterval(creep);
-          window.clearInterval(tipTimer);
-          if (status) status.textContent = message || 'Could not reach the colony.';
-          if (retry) retry.style.display = 'block';
-        }
-        window.c7Fail = fail;
-        window.c7Ready = finish;
-        if (retry) {
-          retry.addEventListener('click', function () {
-            window.location.reload();
-          });
-        }
-        // Never sit on a black or frozen screen.
-        window.setTimeout(function () {
-          if (!done) fail('Could not reach the colony.');
-        }, 15000);
-      })();
-    </script>
     <script type="module" src="game.ts" defer></script>
   </body>
 </html>

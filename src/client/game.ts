@@ -1,6 +1,11 @@
 // Colony 7 — game entry. Title screen first; the town builds in the
 // background; Start enters play (Part 5: via the dive). Owns the frame loop:
 // title scene while titled, town scene once playing.
+//
+// The loader driver MUST import first: it starts the tips + 15 s timeout the
+// moment the bundle evaluates (no inline <script>: Devvit CSP blocks those).
+import './loading';
+import { failLoading, readyLoading, reportProgress } from './loading';
 import * as THREE from 'three';
 import { DEV } from './config';
 import { runRedisRiskTest } from './risk-redis';
@@ -34,130 +39,133 @@ function writeDiveDay(day: string): void {
   }
 }
 
-const canvas = document.getElementById('bg') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ antialias: true, canvas });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio ?? 1, 1.5));
-// Match the town builder so the title doesn't shift grade mid-load.
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.9;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+try {
+  const canvas = document.getElementById('bg') as HTMLCanvasElement;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, canvas });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio ?? 1, 1.5));
+  // Match the town builder so the title doesn't shift grade mid-load.
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.9;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
-// Resize handler (town camera; the title camera handles itself).
-window.addEventListener('resize', () => {
-  const { innerWidth, innerHeight } = window;
-  townCamera.aspect = innerWidth / innerHeight;
-  townCamera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-renderer.setSize(window.innerWidth, window.innerHeight);
+  // The town owns its scene + camera; the title owns its own pair.
+  const townScene = new THREE.Scene();
+  const townCamera = new THREE.PerspectiveCamera(
+    75,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    1000
+  );
 
-if (DEV) {
-  void runRedisRiskTest();
-}
+  // Resize handler (town camera; the title camera handles itself).
+  window.addEventListener('resize', () => {
+    const { innerWidth, innerHeight } = window;
+    townCamera.aspect = innerWidth / innerHeight;
+    townCamera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  renderer.setSize(window.innerWidth, window.innerHeight);
 
-// The town owns its scene + camera; the title owns its own pair.
-const townScene = new THREE.Scene();
-const townCamera = new THREE.PerspectiveCamera(
-  75,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  1000
-);
-
-if (DEV) {
-  setupPerfTest(townScene, renderer);
-}
-
-const audio = setupAudio();
-
-let graphics: GraphicsMode = loadSettings().graphics;
-const applyGraphics = (): void => {
-  const refs = town.getRefs();
-  if (!refs) return;
-  if (graphics === 'low') refs.sun.castShadow = false;
-  else if (graphics === 'high') refs.sun.castShadow = true;
-  // Auto: leave the default (on) + the mobile FPS fallback in place.
-};
-
-declare global {
-  interface Window {
-    c7Progress?: (pct01: number, label: string) => void;
-    c7Fail?: (message: string) => void;
-    c7Ready?: () => void;
+  if (DEV) {
+    void runRedisRiskTest();
   }
-}
 
-const settingsUi = setupSettings({
-  audio,
-  onGraphics: (mode) => {
-    graphics = mode;
-    applyGraphics();
-  },
-});
-const guideUi = setupGuide();
+  if (DEV) {
+    setupPerfTest(townScene, renderer);
+  }
 
-const { handle: title, onStart } = setupTitle(renderer, {
-  onGuide: guideUi.open,
-  onSettings: settingsUi.open,
-});
+  const audio = setupAudio();
 
-// Boot progress → the loading screen (game.html inline script owns the bar).
-// 15–85% model/texture loads, 85–95% /api/init, 95–100% buildWorld. Monotonic.
-let mgrDone = 0;
-let mgrTotal = 1;
-let initDone = false;
-let buildDone = false;
-let shownMax = 0;
-const pushProgress = (): void => {
-  const mgr = mgrTotal > 0 ? mgrDone / mgrTotal : 0;
-  let pct = 15 + 70 * Math.min(1, mgr);
-  if (initDone) pct = Math.max(pct, 88);
-  if (buildDone) pct = Math.max(pct, 97);
-  pct = Math.max(shownMax, Math.min(100, pct));
-  shownMax = pct;
-  const label =
-    pct >= 95
-      ? 'Watering the greenhouse…'
-      : pct >= 85
-        ? 'Checking the storm forecast…'
-        : pct >= 50
-          ? 'Waking up the robots…'
-          : pct >= 15
-            ? 'Pressurising the dome…'
-            : 'Booting the colony…';
-  window.c7Progress?.(pct / 100, label);
-};
-loadingManager.onProgress = (_url, loaded, total) => {
-  mgrDone = loaded;
-  mgrTotal = Math.max(1, total);
-  pushProgress();
-};
+  let graphics: GraphicsMode = loadSettings().graphics;
+  // applyGraphics needs the town refs: defined after the town starts.
+  const applyGraphics = (): void => {
+    const refs = town.getRefs();
+    if (!refs) return;
+    if (graphics === 'low') refs.sun.castShadow = false;
+    else if (graphics === 'high') refs.sun.castShadow = true;
+    // Auto: leave the default (on) + the mobile FPS fallback in place.
+  };
 
-let townReady = false;
-const town = startTown(townScene, renderer, townCamera, {
-  audio,
-  onStage: (stage) => {
-    if (stage === 'init') initDone = true;
-    if (stage === 'build') buildDone = true;
+  const settingsUi = setupSettings({
+    audio,
+    onGraphics: (mode) => {
+      graphics = mode;
+      applyGraphics();
+    },
+  });
+  const guideUi = setupGuide();
+
+  const { handle: title, onStart } = setupTitle(renderer, {
+    onGuide: guideUi.open,
+    onSettings: settingsUi.open,
+  });
+
+  // Boot progress → loading.ts (the single safe progress entry).
+  // 15–85% model/texture loads, 85–95% /api/init, 95–100% buildWorld.
+  let mgrDone = 0;
+  let mgrTotal = 1;
+  let initDone = false;
+  let buildDone = false;
+  let shownMax = 0;
+  const pushProgress = (): void => {
+    const mgr = mgrTotal > 0 ? mgrDone / mgrTotal : 0;
+    let pct = 15 + 70 * Math.min(1, mgr);
+    if (initDone) pct = Math.max(pct, 88);
+    if (buildDone) pct = Math.max(pct, 97);
+    pct = Math.max(shownMax, Math.min(100, pct));
+    shownMax = pct;
+    const label =
+      pct >= 95
+        ? 'Watering the greenhouse…'
+        : pct >= 85
+          ? 'Checking the storm forecast…'
+          : pct >= 50
+            ? 'Waking up the robots…'
+            : pct >= 15
+              ? 'Pressurising the dome…'
+              : 'Booting the colony…';
+    reportProgress(pct / 100, label);
+  };
+  loadingManager.onProgress = (_url, loaded, total) => {
+    mgrDone = loaded;
+    mgrTotal = Math.max(1, total);
     pushProgress();
-  },
-  onFatal: (message) => {
-    window.c7Fail?.(message || 'Colony failed to load.');
-  },
-});
-void town.ready.then(() => {
-  townReady = true;
-  // Warm the town's shaders now so the dive swap shows no blank frame.
-  renderer.compile(townScene, townCamera);
-  applyGraphics();
-  window.c7Progress?.(1, 'Watering the greenhouse…');
-  shownMax = 100;
-  // The town is fully built: fade the loading screen into the title.
-  window.c7Ready?.();
-});
-pushProgress();
+  };
+
+  let townReady = false;
+  let bootFailed = false;
+  const town = startTown(townScene, renderer, townCamera, {
+    audio,
+    onStage: (stage) => {
+      if (stage === 'init') initDone = true;
+      if (stage === 'build') buildDone = true;
+      pushProgress();
+    },
+    onFatal: (message) => {
+      bootFailed = true;
+      failLoading(message || "Couldn't reach the colony");
+    },
+  });
+  void town.ready.then(
+    () => {
+      if (bootFailed) return;
+      townReady = true;
+      // Warm the town's shaders now so the dive swap shows no blank frame.
+      renderer.compile(townScene, townCamera);
+      applyGraphics();
+      // The town is fully built: fade the loading screen into the title.
+      reportProgress(1, 'Watering the greenhouse…');
+      readyLoading();
+    },
+    (err: unknown) => {
+      bootFailed = true;
+      console.error('c7:boot town error', err);
+      failLoading("Couldn't reach the colony");
+    }
+  );
+  pushProgress();
 
 let state: 'title' | 'diving' | 'playing' = 'title';
 let dive: DiveHandle | null = null;
@@ -205,18 +213,28 @@ onStart(() => {
   });
 });
 
-let last = performance.now();
-const loop = (): void => {
-  const now = performance.now();
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  if (state === 'title') {
-    title.render(dt, now / 1000);
-  } else if (state === 'diving' && dive) {
-    dive.update(dt, now / 1000);
-  } else {
-    renderer.render(townScene, townCamera);
-  }
-  requestAnimationFrame(loop);
-};
-loop();
+  let last = performance.now();
+  const loop = (): void => {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    try {
+      if (state === 'title') {
+        title.render(dt, now / 1000);
+      } else if (state === 'diving' && dive) {
+        dive.update(dt, now / 1000);
+      } else {
+        renderer.render(townScene, townCamera);
+      }
+    } catch (err) {
+      console.error('c7:frame error', err);
+    }
+    requestAnimationFrame(loop);
+  };
+  loop();
+} catch (err) {
+  // Boot never hangs on black: show Retry and log the exact error so the
+  // iframe console names the CSP (or other) culprit.
+  console.error('c7:boot error', err);
+  failLoading(err instanceof Error && err.message ? err.message : "Couldn't reach the colony");
+}

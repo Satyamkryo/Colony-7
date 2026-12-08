@@ -87,8 +87,10 @@ body {
   display: block;
 }
 
-/* Mars: the globe photo drifts behind a shading overlay so it reads lit.
-   Tile is exactly 2x element width so the repeat-x loop is seamless. */
+/* Mars: the equator ring (middle row of the globe's cube-cross texture) as a
+   seamless repeat-x strip — the full 4:3 diffuse has white padding between
+   its faces, which is what washed the top half out. The strip is 4:1, so it
+   renders at 4x element width and drifts exactly one tile per loop. */
 .c7-splash__globe {
   position: relative;
   width: min(52vw, 190px);
@@ -97,7 +99,7 @@ body {
   border: 3px solid var(--navy-950);
   background-color: #7a3b22;
   background-image: url('/textures/mars-globe.jpg');
-  background-size: 200% auto;
+  background-size: 400% auto;
   background-repeat: repeat-x;
   background-position-x: 0;
   animation: c7-drift 70s linear infinite;
@@ -126,7 +128,8 @@ body {
 }
 @keyframes c7-drift {
   to {
-    background-position-x: -200%;
+    /* One full 4x tile: (container − image) × p = −image ⇒ p = 4/3. */
+    background-position-x: -133.3333%;
   }
 }
 

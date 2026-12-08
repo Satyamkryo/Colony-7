@@ -514,14 +514,14 @@ export const BUILDINGS: Building[] = [
     pos: [-18.7, 65.4],
     rotationY: 2.86, // ≈ 164° — dev-editor live value
     models: [
-      M('models/space-kit/hangar_roundGlass.glb', [8, 0, 1], 0, 3.5),
-      M('models/space-kit/hangar_roundGlass.glb', [25, 0, 7], -0.52, 3.5),
+      M('models/space-kit/hangar_roundGlass.glb', [-4.49, 0, 3.3], 1.04, 3.5),
+      M('models/space-kit/hangar_roundGlass.glb', [9.49, 0, 4.7], -1.3, 3.5),
     ],
     prompt: promptFor([-18.7, 65.4], 8.5),
     collision: { kind: 'circle', r: 8.5 },
     blockers: [
-      { dx: 8, dz: 1, r: 6 },
-      { dx: 25, dz: 7, r: 7.5 },
+      { dx: -4.49, dz: 3.3, r: 6 },
+      { dx: 9.49, dz: 4.7, r: 7.5 },
     ],
   },
   {
@@ -531,8 +531,8 @@ export const BUILDINGS: Building[] = [
     // the west patch). Editor field-groups still split west/east patches.
     id: 'greenhouse-fields',
     name: 'Greenhouse Fields',
-    pos: [-12, 69.6],
-    rotationY: 2.86, // ≈ 164° — dev-editor live value
+    pos: [-43, 56.6],
+    rotationY: 2.08, // ≈ 119° — dev-editor live value
     models: [
       M('models/nature-kit/crops_dirtRow.glb', [4.99, 0, 0.49], -1.3, 3.75),
       M('models/nature-kit/crops_dirtRow.glb', [5.77, 0, 3.39], -1.3, 3.75),
@@ -552,18 +552,10 @@ export const BUILDINGS: Building[] = [
       M('models/nature-kit/fence_simple.glb', [4.16, 0, 8.99], 0.27, 3.75),
       M('models/nature-kit/fence_simple.glb', [7.71, 0, 2.86], -1.3, 3.75),
       M('models/nature-kit/fence_simple.glb', [-1.95, 0, 5.45], -1.3, 3.75),
-      M('models/nature-kit/crops_dirtRow.glb', [23.78, 0, 8.32], 1.3, 3.75),
-      M('models/nature-kit/crops_dirtRow.glb', [24.56, 0, 5.43], 1.3, 3.75),
-      M('models/nature-kit/crops_dirtRow.glb', [25.33, 0, 2.52], 1.3, 3.75),
-      M('models/nature-kit/crops_wheatStageB.glb', [24.56, 0, 5.43], 1.3, 2.25),
-      M('models/nature-kit/crops_cornStageC.glb', [23.78, 0, 8.32], 1.3, 2),
     ],
-    prompt: promptFor([-12, 69.6], 0),
+    prompt: promptFor([-43, 56.6], 0),
     collision: { kind: 'circle', r: 0 },
-    blockers: [
-      { dx: 2.9, dz: 4.2, r: 7.5 },
-      { dx: 24.6, dz: 5.4, r: 4.5 },
-    ],
+    blockers: [{ dx: 2.9, dz: 4.2, r: 7.5 }],
   },
   {
     id: 'farm-plots',
