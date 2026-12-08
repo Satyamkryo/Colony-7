@@ -61,7 +61,7 @@ Sci-fi meets greenery: warm white buildings, lush plants, golden lights, teal ac
 | Advisor | **Vela**, original sci-fi lady, sassy colony director, AI portrait cleaned up |
 | Controls | Virtual joystick + contextual action button; WASD/arrows on desktop |
 | Others in town | Live presence on Day 2 (real-time avatars, online glow) + recent visitors as fallback/filler |
-| Social | Toggleable comments side panel with "Reply on Reddit"; 4 free emotes |
+| Social | Live in-game chat (filter, rate limits, mod tools, no history) + emoji bubbles over avatars |
 | Outside | No walking outside. Viewing deck at dome edge + rocket landing cutscene |
 | Intro | 2–3 s zoom from Mars to dome, skippable, first visit per day only |
 | Time of day | **Shared colony clock** (Mars sol): everyone sees the same sky; full day–night cycle every ~2 h |
@@ -270,11 +270,18 @@ Sample lines (write ~5 per situation):
 
 ---
 
-## 10. Social
+## 10. Social — live in-game chat
 
-- **Comments side panel** (toggle button, off by default): shows the post's latest comments + a **"Reply on Reddit"** button that opens Reddit's own comment flow **[VERIFY best method]**. No custom chat.
-- **Free emotes:** 👋 Wave, 🔧 "Need help here!", 🎉 GG, 😮‍💨 Phew. Shown as a bubble over the avatar (visible to live players if presence ships; otherwise just local + stored as "last emote" for visitors).
-- Result card nudge: "Tell the colony how it went → comments".
+- **One realtime channel** (name from a single `channelName()` function). Every message is JSON with `"kind"`: `chat | presence | leave | vela | mod`. No polling.
+- **Chat panel** (toggle button, portrait bottom sheet): last 30 messages from this session only — **no history endpoint, chat resets per session**. Input + send button, emoji button with a small picker (~24 common emojis), keyboard emojis work too.
+- **Quick emotes** above the input: 👋 🔧 🎉 😮‍💨 ❤️ 😂 — one tap sends immediately. Emoji-only messages (1–3 emojis, nothing else) show large, in the panel and in bubbles.
+- **Bubbles over avatars** (4 s): text in a rounded design-system bubble (max ~2 lines, ellipsis); emoji-only as large emojis with a pop animation. Your own bubbles show too. None on visitor billboards.
+- **Server rules** (`POST /api/chat/send`): logged-in users only, max 120 graphemes (`Intl.Segmenter`, one emoji = 1), URLs stripped, profanity filtered (npm `obscenity`, English preset — never touches emojis, never echoes blocked text), rate limits (1 per 3 s, 10 per 60 s), mute set respected. `chat:recent` list is mod/reports only, never sent to clients. `POST /api/chat/report` files reports.
+- **Mod tools** (server-checked, 403 otherwise): `POST /api/chat/delete`, `POST /api/chat/mute`, menu action "Chat: clear" (post, moderator).
+- **Vela in chat**: server posts storm/flare/rocket/forecast/repair-cleared lines (max 1 per 20 s), portrait icon + accent colour, can't be reported or deleted.
+- **Chat: Off** in Settings hides the chat button, panel and all chat bubbles (Vela's HUD messages still show).
+- **Connection**: "reconnecting…" state on drop, retry, no polling fallback.
+- Result card nudge: "Tell the colony how it went → chat".
 - Crew of the Day on the Command Tower.
 - (v2) "Brag" button posting a result comment as the user (`reddit.asUser: SUBMIT_COMMENT` exists in devvit.json config — needs care).
 
@@ -331,9 +338,9 @@ src/
 - `POST /api/job/start` → {jobType, targetId} → jobId, seed, difficulty
 - `POST /api/job/complete` → {jobId, stars, durationMs} → reward, tax, new system state
 - `POST /api/shop/buy`, `POST /api/shop/equip`
-- `POST /api/emote`
-- `GET /api/comments` (side panel)
-- (stretch) `POST /api/presence`
+- `POST /api/chat/send`, `POST /api/chat/report`
+- Mod-only: `POST /api/chat/delete`, `POST /api/chat/mute`
+- `POST /api/presence`
 
 Server is authoritative: validates job IDs, rejects impossibly fast completions, applies rewards and colony changes.
 **Shared numbers are updated atomically** (`hIncrBy` / `incrBy` / `zIncrBy` or transactions), never read-modify-write, so simultaneous repairs from many players can't overwrite each other.
@@ -348,6 +355,10 @@ Server is authoritative: validates job IDs, rejects impossibly fast completions,
 - `lb:day:{yyyymmdd}` → zset userId → repairs
 - `visitors:recent` → zset userId → lastSeen (+ `visitor:{userId}` last location)
 - `job:{jobId}` → hash {userId, type, target, difficulty, startedAt} with TTL
+- `chat:recent` → list of recent messages (cap 100, TTL 24 h), mod/reports only, never sent to clients
+- `chat:reports` → list of reports (cap 200)
+- `chat:muted` → set of muted usernames
+- `chat:rl:{userId}:{window}` → rate-limit counters with TTL
 
 ### Scheduler
 - **Tick every ~15 min:** roll flares, robot breakdowns, rocket landings, outside-robot arrivals; schedule next storm + publish forecast; fire storm when `stormAt` passes.
@@ -410,9 +421,9 @@ If any fails, stop and solve it before moving on.
 
 ## 15. Scope
 
-**Must (v1):** town + roads + greenery, shared colony clock day/night, live presence (with cut rule), avatars + joystick + prompts, 3 systems with decay/faults/storms/flares/forecast, 5 jobs, credits/tax/streak/Crew of the Day, Vela, damage visuals, Town Board, mod demo actions, README.
+**Must (v1):** town + roads + greenery, shared colony clock day/night, live presence (with cut rule), live chat + emotes (server filter, rate limits, mod tools, no history), avatars + joystick + prompts, 3 systems with decay/faults/storms/flares/forecast, 5 jobs, credits/tax/streak/Crew of the Day, Vela, damage visuals, Town Board, mod demo actions, README.
 
-**Should:** shop (tags + trails), emotes, comments panel, intro zoom, viewing deck + rocket cutscene, audio.
+**Should:** shop (tags + trails), intro zoom, viewing deck + rocket cutscene, audio.
 
 **Stretch:** none — finish and polish instead.
 

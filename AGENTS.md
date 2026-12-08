@@ -108,7 +108,7 @@ assets-source/  raw downloaded packs (gitignored)
 
 ## Don'ts
 - Don't add features outside the locked v1 scope (see `docs/Build Plan.md` §15) without asking.
-- Don't build a custom chat; comments go through Reddit.
+- Live in-game chat is in scope (server-side filter, rate limits, mod delete/mute/clear, report). No chat history is stored for players.
 - Don't add colony upgrades, festivals, arcade, rent, outside walking — those are later versions.
 - Don't change design tokens or invent new colours.
 - Don't publish the app.
