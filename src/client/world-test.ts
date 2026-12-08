@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildWorld, reportWorldStats, updateShadowRig } from './world/scene';
+import { windowGlowMats } from './world/loader';
 import { attachSky, setForcedPhase, PHASE_DAY, PHASE_NIGHT } from './world/sky';
 import { spawnMover, type Mover } from './world/movers';
 import { ROVER_LOOP, TOWN_RADIUS } from './world/town';
@@ -613,8 +614,10 @@ async function startWorld(
       });
     }
 
-    reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.anyShadows() ? `on (${refs.shadowCaster() ?? '?'})` : 'off (mobile fps kill)'} · exposure 0.9`]);
-    setInterval(() => reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.anyShadows() ? `on (${refs.shadowCaster() ?? '?'})` : 'off (mobile fps kill)'} · exposure 0.9`]), 3000);
+    const nightLine = (): string =>
+      `night: ${windowGlowMats.length} window mats, ${refs.lampCount} lamps`;
+    reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, nightLine(), `shadows ${refs.anyShadows() ? `on (${refs.shadowCaster() ?? '?'})` : 'off (mobile fps kill)'} · exposure 0.9`]);
+    setInterval(() => reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, nightLine(), `shadows ${refs.anyShadows() ? `on (${refs.shadowCaster() ?? '?'})` : 'off (mobile fps kill)'} · exposure 0.9`]), 3000);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     setRiskSection('WORLD TEST: town scene', [

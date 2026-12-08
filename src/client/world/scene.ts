@@ -50,6 +50,7 @@ import {
   SHADOW_NEAR,
   SHADOW_RADIUS_MOON,
   SHADOW_RADIUS_SUN,
+  WINDOW_GLOW,
   WINDOW_GLOW_K,
   WORLD_CHUNK,
 } from '../config';
@@ -121,6 +122,8 @@ export interface WorldRefs {
   anyShadows: () => boolean;
   /** Which light currently casts ('sun' | 'moon' | null) — debug readout. */
   shadowCaster: () => 'sun' | 'moon' | null;
+  /** Night lamp post count (Part 4 readout). */
+  lampCount: number;
   /** Damage look (Monday M3): lawn wilt 0–1 + haze 0–1 (fog tighten). */
   setDamage: (wilt: number, haze: number) => void;
   /** Ease damage visuals toward their targets (~2 s fade). Call per frame. */
@@ -636,6 +639,7 @@ export async function buildWorld(
   const refs: WorldRefs = {
     colliders: [],
     prompts: [],
+    lampCount: 0,
     sun,
     moon,
     hemi,
@@ -817,6 +821,85 @@ export async function buildWorld(
         r: s.r,
       })),
     });
+  }
+
+  // Night window bands (Part 4): the KayKit hulls share one atlas texture,
+  // so their windows are inseparable by material — instead each solid
+  // building gets one warm window band on its prompt side, placed just
+  // outside its true wall (template boxes, rotated). One InstancedMesh,
+  // one shared emissive material driven by setLampGlow like the glass.
+  // By day (emissive 0) the band reads as a dark window strip.
+  {
+    interface BandSpot {
+      x: number;
+      y: number;
+      z: number;
+      rotY: number;
+      w: number;
+    }
+    const spots: BandSpot[] = [];
+    for (const b of BUILDINGS) {
+      if (b.id === 'greenhouse') continue; // its glass already glows
+      if (b.collision.r <= 0) continue; // parks/fields/deck: no walls
+      const [bx, bz] = b.pos;
+      const [px, pz] = promptWorldPos(b);
+      let dx = px - bx;
+      let dz = pz - bz;
+      const dl = Math.hypot(dx, dz) || 1;
+      dx /= dl;
+      dz /= dl;
+      // Wall extent toward the prompt side from the template boxes.
+      const oc = Math.cos(b.rotationY);
+      const os = Math.sin(b.rotationY);
+      let wall = b.collision.r;
+      for (const pm of b.models) {
+        const t = templates.get(pm.model);
+        if (!t) continue;
+        const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;
+        const o = pm.offset ?? [0, 0, 0];
+        // Rotated centre + conservative (square) half-extent.
+        const cx = (o[0] ?? 0) * oc + (o[2] ?? 0) * os;
+        const cz = -(o[0] ?? 0) * os + (o[2] ?? 0) * oc;
+        const hx = Math.max(
+          (t.box.max.x - t.box.min.x) * s,
+          (t.box.max.z - t.box.min.z) * s
+        ) / 2;
+        wall = Math.max(wall, cx * dx + cz * dz + hx);
+      }
+      wall = Math.min(wall, b.collision.r + 6);
+      spots.push({
+        x: bx + dx * (wall + 0.08),
+        y: 2.2,
+        z: bz + dz * (wall + 0.08),
+        rotY: Math.atan2(dx, dz),
+        w: Math.min(3.2, Math.max(1.4, wall * 0.45)),
+      });
+    }
+    const bandGeo = new THREE.PlaneGeometry(1, 1);
+    const bandMat = new THREE.MeshStandardMaterial({
+      color: 0x3a3f47,
+      roughness: 0.4,
+      metalness: 0.2,
+      emissive: new THREE.Color(WINDOW_GLOW),
+      emissiveIntensity: 0,
+    });
+    if (!windowGlowMats.includes(bandMat)) windowGlowMats.push(bandMat);
+    const bands = new THREE.InstancedMesh(bandGeo, bandMat, spots.length);
+    const bm = new THREE.Matrix4();
+    const bq = new THREE.Quaternion();
+    const bs = new THREE.Vector3();
+    const bp = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    spots.forEach((sp, i) => {
+      bq.setFromAxisAngle(up, sp.rotY);
+      bp.set(sp.x, sp.y, sp.z);
+      bs.set(sp.w, 1.0, 1);
+      bm.compose(bp, bq, bs);
+      bands.setMatrixAt(i, bm);
+    });
+    bands.instanceMatrix.needsUpdate = true;
+    bands.castShadow = false;
+    scene.add(bands);
   }
 
   // Street trees (reviewer order): outer-arc backdrop + gap trees on every
@@ -1323,23 +1406,73 @@ export async function buildWorld(
     scene.add(tracks);
   }
 
-  // Night lamp posts (FIX §5): thin dark posts + warm emissive globes ring
-  // the plaza, plus one additive glow sprite each (a single Points draw).
-  // Emissive + sprites only — NO shadow-casting point or spot lights.
+  // Night lamp posts (Part 4): thin dark posts + warm emissive globes line
+  // every road — the six spokes, the inner ring and the outer ring — evenly
+  // spaced and alternating sides, plus one additive glow sprite each
+  // (a single Points draw). Emissive + sprites only — NO shadow-casting
+  // point or spot lights.
   {
-    const lampPts: number[] = [];
+    const spots: [number, number][] = [];
+    // Plaza ring (as before): the lit heart of the town.
     for (let i = 0; i < LAMP_COUNT; i++) {
-      const [lx, lz] = polar(LAMP_RING_R, 22.5 + (i * 360) / LAMP_COUNT);
-      lampPts.push(lx, 0, lz);
-      refs.colliders.push({ x: lx, z: lz, r: 0.3 });
+      spots.push(polar(LAMP_RING_R, 22.5 + (i * 360) / LAMP_COUNT));
     }
+    // Spokes: r 26→80 every ~13.5 m, alternating sides of the centreline.
+    const SPOKE_OFF = ROAD_W / 2 + 1.2;
+    for (const deg of SPOKE_BEARINGS) {
+      let side = 1;
+      for (let r = 26; r <= 80; r += 13.5) {
+        const [cx, cz] = polar(r, deg);
+        const [ox, oz] = polar(1, deg + 90);
+        spots.push([cx + ox * SPOKE_OFF * side, cz + oz * SPOKE_OFF * side]);
+        side = -side;
+      }
+    }
+    // Rings: every 20°, alternating inside/outside the centreline.
+    const RING_OFF = 7 / 2 + 1.2;
+    for (let deg = 0; deg < 360; deg += 20) {
+      const [ix, iz] = polar(50, deg);
+      const [irx, irz] = polar(1, deg);
+      const s = (deg / 20) % 2 === 0 ? 1 : -1;
+      spots.push([ix + irx * RING_OFF * s, iz + irz * RING_OFF * s]);
+      const [ex, ez] = polar(86, deg + 10);
+      const [erx, erz] = polar(1, deg + 10);
+      spots.push([ex + erx * RING_OFF * -s, ez + erz * RING_OFF * -s]);
+    }
+    // Keep lamps out of buildings, prompts and each other.
+    const lampPts: number[] = [];
+    for (const [lx, lz] of spots) {
+      if (Math.hypot(lx, lz) > DOME_R - 3) continue;
+      let clear = true;
+      for (const b of BUILDINGS) {
+        if (Math.hypot(lx - b.pos[0], lz - b.pos[1]) < footprintR(b) + 1.5) {
+          clear = false;
+          break;
+        }
+      }
+      if (clear) {
+        for (let i = 0; i < lampPts.length; i += 3) {
+          if (
+            Math.hypot(lx - (lampPts[i] ?? 0), lz - (lampPts[i + 2] ?? 0)) < 4
+          ) {
+            clear = false;
+            break;
+          }
+        }
+      }
+      if (clear) {
+        lampPts.push(lx, 0, lz);
+        refs.colliders.push({ x: lx, z: lz, r: 0.3 });
+      }
+    }
+    const LAMP_N = lampPts.length / 3;
     const postGeo = new THREE.CylinderGeometry(0.12, 0.16, LAMP_POST_H, 8);
     const postMat = new THREE.MeshStandardMaterial({
       color: 0x2b2f36,
       roughness: 0.6,
       metalness: 0.3,
     });
-    const posts = new THREE.InstancedMesh(postGeo, postMat, LAMP_COUNT);
+    const posts = new THREE.InstancedMesh(postGeo, postMat, LAMP_N);
     const globeGeo = new THREE.SphereGeometry(0.32, 12, 12);
     lampGlobeMat = new THREE.MeshStandardMaterial({
       color: 0x3b4048,
@@ -1348,9 +1481,9 @@ export async function buildWorld(
       emissive: new THREE.Color(LAMP_GLOW),
       emissiveIntensity: 0,
     });
-    const globes = new THREE.InstancedMesh(globeGeo, lampGlobeMat, LAMP_COUNT);
+    const globes = new THREE.InstancedMesh(globeGeo, lampGlobeMat, LAMP_N);
     const lm = new THREE.Matrix4();
-    for (let i = 0; i < LAMP_COUNT; i++) {
+    for (let i = 0; i < LAMP_N; i++) {
       const x = lampPts[i * 3] ?? 0;
       const z = lampPts[i * 3 + 2] ?? 0;
       lm.makeTranslation(x, LAMP_POST_H / 2, z);
@@ -1379,8 +1512,8 @@ export async function buildWorld(
     const glowTex = new THREE.CanvasTexture(gc);
     glowTex.colorSpace = THREE.SRGBColorSpace;
     const glowGeo = new THREE.BufferGeometry();
-    const gp = new Float32Array(LAMP_COUNT * 3);
-    for (let i = 0; i < LAMP_COUNT; i++) {
+    const gp = new Float32Array(LAMP_N * 3);
+    for (let i = 0; i < LAMP_N; i++) {
       gp[i * 3] = lampPts[i * 3] ?? 0;
       gp[i * 3 + 1] = LAMP_POST_H + 0.25;
       gp[i * 3 + 2] = lampPts[i * 3 + 2] ?? 0;
@@ -1392,13 +1525,22 @@ export async function buildWorld(
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      // No fog on additive glows: fogging pulls them toward the fog colour
+      // and muddies them out at follow-cam distance.
+      fog: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
     });
     const glowPts = new THREE.Points(glowGeo, lampGlowMat);
     glowPts.frustumCulled = false;
     scene.add(glowPts);
+    refs.lampCount = LAMP_N;
   }
+
+  // Boot diagnostic (Part 4): how many window materials will glow at night.
+  // If this is ~0 while buildings clearly have windows, the loader's
+  // name rules missed them — add per-model rules in loader.ts.
+  console.info(`c7:window-glow mats=${windowGlowMats.length}`);
 
   return refs;
 }
