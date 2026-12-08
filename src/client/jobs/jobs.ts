@@ -30,7 +30,11 @@ export function taskLabel(a: TaskAssignment): string {
   return `${JOB_TITLE[a.type]} · ${DIFF_LABEL[a.difficulty]}`;
 }
 
-function modal(): { root: HTMLElement; close: () => void } {
+function modal(): {
+  root: HTMLElement;
+  close: () => void;
+  setOnX: (fn: () => void) => void;
+} {
   const overlay = document.createElement('div');
   overlay.className = 'c7';
   overlay.style.cssText =
@@ -38,10 +42,28 @@ function modal(): { root: HTMLElement; close: () => void } {
     'background:rgba(12,22,38,0.55);padding:16px;';
   const panel = document.createElement('div');
   panel.className = 'c7 c7-panel c7-scroll c7-scroll--cream';
-  panel.style.cssText = 'width:360px;max-width:94vw;max-height:86vh;overflow:auto;';
+  panel.style.cssText =
+    'width:360px;max-width:94vw;max-height:86vh;overflow:auto;position:relative;';
+  // Round ✕ top-right (Part 9): leave the task anytime. The handler is
+  // swapped per stage: plain close before start / after the result card,
+  // abandon during the minigame. The ✕ lives outside the content div so
+  // stage rewrites (root.innerHTML) never remove it.
+  const box = { fn: (): void => undefined };
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'c7 c7-hud__btn';
+  x.setAttribute('aria-label', 'Close');
+  x.textContent = '✕';
+  x.style.cssText =
+    'position:absolute;top:-18px;right:-10px;min-width:48px;min-height:48px;z-index:1;';
+  x.addEventListener('click', () => box.fn());
+  const content = document.createElement('div');
+  panel.append(x, content);
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
-  return { root: panel, close: () => overlay.remove() };
+  const close = (): void => overlay.remove();
+  box.fn = close;
+  return { root: content, close, setOnX: (fn) => { box.fn = fn; } };
 }
 
 function velaSay(root: HTMLElement, text: string): void {
@@ -103,18 +125,31 @@ export function setupJobs(opts: JobOpts): JobsApi {
     }
     // The task comes from the server assignment, never from the client.
     const assigned = opts.getTasks()[buildingId];
+    const { root, close, setOnX } = modal();
+    // ✕ and Esc close plainly here (no token exists yet).
+    let modalOpen = true;
+    let onX: () => void = () => closeModal();
+    const closeModal = (): void => {
+      if (!modalOpen) return;
+      modalOpen = false;
+      window.removeEventListener('keydown', onEsc);
+      close();
+    };
+    const onEsc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onX();
+    };
+    window.addEventListener('keydown', onEsc);
+    setOnX(() => onX());
     if (!assigned) {
-      const { root, close } = modal();
       velaSay(root, 'No work order on this spot right now. Check back soon.');
       const b = document.createElement('button');
       b.className = 'c7 c7-btn';
       b.style.width = '100%';
       b.textContent = 'Back to work';
-      b.addEventListener('click', close);
+      b.addEventListener('click', closeModal);
       root.appendChild(b);
       return;
     }
-    const { root, close } = modal();
     velaSay(
       root,
       assigned.type === 'delivery'
@@ -127,19 +162,32 @@ export function setupJobs(opts: JobOpts): JobsApi {
     startBtn.textContent = `Start: ${taskLabel(assigned)}`;
     root.appendChild(startBtn);
     startBtn.addEventListener('click', () => {
-      void runJob(root, close, buildingId, buildingName, assigned.type, opts);
+      void runJob(root, assigned.type, opts, {
+        buildingName,
+        locationId: buildingId,
+        setOnX: (fn) => { onX = fn; },
+        closeModal: () => closeModal(),
+        isOpen: () => modalOpen,
+      });
     });
   };
   return { openJob };
 }
 
+interface RunCtl {
+  buildingName: string;
+  locationId: string;
+  /** Swap what ✕ / Esc / back-gesture does from here on. */
+  setOnX: (fn: () => void) => void;
+  closeModal: () => void;
+  isOpen: () => boolean;
+}
+
 async function runJob(
   root: HTMLElement,
-  close: () => void,
-  locationId: string,
-  buildingName: string,
   type: JobType,
-  opts: JobOpts
+  opts: JobOpts,
+  ctl: RunCtl
 ): Promise<void> {
   root.innerHTML = '';
   // Delivery picks its destination BEFORE start: the server locks the
@@ -153,10 +201,11 @@ async function runJob(
   }
   let start: JobStartResponse;
   try {
-    const body: { locationId: string; system?: SystemId } = { locationId };
+    const body: { locationId: string; system?: SystemId } = { locationId: ctl.locationId };
     if (type === 'delivery') body.system = dest;
     start = await post<JobStartResponse>('/api/job/start', body);
   } catch (e) {
+    if (!ctl.isOpen()) return;
     root.innerHTML = '';
     velaSay(
       root,
@@ -166,10 +215,14 @@ async function runJob(
     b.className = 'c7 c7-btn';
     b.style.width = '100%';
     b.textContent = 'Back to work';
-    b.addEventListener('click', close);
+    b.addEventListener('click', () => ctl.closeModal());
     root.appendChild(b);
     return;
   }
+
+  // Closed while the work order was in flight: never build a game on a
+  // detached modal; the stray token simply expires.
+  if (!ctl.isOpen()) return;
 
   // The token binds the server's assignment (type + difficulty): the client
   // plays whatever the location offered, so easy tasks can't be farmed.
@@ -179,14 +232,59 @@ async function runJob(
   if (playType === 'delivery' && start.system) dest = start.system;
 
   root.innerHTML = '';
-  const t0 = performance.now();
-  const { stars } = await playMini(playType, root, {
+  // Leaving mid-task (Part 9): ✕, Esc and the back gesture abandon with
+  // zero consequences — no POST, no fail, no card. The server token just
+  // expires, and a fresh start at the same spot always mints a new one.
+  let abandoned = false;
+  const session = playMini(playType, root, {
     difficulty: playDiff,
     seed: start.seed,
     dest,
     timeLimit: TASK_TIME_S[playDiff],
   });
+  const t0 = performance.now();
+  let popped = false;
+  const onPop = (): void => {
+    popped = true;
+    doAbandon();
+  };
+  const teardownHist = (): void => {
+    window.removeEventListener('popstate', onPop);
+    if (!popped) {
+      try {
+        history.back();
+      } catch {
+        // No history entry (edge case): nothing to consume.
+      }
+    }
+  };
+  const doAbandon = (): void => {
+    if (!ctl.isOpen()) return;
+    abandoned = true;
+    session.quit();
+    teardownHist();
+    ctl.closeModal();
+  };
+  ctl.setOnX(doAbandon);
+  window.addEventListener('popstate', onPop);
+  try {
+    history.pushState({ c7job: 1 }, '');
+  } catch {
+    // History unavailable (edge case): ✕ and Esc still work.
+  }
+  const res = await session.result;
+  // Quit (or a quit/finish tie): report nothing, show nothing.
+  if (res === null || abandoned || !ctl.isOpen()) return;
+  const { stars } = res;
   const durationMs = Math.round(performance.now() - t0);
+
+  // The task finished for real: leaving now just closes (back gesture
+  // included) — the reward already landed.
+  const finishClose = (): void => {
+    teardownHist();
+    ctl.closeModal();
+  };
+  ctl.setOnX(finishClose);
 
   let done: JobCompleteResponse;
   try {
@@ -196,6 +294,7 @@ async function runJob(
       durationMs,
     });
   } catch (e) {
+    if (!ctl.isOpen()) return;
     root.innerHTML = '';
     velaSay(
       root,
@@ -205,7 +304,7 @@ async function runJob(
     b.className = 'c7 c7-btn';
     b.style.width = '100%';
     b.textContent = 'Back to work';
-    b.addEventListener('click', close);
+    b.addEventListener('click', finishClose);
     root.appendChild(b);
     return;
   }
@@ -217,7 +316,7 @@ async function runJob(
     opts.onSystemHealed?.();
   }
   if (done.failed) opts.sfx?.('bad');
-  showResult(root, close, playType, buildingName, done);
+  showResult(root, finishClose, playType, ctl.buildingName, done);
 }
 
 function pickDestination(

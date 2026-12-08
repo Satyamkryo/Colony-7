@@ -116,7 +116,8 @@ function reroute(
 function filterSwap(
   stage: HTMLElement,
   rng: () => number,
-  lvl: number
+  lvl: number,
+  stop: () => boolean
 ): Promise<MiniResult> {
   return new Promise((resolve) => {
     const zoneW = [26, 20, 15, 12][lvl] ?? 20;
@@ -139,6 +140,11 @@ function filterSwap(
     const zoneStart = rng() * (100 - zoneW);
     const target = zoneStart + zoneW / 2;
     const tick = (now: number): void => {
+      // Quit abandons the stage: stop driving detached DOM.
+      if (stop()) {
+        cancelAnimationFrame(raf);
+        return;
+      }
       const dt = (now - last) / 1000;
       last = now;
       pos += dir * speed * dt * 60 * 0.5;
@@ -310,7 +316,8 @@ function reboot(
 function delivery(
   stage: HTMLElement,
   rng: () => number,
-  dest: string
+  dest: string,
+  stop: () => boolean
 ): Promise<MiniResult> {
   return new Promise((resolve) => {
     const names = ['Power cells', 'O₂ scrubbers', 'Seed vault'];
@@ -368,6 +375,11 @@ function delivery(
     });
     load.addEventListener('pointerdown', () => {
       holdId = window.setInterval(() => {
+        // Quit abandons the stage: stop ticking detached DOM.
+        if (stop()) {
+          window.clearInterval(holdId);
+          return;
+        }
         held += 100;
         if (fbar) fbar.style.width = `${Math.min(100, (held / 2500) * 100)}%`;
         if (held >= 2500) finishHold(true);
@@ -386,11 +398,21 @@ export interface MiniGameOpts extends MiniOpts {
   dest?: string;
 }
 
+/**
+ * A running minigame. Quit (✕ / Esc / back gesture) stops its loops and
+ * timers and resolves the result to null: the caller must NOT report
+ * anything to the server (no fail, no streak, no card).
+ */
+export interface MiniSession {
+  result: Promise<MiniResult | null>;
+  quit: () => void;
+}
+
 export function playMini(
   type: JobType,
   root: HTMLElement,
   opts: MiniGameOpts
-): Promise<MiniResult> {
+): MiniSession {
   const lvl = level(opts.difficulty);
   const rng = mulberry32(opts.seed >>> 0 || 1);
   const titles: Record<JobType, [string, string]> = {
@@ -403,25 +425,31 @@ export function playMini(
   const [title, hint] = titles[type] ?? ['Job', 'Finish the task.'];
   const stage = header(root, title, hint);
   const limit = opts.timeLimit ?? 20;
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = (r: MiniResult): void => {
-      if (done) return;
-      done = true;
-      stopTimer();
-      resolve(r);
-    };
-    const stopTimer = runTimer(root, limit, () => finish({ stars: 0 }));
-    const game =
-      type === 'reroute'
-        ? reroute(stage, rng, lvl)
-        : type === 'filterSwap'
-          ? filterSwap(stage, rng, lvl)
-          : type === 'balance'
-            ? balance(stage, rng, lvl)
-            : type === 'reboot'
-              ? reboot(stage, rng, lvl)
-              : delivery(stage, rng, opts.dest ?? 'power');
-    void game.then(finish);
+  let resolveOuter!: (r: MiniResult | null) => void;
+  const result = new Promise<MiniResult | null>((res) => {
+    resolveOuter = res;
   });
+  let done = false;
+  const finish = (r: MiniResult | null): void => {
+    if (done) return;
+    done = true;
+    stopTimer();
+    resolveOuter(r);
+  };
+  const stopTimer = runTimer(root, limit, () => finish({ stars: 0 }));
+  const stop = (): boolean => done;
+  const game =
+    type === 'reroute'
+      ? reroute(stage, rng, lvl)
+      : type === 'filterSwap'
+        ? filterSwap(stage, rng, lvl, stop)
+        : type === 'balance'
+          ? balance(stage, rng, lvl)
+          : type === 'reboot'
+            ? reboot(stage, rng, lvl)
+            : delivery(stage, rng, opts.dest ?? 'power', stop);
+  void game.then((r) => finish(r));
+  // Quit (✕ / Esc / back gesture): loops and timers stop, the result
+  // resolves null, and the caller reports nothing to the server.
+  return { result, quit: () => finish(null) };
 }
