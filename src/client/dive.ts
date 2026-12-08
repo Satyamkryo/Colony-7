@@ -5,7 +5,7 @@
 // smootherstep) to the exact follow pose. Short: quick fade (0.4 s) → top →
 // glide. Any tap/click/key skips to the end with a short fade.
 import * as THREE from 'three';
-import { CAM_FOV, CAM_OFFSET } from './config';
+import { CAM_FAR, CAM_FOV, CAM_NEAR, CAM_OFFSET } from './config';
 import { CAM_TARGET_CLAMP_R } from './world/town';
 import { getZoom } from './player/camera';
 import type { TownHandle } from './world-test';
@@ -30,14 +30,15 @@ export interface DiveHandle {
 }
 
 const PUSH_IN = 1.2;
-const FLASH = 0.35;
+const FLASH = 0.5;
+const FLASH_IN = 0.2;
 const FADE = 0.4;
 const TOP_HOLD = 0.6;
 const GLIDE = 1.6;
 const SKIP_FADE = 300;
 
 const PUSH_FROM = new THREE.Vector3(0, 0.6, 9);
-const PUSH_TO = new THREE.Vector3(0, 0.5, 3.4);
+const PUSH_TO = new THREE.Vector3(0, 0.45, 2.7);
 const MARS_CENTER = new THREE.Vector3(0, 0.2, 0);
 
 const smootherstep = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
@@ -89,14 +90,32 @@ export function startDive(deps: DiveDeps): DiveHandle {
   let glideBegun = false;
   let loggedPhase: Phase | '' = '';
 
+  // Fog during top + glide is driven from camera height so the town stays
+  // fully clear at any height; play values land exactly on the last frame.
+  // (The sky rewrites fog every tick, so this runs as a fog override.)
+  let playFogNear = 80;
+  let playFogFar = 220;
+  let glideFogFrom = { near: 0, far: 0, camNear: 0, camFar: 0 };
+  let glideE = 0;
+  const heightFog = (h: number): { near: number; far: number } => ({
+    near: h * 1.2 + 50,
+    far: h * 2.5 + 100,
+  });
+
   const titleCam = title.getCamera();
-  title.setSpin(false);
   // Title UI clears in the first beat of the dive (spec: first 0.3 s).
   title.hide();
+  // Short mode has no push-in: the globe is already still.
+  if (mode === 'short') title.setSpinRate(0);
 
   let glideFrom = { pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
   let glideTo = { pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
   let driftTgt = new THREE.Vector3(0, 0, 0);
+
+  const fogColor = (): number => {
+    const bg = townScene.background;
+    return bg instanceof THREE.Color ? bg.getHex() : 0xc8a47e;
+  };
 
   const setFlash = (a: number): void => {
     flash.style.transition = 'none';
@@ -114,27 +133,68 @@ export function startDive(deps: DiveDeps): DiveHandle {
 
   const doSwap = (): void => {
     swapped = true;
+    // Capture the sky's play fog values before the top view clears them.
+    const fog = townScene.fog;
+    if (fog instanceof THREE.Fog) {
+      playFogNear = fog.near;
+      playFogFar = fog.far;
+    }
     title.hide();
     title.dispose();
     town.enterTopView();
+    // Height-driven fog from here on (sky keeps writing colour underneath).
+    town.setFogOverride(() => {
+      const f = townScene.fog;
+      if (f instanceof THREE.Fog) {
+        const hf = heightFog(townCamera.position.y);
+        f.near = hf.near;
+        f.far = hf.far;
+      }
+    });
+    const hf = heightFog(townCamera.position.y);
+    townScene.fog = new THREE.Fog(fogColor(), hf.near, hf.far);
   };
 
   const beginGlide = (): void => {
+    // Capture the height-driven start values BEFORE exitTopView resets them.
+    const f0 = townScene.fog;
+    const startNear = f0 instanceof THREE.Fog ? f0.near : 50;
+    const startFar = f0 instanceof THREE.Fog ? f0.far : 780;
+    glideFogFrom = {
+      near: startNear,
+      far: startFar,
+      camNear: townCamera.near,
+      camFar: townCamera.far,
+    };
     town.exitTopView();
     glideFrom = {
       pos: townCamera.position.clone(),
       tgt: driftTgt.clone(),
     };
     glideTo = followPose(town.getPlayerPos() ?? new THREE.Vector3());
+    // During the glide, lerp fog + clip planes to the play values.
+    glideE = 0;
+    town.setFogOverride(() => {
+      const f = townScene.fog;
+      if (f instanceof THREE.Fog) {
+        const e = smootherstep(Math.min(1, glideE));
+        f.near = startNear + (playFogNear - startNear) * e;
+        f.far = startFar + (playFogFar - startFar) * e;
+      }
+    });
   };
 
   const finish = (): void => {
     if (finished) return;
     finished = true;
+    // Sky resumes full control; the last glide frame already equals play.
+    town.setFogOverride(null);
     const end = followPose(town.getPlayerPos() ?? new THREE.Vector3());
     townCamera.position.copy(end.pos);
     townCamera.lookAt(end.tgt);
     townCamera.fov = CAM_FOV;
+    townCamera.near = CAM_NEAR;
+    townCamera.far = CAM_FAR;
     townCamera.updateProjectionMatrix();
     deps.onDone();
   };
@@ -182,6 +242,8 @@ export function startDive(deps: DiveDeps): DiveHandle {
       const e = k * k * k; // ease-in: accelerating toward Mars
       titleCam.position.lerpVectors(PUSH_FROM, PUSH_TO, e);
       titleCam.lookAt(MARS_CENTER);
+      // Globe fills ~120% of the screen and its spin eases to 0.
+      title.setSpinRate(0.12 * (1 - k));
       title.setStarFade(1 - 0.85 * k);
       title.render(dt, time);
       return;
@@ -190,11 +252,13 @@ export function startDive(deps: DiveDeps): DiveHandle {
       const dur = mode === 'full' ? FLASH : FADE;
       const local = elapsed - T_PUSH_END;
       const k = Math.min(1, local / dur);
-      // Triangular pulse, opaque for a single frame at the peak.
-      setFlash(k < 0.5 ? k * 2 : (1 - k) * 2);
-      if (!swapped && k >= 0.5) {
-        // Swap exactly once, at the opaque peak — and render the town from
-        // here on, so its first frames compile behind the overlay.
+      // Asymmetric pulse: 0→1 over 0.2 s, 1→0 over 0.3 s. Opaque for exactly
+      // the peak frame; the town renders (and compiles) behind the overlay
+      // from the swap on, so no blank frame ever shows.
+      const peak = mode === 'full' ? FLASH_IN / FLASH : 0.5;
+      setFlash(k < peak ? k / peak : (1 - k) / (1 - peak));
+      if (!swapped && k >= peak) {
+        // Swap exactly once, at the opaque peak.
         doSwap();
       }
       if (!swapped) title.render(dt, time);
@@ -214,9 +278,16 @@ export function startDive(deps: DiveDeps): DiveHandle {
       }
       const k = Math.min(1, (elapsed - T_TOP_END) / GLIDE);
       const e = smootherstep(k);
+      glideE = k;
       townCamera.position.lerpVectors(glideFrom.pos, glideTo.pos, e);
       _tgt.lerpVectors(glideFrom.tgt, glideTo.tgt, e);
       townCamera.lookAt(_tgt);
+      // Fog + clip planes travel with the camera: clear at any height,
+      // exactly play values on the last frame. No fog-out, no clipping.
+      townCamera.near =
+        glideFogFrom.camNear + (CAM_NEAR - glideFogFrom.camNear) * e;
+      townCamera.far = glideFogFrom.camFar + (CAM_FAR - glideFogFrom.camFar) * e;
+      townCamera.updateProjectionMatrix();
       renderer.render(townScene, townCamera);
       if (k >= 1) finish();
       return;

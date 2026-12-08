@@ -17,9 +17,9 @@ export interface TitleHandle {
   hide: () => void;
   /** Free the Mars scene (textures, geometry, materials) after the swap. */
   dispose: () => void;
-  /** Dive controls: camera dolly, globe spin, starfield fade. */
+  /** Dive controls: camera dolly, globe spin rate, starfield fade. */
   getCamera: () => THREE.PerspectiveCamera;
-  setSpin: (v: boolean) => void;
+  setSpinRate: (r: number) => void;
   setStarFade: (a: number) => void;
   /** Resolves when the Mars globe is loaded (or failed — never hangs). */
   whenMars: Promise<void>;
@@ -198,7 +198,7 @@ export function setupTitle(
   startBtn.addEventListener('click', () => {
     if (!startBtn.disabled) startCb?.();
   });
-  let spin = true;
+  let spinRate = 0.12;
 
   const handle: TitleHandle = {
     setLoading: (p01, ready) => {
@@ -211,7 +211,7 @@ export function setupTitle(
       }
     },
     render: (dt, time) => {
-      if (spin && mars) mars.rotation.y += dt * 0.12;
+      if (mars) mars.rotation.y += dt * spinRate;
       const mat = stars.material;
       if (mat instanceof THREE.ShaderMaterial) {
         mat.uniforms['uTime']!.value = time;
@@ -223,8 +223,8 @@ export function setupTitle(
       window.setTimeout(() => root.remove(), 400);
     },
     getCamera: () => camera,
-    setSpin: (v) => {
-      spin = v;
+    setSpinRate: (r) => {
+      spinRate = Math.max(0, r);
     },
     setStarFade: (a) => {
       const m = stars.material;

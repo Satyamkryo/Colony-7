@@ -144,7 +144,14 @@ onStart(() => {
       return;
     }
     const today = utcDay();
-    const mode = readDiveDay() === today ? 'short' : 'full';
+    // ?dive=full|short forces a mode (testing); otherwise full once per day.
+    const forced = new URLSearchParams(window.location.search).get('dive');
+    const mode =
+      forced === 'full' || forced === 'short'
+        ? forced
+        : readDiveDay() === today
+          ? 'short'
+          : 'full';
     writeDiveDay(today);
     state = 'diving';
     dive = startDive({

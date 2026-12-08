@@ -49,6 +49,10 @@ function serverLines(snap: ColonySnapshot): string[] {
 // (async image loads) must not add themselves to the world.
 export let worldActive = false;
 
+// Dive fog driver slot: the sky rewrites fog every tick, so the dive's
+// height-driven values are applied from inside the tick (null = off).
+const fogSlot: { fn: (() => void) | null } = { fn: null };
+
 export interface TownDeps {
   /** Shared audio (set up at title boot so Start unlocks it). */
   audio: AudioApi;
@@ -73,6 +77,8 @@ export interface TownHandle {
   driftTop: (time: number) => THREE.Vector3;
   /** Restore fog + ranges when leaving the top view (no snap). */
   exitTopView: () => void;
+  /** Dive fog driver: called after the sky writes fog each tick (null = off). */
+  setFogOverride: (fn: (() => void) | null) => void;
 }
 
 export function startTown(
@@ -112,6 +118,9 @@ export function startTown(
     enterTopView: () => topFns.enter(),
     driftTop: (t) => topFns.drift(t),
     exitTopView: () => topFns.exit(),
+    setFogOverride: (fn) => {
+      fogSlot.fn = fn;
+    },
   };
 }
 
@@ -128,6 +137,7 @@ async function startWorld(
     enterTopView: () => void;
     driftTop: (t: number) => THREE.Vector3;
     exitTopView: () => void;
+    setFogOverride: (fn: (() => void) | null) => void;
   }) => void
 ): Promise<void> {
   try {
@@ -374,7 +384,14 @@ async function startWorld(
       }
     });
     } // end DEV debug bar
-    const updateSky = attachSky(scene, refs);
+    const updateSkyRaw = attachSky(scene, refs);
+    // Dive fog driver runs after the sky writes fog each tick, so the dive
+    // can hold height-driven fog without fighting the sky clock.
+    const updateSky = (now: number): string => {
+      const phase = updateSkyRaw(now);
+      fogSlot.fn?.();
+      return phase;
+    };
     const clockLine = (): string => {
       const now = Date.now() + serverDelta;
       const phase = updateSky(now);
@@ -534,6 +551,9 @@ async function startWorld(
         camera.far = CAM_FAR;
         camera.updateProjectionMatrix();
         renderer.domElement.style.cursor = '';
+      },
+      setFogOverride: (fn) => {
+        fogSlot.fn = fn;
       },
     });
 

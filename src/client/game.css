@@ -339,12 +339,16 @@ body.playing .c7-btn--round {
   font-size: 16px;
 }
 
-/* Dive atmosphere flash: warm dust that covers the scene swap. */
+/* Dive atmosphere flash: warm dust with a soft radial glow (not a flat block). */
 .c7-dive-flash {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: var(--mars-coral);
+  background: radial-gradient(
+    circle at 50% 55%,
+    #ffd9b0 0%,
+    var(--mars-coral) 72%
+  );
   pointer-events: none;
 }
 
