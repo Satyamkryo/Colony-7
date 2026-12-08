@@ -536,6 +536,25 @@ export async function buildWorld(
       dashSpots.push({ x, z, rot: rotForBearing(b) });
     }
   }
+  // Ring dashes (Part 5): the same 2.2 m dashes along both ring
+  // centrelines every ~5 m, skipping spoke crossings (half dash + 0.5 m
+  // clearance either side). No yellow: single-carriageway colony roads
+  // use the warm-white centre dash throughout.
+  for (const ringR of [
+    (INNER_RING_IN + INNER_RING_OUT) / 2,
+    (OUTER_RING_IN + OUTER_RING_OUT) / 2,
+  ]) {
+    const stepDeg = (5 / ringR) * (180 / Math.PI);
+    const halfAng = ((DASH_HALF + 0.5) / ringR) * (180 / Math.PI);
+    for (let deg = 0; deg < 360; deg += stepDeg) {
+      const nearSpoke = SPOKE_BEARINGS.some(
+        (sb) => Math.abs((((deg - sb) % 360) + 540) % 360 - 180) < halfAng
+      );
+      if (nearSpoke) continue;
+      const [x, z] = polar(ringR, deg);
+      dashSpots.push({ x, z, rot: rotForBearing(deg + 90) });
+    }
+  }
   const dashGeo = new THREE.PlaneGeometry(0.35, 2.2);
   dashGeo.rotateX(-Math.PI / 2);
   const dashMat = std(C_ROAD_PAINT, 0.8);
