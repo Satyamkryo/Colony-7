@@ -58,7 +58,7 @@ export function setupSettings(deps: SettingsDeps): {
   let s = loadSettings();
 
   const panel = document.createElement('div');
-  panel.className = 'c7 c7-panel c7-settings';
+  panel.className = 'c7 c7-panel c7-settings c7-scroll c7-scroll--cream';
   panel.style.display = 'none';
 
   const render = (): void => {

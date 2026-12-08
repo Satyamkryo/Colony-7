@@ -37,7 +37,7 @@ function modal(): { root: HTMLElement; close: () => void } {
     'position:fixed;inset:0;z-index:50;display:grid;place-items:center;' +
     'background:rgba(12,22,38,0.55);padding:16px;';
   const panel = document.createElement('div');
-  panel.className = 'c7 c7-panel';
+  panel.className = 'c7 c7-panel c7-scroll c7-scroll--cream';
   panel.style.cssText = 'width:360px;max-width:94vw;max-height:86vh;overflow:auto;';
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
@@ -227,7 +227,7 @@ function pickDestination(
   return new Promise((resolve) => {
     root.innerHTML =
       `<div class="c7-label" style="margin-bottom:8px">Where to?</div>` +
-      `<div style="display:flex;gap:10px"></div>`;
+      `<div style="display:flex;gap:8px"></div>`;
     const row = root.querySelector('div:last-child') as HTMLElement;
     const picks: SystemId[] = ['power', 'oxygen', 'life'];
     // Default first so one tap always works.
@@ -235,13 +235,19 @@ function pickDestination(
     for (const s of picks) {
       const b = document.createElement('button');
       b.className = 'c7 c7-btn';
+      // Three-up with room to spare: never overflow, never scroll.
       b.style.flex = '1';
+      b.style.minWidth = '0';
+      b.style.paddingLeft = '8px';
+      b.style.paddingRight = '8px';
+      b.style.fontSize = '15px';
       b.innerHTML =
-        iconSpan(s === 'power' ? 'power' : s === 'oxygen' ? 'oxygen' : 'life', 24) +
+        iconSpan(s === 'power' ? 'power' : s === 'oxygen' ? 'oxygen' : 'life', 20) +
         `<span>${s === 'power' ? 'Power' : s === 'oxygen' ? 'Oxygen' : 'Life'}</span>`;
       b.style.display = 'inline-flex';
       b.style.alignItems = 'center';
-      b.style.gap = '8px';
+      b.style.justifyContent = 'center';
+      b.style.gap = '6px';
       b.addEventListener('click', () => resolve(s));
       row.appendChild(b);
     }

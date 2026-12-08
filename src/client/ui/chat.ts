@@ -66,9 +66,9 @@ export function setupChat(deps: ChatDeps): ChatHandle {
     `<span class="c7-chat__conn" data-conn></span>` +
     `<button type="button" class="c7 c7-hud__btn" data-close aria-label="Close chat">✕</button>` +
     `</div>` +
-    `<div class="c7-chat__list" data-list></div>` +
-    `<div class="c7-chat__quick" data-quick></div>` +
-    `<div class="c7-chat__picker" data-picker style="display:none"></div>` +
+    `<div class="c7-chat__list c7-scroll c7-scroll--cream" data-list></div>` +
+    `<div class="c7-chat__quick c7-scroll c7-scroll--cream" data-quick></div>` +
+    `<div class="c7-chat__picker c7-scroll c7-scroll--cream" data-picker style="display:none"></div>` +
     `<div class="c7-chat__note" data-note style="display:none"></div>` +
     `<form class="c7-chat__form" data-form>` +
     `<button type="button" class="c7 c7-hud__btn" data-emoji aria-label="Emoji picker"></button>` +

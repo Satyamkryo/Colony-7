@@ -35,23 +35,7 @@ export interface BoardHandle {
   getTasks: () => Record<string, TaskAssignment>;
 }
 
-/** One-time DNA scrollbar for the sheet (native scrollbars aren't themed). */
-let scrollCssOn = false;
-function ensureScrollCss(): void {
-  if (scrollCssOn) return;
-  scrollCssOn = true;
-  const st = document.createElement('style');
-  st.textContent =
-    '#c7-board-sheet{scrollbar-width:thin;scrollbar-color:var(--cream-300) var(--navy-950)}' +
-    '#c7-board-sheet::-webkit-scrollbar{width:10px}' +
-    '#c7-board-sheet::-webkit-scrollbar-track{background:var(--navy-950);border-radius:6px}' +
-    '#c7-board-sheet::-webkit-scrollbar-thumb{background:var(--cream-300);border-radius:6px;' +
-    'border:2px solid var(--navy-950)}';
-  document.head.appendChild(st);
-}
-
 export function setupBoard(credits: () => number): BoardHandle {
-  ensureScrollCss();
   const hud = document.createElement('div');
   hud.className = 'c7 c7-hud';
   hud.id = 'c7-board-hud';
@@ -77,12 +61,12 @@ export function setupBoard(credits: () => number): BoardHandle {
   const sheet = document.createElement('div');
   sheet.className = 'c7 c7-panel c7-panel--hud';
   sheet.id = 'c7-board-sheet';
-  // Floating DNA card: centered, capped width/height, scrolls inside.
-  // Without this the panel is a full-width static block (stretched card).
+  // Floating board card: centered, capped width/height; the scroll region
+  // lives inside the rounded card so the DNA track never leaves its shape.
   sheet.style.cssText =
     'position:fixed;left:50%;transform:translateX(-50%);z-index:40;' +
     'top:max(76px, calc(env(safe-area-inset-top, 0px) + 68px));' +
-    'width:min(420px,92vw);max-height:66vh;overflow:auto;display:none;';
+    'width:min(420px,92vw);max-height:66vh;overflow:hidden;display:none;';
   document.body.appendChild(sheet);
 
   let open = false;
@@ -106,7 +90,9 @@ export function setupBoard(credits: () => number): BoardHandle {
     }).join('');
     if (!open) return;
     if (!snap) {
-      sheet.innerHTML = `<h2 class="c7-panel__title">Town Board</h2><p class="c7-muted">loading…</p>`;
+      sheet.innerHTML =
+        `<div class="c7-board__scroll c7-scroll">` +
+        `<h2 class="c7-panel__title">Town Board</h2><p class="c7-muted">loading…</p></div>`;
       return;
     }
     const bars = `<div style="display:grid;gap:12px;margin:8px 0">` + SYS_META.map(({ id, name, icon }) => {
@@ -139,13 +125,14 @@ export function setupBoard(credits: () => number): BoardHandle {
           `</div>`
         : '';
     sheet.innerHTML =
+      `<div class="c7-board__scroll c7-scroll">` +
       `<h2 class="c7-panel__title">Town Board</h2>` +
       `<p class="c7-muted">${fmtSol(snap.now)}</p>` +
       bars +
       `<p>${fc}</p>` +
       `<p>${crew}</p>` +
       crewTop +
-      `<p class="c7-muted">${snap.latestEvent ?? 'All quiet on Sol 1.'}</p>`;
+      `<p class="c7-muted">${snap.latestEvent ?? 'All quiet on Sol 1.'}</p></div>`;
   };
 
   toggle.addEventListener('click', () => {

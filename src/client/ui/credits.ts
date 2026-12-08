@@ -70,7 +70,7 @@ export function setupCredits(): {
     `<p class="c7-credits__oss">Open source under the BSD-3-Clause licence.</p>`;
 
   const body = document.createElement('div');
-  body.className = 'c7-credits__body';
+  body.className = 'c7-credits__body c7-scroll c7-scroll--cream';
   for (const g of CREDIT_GROUPS) {
     const sec = document.createElement('section');
     sec.className = 'c7-credits__group';
