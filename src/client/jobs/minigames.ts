@@ -247,7 +247,7 @@ function balance(
       } else if (checks >= 8) {
         resolve({ stars: 0 });
       } else {
-        ok.textContent = `STABILIZE (${checks}, off-balance)`;
+        ok.textContent = `STABILIZE (${checks} ${checks === 1 ? 'try' : 'tries'}, off balance)`;
       }
     });
   });
@@ -1197,11 +1197,15 @@ function delivery(
     const names = ['Power cells', 'O₂ scrubbers', 'Seed vault'];
     const sysFor = (i: number): string =>
       i === 0 ? 'power' : i === 1 ? 'oxygen' : 'life';
+    const destName =
+      dest === 'power' ? 'Power Station' : dest === 'oxygen' ? 'Oxygen Plant' : 'Life Support Hub';
+    const wantCrate =
+      dest === 'power' ? names[0] : dest === 'oxygen' ? names[1] : names[2];
     // Shuffle crate order; one crate matches the destination system.
     const order = [0, 1, 2].sort(() => rng() - 0.5);
     let errors = 0;
     stage.innerHTML =
-      `<p style="width:100%;margin:0;font-weight:700">Cargo Bay needs: <b>${dest}</b></p>` +
+      `<p style="width:100%;margin:0;font-weight:700">${destName} needs: <b>${wantCrate ?? 'supplies'}</b></p>` +
       order
         .map(
           (ci) =>
