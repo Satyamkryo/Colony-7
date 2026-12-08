@@ -1,24 +1,17 @@
-// Monday M2: job flow (permanent game code).
-// GO → openJob(buildingId): start on the server, play the minigame in a
-// modal, complete on the server, show the c7 result card. Non-job
-// buildings get a Vela quip instead of a game.
+// Job flow (permanent game code).
+// GO → openJob(locationId): start the server-assigned task, play the
+// minigame in a modal, complete on the server, show the c7 result card.
+// Locations without an assignment get a Vela line instead of a game.
 
 import type { JobCompleteResponse, JobStartResponse } from '../../shared/jobs';
 import { diminishMult } from '../../shared/jobs';
-import type { JobType } from '../../shared/jobs';
+import type { JobType, TaskAssignment, TaskDifficulty } from '../../shared/jobs';
+import { TASK_TIME_S } from '../../shared/tuning';
 import type { SystemId } from '../../shared/colony';
 import { iconSpan } from '../ui/icons';
 import { playMini } from './minigames';
 
-const BUILDING_JOB: Record<string, JobType> = {
-  'power-station': 'reroute',
-  'oxygen-plant': 'filterSwap',
-  'life-support': 'balance',
-  'repair-shop': 'reboot',
-  'cargo-bay': 'delivery',
-};
-
-const JOB_TITLE: Record<JobType, string> = {
+export const JOB_TITLE: Record<JobType, string> = {
   reroute: 'Reroute the grid',
   filterSwap: 'Swap the filters',
   balance: 'Balance life support',
@@ -26,11 +19,16 @@ const JOB_TITLE: Record<JobType, string> = {
   delivery: 'Run the delivery',
 };
 
-const VELA_QUIPS = [
-  'Nothing to fix here. Admire the craftsmanship instead.',
-  'This one hums along fine. The others, not so much.',
-  'No work order on this building. Check the struggling ones.',
-];
+export const DIFF_LABEL: Record<TaskDifficulty, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
+
+/** Prompt bubble line for an assigned task: "Reroute · Hard". */
+export function taskLabel(a: TaskAssignment): string {
+  return `${JOB_TITLE[a.type]} · ${DIFF_LABEL[a.difficulty]}`;
+}
 
 function modal(): { root: HTMLElement; close: () => void } {
   const overlay = document.createElement('div');
@@ -92,6 +90,8 @@ export interface JobOpts {
   onSystemHealed?: () => void;
   sfx?: (n: 'tap' | 'good' | 'bad') => void;
   onDeck?: () => void;
+  /** Live server assignments (locationId → task), refreshed by the poll. */
+  getTasks: () => Record<string, TaskAssignment>;
 }
 
 export function setupJobs(opts: JobOpts): JobsApi {
@@ -101,14 +101,11 @@ export function setupJobs(opts: JobOpts): JobsApi {
       opts.onDeck?.();
       return;
     }
-    const type = BUILDING_JOB[buildingId];
-    if (!type) {
+    // The task comes from the server assignment, never from the client.
+    const assigned = opts.getTasks()[buildingId];
+    if (!assigned) {
       const { root, close } = modal();
-      velaSay(
-        root,
-        VELA_QUIPS[Math.floor(Math.random() * VELA_QUIPS.length)] ??
-          'Nothing to fix here.'
-      );
+      velaSay(root, 'No work order on this spot right now. Check back soon.');
       const b = document.createElement('button');
       b.className = 'c7 c7-btn';
       b.style.width = '100%';
@@ -120,17 +117,17 @@ export function setupJobs(opts: JobOpts): JobsApi {
     const { root, close } = modal();
     velaSay(
       root,
-      type === 'delivery'
+      assigned.type === 'delivery'
         ? 'Crates are piling up at the Cargo Bay. Pick the right one and haul it over.'
-        : `${buildingName} needs hands. ${JOB_TITLE[type]} — make it fast, make it clean.`
+        : `${buildingName} needs hands. ${taskLabel(assigned)} — make it fast, make it clean.`
     );
     const startBtn = document.createElement('button');
     startBtn.className = 'c7 c7-btn';
     startBtn.style.width = '100%';
-    startBtn.textContent = `Start: ${JOB_TITLE[type]}`;
+    startBtn.textContent = `Start: ${taskLabel(assigned)}`;
     root.appendChild(startBtn);
     startBtn.addEventListener('click', () => {
-      void runJob(root, close, type, buildingName, opts);
+      void runJob(root, close, buildingId, buildingName, assigned.type, opts);
     });
   };
   return { openJob };
@@ -139,13 +136,14 @@ export function setupJobs(opts: JobOpts): JobsApi {
 async function runJob(
   root: HTMLElement,
   close: () => void,
-  type: JobType,
+  locationId: string,
   buildingName: string,
+  type: JobType,
   opts: JobOpts
 ): Promise<void> {
   root.innerHTML = '';
   // Delivery picks its destination BEFORE start: the server locks the
-  // system (and its difficulty) when the job is issued.
+  // system when the job is issued.
   let dest: SystemId = 'power';
   if (type === 'delivery') {
     dest = await pickDestination(root, null);
@@ -155,7 +153,7 @@ async function runJob(
   }
   let start: JobStartResponse;
   try {
-    const body: { type: JobType; system?: SystemId } = { type };
+    const body: { locationId: string; system?: SystemId } = { locationId };
     if (type === 'delivery') body.system = dest;
     start = await post<JobStartResponse>('/api/job/start', body);
   } catch (e) {
@@ -173,15 +171,20 @@ async function runJob(
     return;
   }
 
+  // The token binds the server's assignment (type + difficulty): the client
+  // plays whatever the location offered, so easy tasks can't be farmed.
+  const playType = start.assigned.type;
+  const playDiff = start.assigned.difficulty;
   // Destination is final: server locked it at start.
-  if (type === 'delivery' && start.system) dest = start.system;
+  if (playType === 'delivery' && start.system) dest = start.system;
 
   root.innerHTML = '';
   const t0 = performance.now();
-  const { stars } = await playMini(type, root, {
-    difficulty: start.difficulty,
+  const { stars } = await playMini(playType, root, {
+    difficulty: playDiff,
     seed: start.seed,
     dest,
+    timeLimit: TASK_TIME_S[playDiff],
   });
   const durationMs = Math.round(performance.now() - t0);
 
@@ -214,7 +217,7 @@ async function runJob(
     opts.onSystemHealed?.();
   }
   if (done.failed) opts.sfx?.('bad');
-  showResult(root, close, type, buildingName, done);
+  showResult(root, close, playType, buildingName, done);
 }
 
 function pickDestination(

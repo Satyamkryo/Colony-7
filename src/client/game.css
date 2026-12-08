@@ -215,6 +215,16 @@ body.playing .c7-btn--round {
   100% { transform: translateY(-30px); opacity: 0; }
 }
 
+/* Task prompt bubble: assignment labels ("Greenhouse · Reroute · Hard")
+   are longer than bare building names — cap the width and let the name
+   wrap to a second line instead of running off-screen. */
+.c7-prompt {
+  max-width: min(72vw, 320px);
+}
+.c7-prompt__text {
+  text-align: center;
+}
+
 /* Compact per-system chips sharing the top HUD row (icon + %, no labels). */
 .c7-hud__sysrow {
   display: flex;

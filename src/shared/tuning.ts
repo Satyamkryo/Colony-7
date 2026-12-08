@@ -20,8 +20,9 @@ export const REPAIR_INSTANT = { minor: 5, major: 10, critical: 15 } as const;
 export const RECOVERY_PER_HOUR = 8;
 export const RECOVERY_MS = 3 * 60 * 60 * 1000;
 
-/** Routine touch-ups and deliveries. */
-export const MAINTENANCE_INSTANT = 6;
+/** Repair bump by task difficulty (easy exists only where nothing is broken). */
+export const TASK_HEAL = { easy: 6, medium: 10, hard: 15 } as const;
+/** Delivery bonus to the target system. */
 export const DELIVERY_BONUS = 5;
 
 /** Credits. */
@@ -37,6 +38,12 @@ export const STAR_MULT = [1, 1, 1.25, 1.5] as const;
 /** Diminishing returns: jobs 1–5 / 6–10 / 11+ per day. */
 export const DIMINISHING = [1, 0.5, 0.2] as const;
 
+/** Task reward by difficulty (Part 2): flat base, stars + diminishing apply. */
+export const TASK_REWARD = { easy: 10, medium: 20, hard: 35 } as const;
+/** Task assignments reroll on this cadence and after each completion. */
+export const TASK_REROLL_MS = 10 * 60 * 1000;
+/** Minigame time limit by difficulty (seconds). */
+export const TASK_TIME_S = { easy: 25, medium: 20, hard: 15 } as const;
 /** Anti-cheat floor: completions faster than this are rejected. Set under
  * the fastest legit play (an easy reboot finishes in ~3 s) so real players
  * never eat a false rejection; sub-second scripts still bounce. */

@@ -2,7 +2,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  baseCredits,
+  assignDifficulty,
+  assignTaskType,
+  baseReward,
   diminishMult,
   isJobType,
   isValidStars,
@@ -24,16 +26,11 @@ void describe('jobSystem', () => {
   });
 });
 
-void describe('baseCredits', () => {
-  void it('scales repairs by fault severity', () => {
-    assert.equal(baseCredits('reroute', 'none'), 15);
-    assert.equal(baseCredits('reroute', 'minor'), 30);
-    assert.equal(baseCredits('reroute', 'major'), 50);
-    assert.equal(baseCredits('reroute', 'critical'), 80);
-  });
-  void it('pays reboot and delivery flat', () => {
-    assert.equal(baseCredits('reboot', 'critical'), 25);
-    assert.equal(baseCredits('delivery', 'none'), 20);
+void describe('baseReward', () => {
+  void it('pays flat by difficulty: easy 10, medium 20, hard 35', () => {
+    assert.equal(baseReward('easy'), 10);
+    assert.equal(baseReward('medium'), 20);
+    assert.equal(baseReward('hard'), 35);
   });
 });
 
@@ -62,8 +59,8 @@ void describe('splitReward', () => {
     assert.deepEqual(splitReward(25, 2, 0), { gross: 31, net: 31 });
   });
   void it('never pays a silent 0: floor binds on heavy diminishing', () => {
-    // 15 × 1 × 0.2 = 3 → floored to the minimum reward.
-    assert.deepEqual(splitReward(15, 1, 10), { gross: 5, net: 5 });
+    // easy 10 × 1 × 0.2 = 2 → floored to the minimum reward.
+    assert.deepEqual(splitReward(10, 1, 10), { gross: 5, net: 5 });
     assert.deepEqual(splitReward(2, 1, 99), { gross: 5, net: 5 });
   });
 });
@@ -86,6 +83,30 @@ void describe('validateCompleteInput', () => {
     assert.equal(validateCompleteInput(3, Number.NaN, 2000), 'completion too fast to be real');
     // A sharp easy reboot lands around 3 s: accepted.
     assert.equal(validateCompleteInput(3, 3200, 2000), null);
+  });
+});
+
+void describe('assignments', () => {
+  const allowed = ['reroute', 'filterSwap', 'balance', 'reboot', 'delivery'] as const;
+  void it('is deterministic per location, slot and count', () => {
+    const a = assignTaskType('power-station', 7, 0, [...allowed]);
+    assert.equal(assignTaskType('power-station', 7, 0, [...allowed]), a);
+    const seen = new Set<string>();
+    for (let slot = 0; slot < 3; slot++) {
+      for (let count = 0; count < 3; count++) {
+        for (const loc of ['power-station', 'shop', 'park-270', 'hab-a']) {
+          seen.add(assignTaskType(loc, slot, count, [...allowed]));
+        }
+      }
+    }
+    // Same building must not always get the same task: rerolls vary it.
+    assert.ok(seen.size > 1);
+  });
+  void it('pushes difficulty up with the fault', () => {
+    assert.equal(assignDifficulty('none', 'shop', 3, 0), 'easy');
+    assert.equal(assignDifficulty('critical', 'power-station', 3, 0), 'hard');
+    assert.ok(['easy', 'medium'].includes(assignDifficulty('minor', 'power-station', 3, 0)));
+    assert.ok(['medium', 'hard'].includes(assignDifficulty('major', 'power-station', 3, 0)));
   });
 });
 

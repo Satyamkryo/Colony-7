@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
 import { context, redis, reddit } from '@devvit/web/server';
-import type { InitResponse, ColonyResponse } from '../../shared/colony';
+import {
+  SYSTEM_IDS,
+  type ColonyResponse,
+  type Fault,
+  type InitResponse,
+  type SystemId,
+} from '../../shared/colony';
 import {
   effectiveNow,
   loadSnapshot,
@@ -131,11 +137,22 @@ api.post('/job/start', async (c) => {
       );
     }
     const body = (await c.req.json().catch(() => null)) as {
-      type?: unknown;
+      locationId?: unknown;
       system?: unknown;
     } | null;
     const now = await effectiveNow();
-    const res = await startJob(username, body?.type, body?.system, now);
+    const snap = await loadSnapshot();
+    const faults = {} as Record<SystemId, Fault>;
+    for (const id of SYSTEM_IDS) faults[id] = snap.systems[id]?.fault ?? 'none';
+    const res = await startJob(
+      username,
+      body?.locationId,
+      body?.system,
+      faults,
+      snap.robotsBroken,
+      snap.crates,
+      now
+    );
     return c.json(res);
   } catch (error) {
     console.error('API Job Start Error:', error);

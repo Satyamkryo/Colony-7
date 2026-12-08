@@ -2,7 +2,7 @@
 // Server owns storage and validation (src/server/jobs.ts); the client only
 // reports finished jobs. Tunables live in ./tuning.
 
-import { CREDITS, DIMINISHING, MIN_JOB_REWARD, STAR_MULT } from './tuning';
+import { DIMINISHING, MIN_JOB_REWARD, STAR_MULT, TASK_REWARD } from './tuning';
 import type { Fault, SystemId } from './colony';
 
 export type JobType =
@@ -19,6 +19,133 @@ export const JOB_TYPES: JobType[] = [
   'reboot',
   'delivery',
 ];
+
+/** Per-instance task difficulty (Part 2): drives minigame params + reward. */
+export type TaskDifficulty = 'easy' | 'medium' | 'hard';
+
+export const TASK_DIFFICULTIES: TaskDifficulty[] = ['easy', 'medium', 'hard'];
+
+export function isTaskDifficulty(d: unknown): d is TaskDifficulty {
+  return d === 'easy' || d === 'medium' || d === 'hard';
+}
+
+export interface TaskAssignment {
+  type: JobType;
+  difficulty: TaskDifficulty;
+}
+
+/**
+ * Every location that can host a task: all buildings except the viewing
+ * deck (which keeps its deck cutscene) plus the parks. The server assigns
+ * each one a task; the client never picks types.
+ */
+export const TASK_LOCATION_IDS: string[] = [
+  'command-tower',
+  'power-station',
+  'oxygen-plant',
+  'life-support',
+  'comms-dishes',
+  'repair-shop',
+  'cargo-bay',
+  'greenhouse',
+  'greenhouse-fields',
+  'farm-plots',
+  'shop',
+  'hab-a',
+  'hab-b',
+  'hab-c',
+  'hab-d',
+  'hab-e',
+  'hab-f',
+  'hab-g',
+  'cafe',
+  'med-bay',
+  'storage',
+  'landing-pad',
+  'park-150',
+  'park-210',
+  'park-270',
+];
+
+/**
+ * Repairable system housed at a location, if any: its live fault pushes
+ * the assigned difficulty up. Everywhere else is always easy.
+ */
+export const LOCATION_SYSTEM: Record<string, SystemId | null> = {
+  'command-tower': null,
+  'power-station': 'power',
+  'oxygen-plant': 'oxygen',
+  'life-support': 'life',
+  'comms-dishes': null,
+  'repair-shop': null,
+  'cargo-bay': null,
+  greenhouse: 'life',
+  'greenhouse-fields': null,
+  'farm-plots': null,
+  shop: null,
+  'hab-a': null,
+  'hab-b': null,
+  'hab-c': null,
+  'hab-d': null,
+  'hab-e': null,
+  'hab-f': null,
+  'hab-g': null,
+  cafe: null,
+  'med-bay': null,
+  storage: null,
+  'landing-pad': null,
+  'park-150': null,
+  'park-210': null,
+  'park-270': null,
+};
+
+/** fnv-1a: deterministic picks from (location, slot, count). */
+export function hashStr(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Deterministic per (location, slot, completions): every player sees the
+ * same assignment. Rerolls when the slot advances (~10 min) or the location
+ * completes a task (count++).
+ */
+export function assignTaskType(
+  locationId: string,
+  slot: number,
+  count: number,
+  allowed: JobType[]
+): JobType {
+  if (allowed.length === 0) return 'reroute';
+  return allowed[hashStr(`${locationId}:${slot}:${count}`) % allowed.length] ?? 'reroute';
+}
+
+/**
+ * Faults push difficulty up: none → easy, minor → easy/medium,
+ * major → medium/hard, critical → hard.
+ */
+export function assignDifficulty(
+  fault: Fault,
+  locationId: string,
+  slot: number,
+  count: number
+): TaskDifficulty {
+  const pick = hashStr(`d:${locationId}:${slot}:${count}`) % 2 === 0;
+  switch (fault) {
+    case 'critical':
+      return 'hard';
+    case 'major':
+      return pick ? 'medium' : 'hard';
+    case 'minor':
+      return pick ? 'easy' : 'medium';
+    default:
+      return 'easy';
+  }
+}
 
 export function isJobType(t: unknown): t is JobType {
   return (
@@ -48,21 +175,9 @@ export function jobSystem(type: JobType): SystemId | null {
   }
 }
 
-/** Base credits before stars and diminishing, from the target's fault. */
-export function baseCredits(type: JobType, fault: Fault): number {
-  switch (type) {
-    case 'reboot':
-      return CREDITS.reboot;
-    case 'delivery':
-      return CREDITS.delivery;
-    case 'reroute':
-    case 'filterSwap':
-    case 'balance':
-      if (fault === 'critical') return CREDITS.repairCritical;
-      if (fault === 'major') return CREDITS.repairMajor;
-      if (fault === 'minor') return CREDITS.repairMinor;
-      return CREDITS.maintenance;
-  }
+/** Base credits before stars and diminishing, from task difficulty. */
+export function baseReward(difficulty: TaskDifficulty): number {
+  return TASK_REWARD[difficulty] ?? TASK_REWARD.easy ?? 10;
 }
 
 /** Diminishing band from today's completed-job count (before this job). */
@@ -141,8 +256,9 @@ export function nextStreak(
 }
 
 export interface JobStartRequest {
-  type: JobType;
-  /** Delivery only: power/oxygen/life. Repair jobs use their fixed system. */
+  /** Task location (building or park id). The server assigns the task. */
+  locationId: string;
+  /** Delivery only: power/oxygen/life. Ignored for other tasks. */
   system?: SystemId;
 }
 
@@ -150,7 +266,8 @@ export interface JobStartResponse {
   type: 'job-start';
   jobId: string;
   seed: number;
-  difficulty: Fault;
+  /** Server-assigned task: the token binds it, so it can't be farmed. */
+  assigned: TaskAssignment;
   system: SystemId | null;
   /** Client must take at least this long; faster completions are rejected. */
   minMs: number;

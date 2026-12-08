@@ -6,6 +6,7 @@ import {
   RECOVERY_PER_HOUR,
   ROBOT_DRAIN_CUT,
 } from './tuning';
+import type { TaskAssignment } from './jobs';
 
 // Shared colony model: types + pure lazy-evaluation math.
 // Storage lives server-side (src/server/colony.ts); both sides agree here.
@@ -97,6 +98,8 @@ export interface ColonySnapshot {
   latestEvent: string | null;
   now: number;
   solPhase: number;
+  /** Server-assigned task per location (Part 2): type + difficulty. */
+  tasks: Record<string, TaskAssignment>;
 }
 
 export interface VisitorEntry {

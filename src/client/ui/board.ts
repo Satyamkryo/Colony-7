@@ -1,4 +1,5 @@
 import type { ColonyResponse, ColonySnapshot, SystemId } from '../../shared/colony';
+import type { TaskAssignment } from '../../shared/jobs';
 import { EPOCH_MS, SOL_LENGTH_MS } from '../../shared/time';
 import { icon, iconSpan, type IconName } from './icons';
 
@@ -30,6 +31,8 @@ export interface BoardHandle {
    * job reward lands — no waiting for the next poll.
    */
   pulseCredits: (to: number, net: number, sfx: () => void) => void;
+  /** Latest server task assignments (locationId → task), {} until first poll. */
+  getTasks: () => Record<string, TaskAssignment>;
 }
 
 /** One-time DNA scrollbar for the sheet (native scrollbars aren't themed). */
@@ -173,6 +176,7 @@ export function setupBoard(credits: () => number): BoardHandle {
       hud.remove();
       sheet.remove();
     },
+    getTasks: (): Record<string, TaskAssignment> => snap?.tasks ?? {},
     pulseCredits: (to: number, net: number, sfx: () => void) => {
     const from = displayCredits ?? credits();
     if (net <= 0 || to === from) {

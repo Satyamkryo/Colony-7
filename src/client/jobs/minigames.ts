@@ -3,11 +3,10 @@
 // Each game resolves {stars} — 0 on timeout, 1–3 on completion. The caller
 // measures durationMs and POSTs /api/job/complete.
 
-import type { Fault } from '../../shared/colony';
-import type { JobType } from '../../shared/jobs';
+import type { JobType, TaskDifficulty } from '../../shared/jobs';
 
 export interface MiniOpts {
-  difficulty: Fault;
+  difficulty: TaskDifficulty;
   seed: number;
   /** Seconds before the job times out (0 stars). */
   timeLimit?: number;
@@ -27,9 +26,9 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Fault → 0–3 level driving counts, speeds and zone sizes. */
-function level(d: Fault): number {
-  return d === 'critical' ? 3 : d === 'major' ? 2 : d === 'minor' ? 1 : 0;
+/** Task difficulty → 1–3 level driving counts, speeds and zone sizes. */
+function level(d: TaskDifficulty): number {
+  return d === 'hard' ? 3 : d === 'medium' ? 2 : 1;
 }
 
 const BTN =

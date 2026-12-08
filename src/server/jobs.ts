@@ -6,33 +6,33 @@
 
 import { redis } from '@devvit/web/server';
 import {
-  baseCredits,
+  baseReward,
   isJobType,
+  isTaskDifficulty,
   jobSystem,
   nextStreak,
   splitReward,
+  TASK_LOCATION_IDS,
   validateCompleteInput,
   type JobCompleteResponse,
   type JobStartResponse,
   type JobType,
+  type TaskDifficulty,
 } from '../shared/jobs';
 import type { Fault, SystemId } from '../shared/colony';
 import {
   DELIVERY_BONUS,
   JOB_MIN_MS,
   JOB_TTL_MS,
-  MAINTENANCE_INSTANT,
-  REPAIR_INSTANT,
+  TASK_HEAL,
 } from '../shared/tuning';
 import {
-  crateCount,
   dayStr,
   fixOneRobot,
-  loadRobots,
-  loadSnapshot,
   repairSystem,
   takeCrate,
 } from './colony';
+import { bumpTaskCount, currentAssignment } from './tasks';
 
 const JOB_KEY = (jobId: string): string => `job:${jobId}`;
 const CREW_KEY = (day: string): string => `colony:crew:${day}`;
@@ -46,9 +46,10 @@ function randId(now: number): string {
 
 interface StoredJob {
   userId: string;
+  locationId: string;
   type: JobType;
   system: SystemId | '';
-  difficulty: Fault;
+  difficulty: TaskDifficulty;
   startedAt: number;
 }
 
@@ -56,25 +57,41 @@ async function readJob(jobId: string): Promise<StoredJob | null> {
   const raw = await redis.hGetAll(JOB_KEY(jobId));
   if (Object.keys(raw).length === 0) return null;
   if (!isJobType(raw['type'])) return null;
+  if (!isTaskDifficulty(raw['difficulty'])) return null;
   return {
     userId: raw['userId'] ?? '',
+    locationId: raw['locationId'] ?? '',
     type: raw['type'],
     system: (raw['system'] ?? '') as SystemId | '',
-    difficulty: (raw['difficulty'] ?? 'none') as Fault,
+    difficulty: raw['difficulty'],
     startedAt: parseInt(raw['startedAt'] ?? '0', 10) || 0,
   };
 }
 
-/** Issue a job. Throws on invalid type/target or missing prerequisites. */
+/** Issue a job for a location. The task comes from the server assignment —
+ * the client only names the location (plus delivery destination). Throws on
+ * unknown locations, missing prerequisites. */
 export async function startJob(
   username: string,
-  type: unknown,
+  locationId: unknown,
   system: unknown,
+  faults: Record<SystemId, Fault>,
+  robotsBroken: number,
+  crates: number,
   now: number
 ): Promise<JobStartResponse> {
-  if (!isJobType(type)) throw new Error('unknown job type');
-  const fixed = jobSystem(type);
-  let sys: SystemId | null = fixed;
+  if (typeof locationId !== 'string' || !TASK_LOCATION_IDS.includes(locationId)) {
+    throw new Error('unknown task location');
+  }
+  const assigned = await currentAssignment(locationId, {
+    faults,
+    robotsBroken,
+    crates,
+    now,
+  });
+  if (!assigned) throw new Error('no task here right now');
+  const type = assigned.type;
+  let sys: SystemId | null = jobSystem(type);
   if (type === 'delivery') {
     if (
       system !== 'power' &&
@@ -84,22 +101,19 @@ export async function startJob(
       throw new Error('delivery needs a power/oxygen/life target');
     }
     sys = system;
-    if ((await crateCount(now)) < 1) throw new Error('no crates at the Cargo Bay');
+    if (crates < 1) throw new Error('no crates at the Cargo Bay');
   }
   if (type === 'reboot') {
-    const robots = await loadRobots();
-    const broken = Object.values(robots).some((r) => !r.working);
-    if (!broken) throw new Error('no broken robots to reboot');
+    if (robotsBroken < 1) throw new Error('no broken robots to reboot');
   }
 
-  const fault: Fault =
-    sys !== null ? (await loadSnapshot()).systems[sys].fault : 'minor';
   const jobId = randId(now);
   await redis.hSet(JOB_KEY(jobId), {
     userId: username,
+    locationId,
     type,
     system: sys ?? '',
-    difficulty: fault,
+    difficulty: assigned.difficulty,
     startedAt: String(now),
   });
   await redis.expire(JOB_KEY(jobId), Math.ceil(JOB_TTL_MS / 1000));
@@ -107,7 +121,7 @@ export async function startJob(
     type: 'job-start',
     jobId,
     seed: Math.floor(Math.random() * 0xffffffff),
-    difficulty: fault,
+    assigned,
     system: sys,
     minMs: JOB_MIN_MS,
   };
@@ -168,7 +182,7 @@ export async function completeJob(
     jobsBefore = parseInt(praw['jobsToday'] ?? '0', 10) || 0;
   }
 
-  const base = baseCredits(job.type, job.difficulty);
+  const base = baseReward(job.difficulty);
   const { gross, net } = splitReward(base, stars as 1 | 2 | 3, jobsBefore);
   const streak = nextStreak(
     parseInt(praw['streak'] ?? '0', 10) || 0,
@@ -199,9 +213,11 @@ export async function completeJob(
     lastSeen: String(now),
   });
   console.log(
-    `c7:job user=${username} job=${jobId} type=${job.type} ` +
-      `stars=${stars} gross=${gross} net=${net} balance=${balance} jobsToday=${jobsToday}`
+    `c7:job user=${username} job=${jobId} loc=${job.locationId} type=${job.type} ` +
+      `diff=${job.difficulty} stars=${stars} gross=${gross} net=${net} balance=${balance} jobsToday=${jobsToday}`
   );
+  // This location rerolls its task now (count++ changes the assignment).
+  await bumpTaskCount(job.locationId);
   // Every counted repair feeds Crew of the Day (archived at 00:00 UTC).
   const crewKey = CREW_KEY(today);
   await redis.zIncrBy(crewKey, username, 1);
@@ -214,10 +230,9 @@ export async function completeJob(
     await takeCrate(now);
     systemHealth = await repairSystem(sys, DELIVERY_BONUS, now);
   } else if (sys) {
-    const instant =
-      job.difficulty === 'none'
-        ? MAINTENANCE_INSTANT
-        : REPAIR_INSTANT[job.difficulty];
+    // Healing scales with task difficulty (easy tasks only exist where
+    // there is no fault, so clearFault is a harmless no-op for them).
+    const instant = TASK_HEAL[job.difficulty];
     systemHealth = await repairSystem(sys, instant, now, {
       clearFault: true,
       recovery: true,

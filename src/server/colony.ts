@@ -15,6 +15,7 @@ import {
   type VisitorEntry,
 } from '../shared/colony';
 import { SOL_LENGTH_MS, solPhase } from '../shared/time';
+import { loadAssignments } from './tasks';
 import {
   CRATES_PER_ROCKET,
   CRATE_TTL_MS,
@@ -193,6 +194,9 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
     );
   }
   const crates = await pruneCrates(now);
+  const faults = {} as Record<SystemId, Fault>;
+  for (const id of SYSTEM_IDS) faults[id] = systems[id]?.fault ?? 'none';
+  const tasks = await loadAssignments({ faults, robotsBroken: broken, crates, now });
   const crewRaw = await redis.hGetAll('colony:crew:last');
   const topRows = await redis.zRange(`colony:crew:${dayStr(now)}`, 0, 4, {
     reverse: true,
@@ -232,6 +236,7 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
     latestEvent,
     now,
     solPhase: solPhase(now),
+    tasks,
   };
 }
 

@@ -16,7 +16,8 @@ const _v = new THREE.Vector3();
 
 export function setupPrompts(
   refs: WorldRefs,
-  onAction: (building: Building) => void
+  onAction: (building: Building) => void,
+  getTaskLabel?: (building: Building) => string | null
 ): PromptHandle {
   const bubble = document.createElement('div');
   bubble.className = 'c7 c7-prompt';
@@ -96,7 +97,7 @@ export function setupPrompts(
     }
     const p = refs.prompts[best];
     if (!p) return;
-    if (nameEl) nameEl.textContent = p.building.name;
+    if (nameEl) nameEl.textContent = getTaskLabel?.(p.building) ?? p.building.name;
     // Float over the prompt spot (big buildings can be off-screen at this zoom).
     // +2.5 m clears the player's name tag, which rides ~2–3 m up.
     _v.set(p.x, p.y + 2.5, p.z).project(camera);

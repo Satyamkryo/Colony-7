@@ -9,7 +9,7 @@ import { spawnPlayer } from './player/avatar';
 import { adjustZoom, getZoom, snapFollowCamera, updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
 import { setupChat } from './ui/chat';
-import { setupJobs } from './jobs/jobs';
+import { setupJobs, taskLabel } from './jobs/jobs';
 import { setupDamage } from './world/damage';
 import type { AudioApi } from './audio/audio';
 import { setupVela } from './vela/vela';
@@ -447,6 +447,7 @@ async function startWorld(
         board.pulseCredits(balance, net, () => audio.sfx('good'));
       },
       sfx: (n) => audio.sfx(n),
+      getTasks: () => board.getTasks(),
       onDeck: () => {
         void openDeck(
           (t) => vela.say(t),
@@ -457,7 +458,11 @@ async function startWorld(
     const goCallback = (b: { id: string; name: string }): void => {
       openJob(b.id, b.name);
     };
-    const prompts = setupPrompts(refs, goCallback);
+    // Prompt bubble shows the live assignment: "Greenhouse · Reroute · Hard".
+    const prompts = setupPrompts(refs, goCallback, (b) => {
+      const a = board.getTasks()[b.id];
+      return a ? `${b.name} · ${taskLabel(a)}` : b.name;
+    });
     // Live chat (Step 1): panel + own-avatar bubbles. Remote bubbles + live
     // avatars arrive with Step 2 presence.
     const chatModCache = (() => {
