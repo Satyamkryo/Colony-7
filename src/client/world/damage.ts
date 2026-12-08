@@ -1,7 +1,9 @@
 // Monday M3: damage visuals driver (permanent game code).
-// Polls /api/colony every 15 s and applies the mood-only layer:
-// darkness overlay, lawn wilt (life health), haze (worst fault).
-// No credits or health logic here — visuals only.
+// Polls /api/colony every 15 s and applies the mood-only layer. Keyed off
+// FAULTS, never raw stats: a fresh or zero-data colony reads fully healthy
+// (no dim, green lawns, normal fog) no matter what the numbers say.
+// Caps: dim 20%, lawn wilt 50% toward brown. Changes fade in via
+// tickDamage (~2 s); the overlay div fades via CSS transition.
 
 import type { ColonySnapshot, Fault, SystemId } from '../../shared/colony';
 import type { WorldRefs } from './scene';
@@ -35,26 +37,21 @@ export function setupDamage(
           data.type === 'colony' ? (data.colony ?? null) : null;
         if (snap) {
           const s = snap.systems;
-          const avg =
-            (s.power.computed +
-              s.oxygen.computed +
-              s.life.computed +
-              s.network.computed) /
-            400;
-          dim.style.opacity = ((1 - avg) * 0.35).toFixed(3);
-          const worst = Math.max(
-            faultRank(s.power.fault),
-            faultRank(s.oxygen.fault),
-            faultRank(s.life.fault),
-            faultRank(s.network.fault)
-          );
-          refs.setDamage(1 - s.life.computed / 100, worst / 3);
-          onSnap?.(snap, {
+          const faults = {
             power: s.power.fault,
             oxygen: s.oxygen.fault,
             life: s.life.fault,
             network: s.network.fault,
-          });
+          };
+          const worst = Math.max(
+            faultRank(faults.power),
+            faultRank(faults.oxygen),
+            faultRank(faults.life),
+            faultRank(faults.network)
+          );
+          dim.style.opacity = ((worst / 3) * 0.2).toFixed(3);
+          refs.setDamage((faultRank(faults.life) / 3) * 0.5, worst / 3);
+          onSnap?.(snap, faults);
         }
       }
     } catch {

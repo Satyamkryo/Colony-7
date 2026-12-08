@@ -81,6 +81,10 @@ export interface WorldRefs {
   setLampGlow: (v: number) => void;
   /** Damage look (Monday M3): lawn wilt 0–1 + haze 0–1 (fog tighten). */
   setDamage: (wilt: number, haze: number) => void;
+  /** Ease damage visuals toward their targets (~2 s fade). Call per frame. */
+  tickDamage: (dt: number) => void;
+  /** Blob fallback for when real shadows are off (mobile kill-switch). */
+  setBlobFallback: (on: boolean) => void;
 }
 
 /** rotationY that points a flat-laid local +z along a bearing. */
@@ -178,7 +182,7 @@ export async function buildWorld(
   // Renderer look (Part A1): sRGB, ACES, RoomEnvironment wash 0.6.
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   scene.background = new THREE.Color(0xc8a47e);
@@ -193,7 +197,7 @@ export async function buildWorld(
 
   // Day defaults; attachSky drives everything every frame after this.
   // (Part A2 values; sun shadow box follows the player — see below.)
-  const hemi = new THREE.HemisphereLight(0xd9a27a, 0x7a3a22, 0.7);
+  const hemi = new THREE.HemisphereLight(0xd9a27a, 0x7a3a22, 0.45);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe3c2, 2.7);
   sun.position.set(25, 30, 15);
@@ -439,134 +443,36 @@ export async function buildWorld(
   scene.add(pods);
   scene.add(roofs);
 
-  // Street lamps (Monday fix for "no lights"): KayKit floodlight rigs as
-  // posts + small glow heads + additive ground pools driven by setLampGlow
-  // (night only). The pool is the visible light — heads stay small by order.
-  // §7 adapted: full 12° ring spacing would plant lamps on roads and
-  // lawns, so ring lamps hug spokes (±8°) where sidewalk actually exists.
-  // No colliders (spec). 48 spoke + 24 ring + 6 plaza = 78, +3 draw calls.
-  const LAMP_S = 6;
-  const POOL_R = 4.5;
-  const lampPts: [number, number][] = [];
-  for (const b of SPOKE_BEARINGS) {
-    const a = (b * Math.PI) / 180;
-    const px = Math.cos(a);
-    const pz = Math.sin(a);
-    for (let r = 25; r <= 80; r += 15) {
-      const [cx, cz] = polar(r, b);
-      lampPts.push([cx + px * 5.2, cz + pz * 5.2]);
-      lampPts.push([cx - px * 5.2, cz - pz * 5.2]);
-    }
-  }
-  for (const rr of [INNER_RING_OUT + 1.2, OUTER_RING_OUT + 4.7]) {
-    for (const b of SPOKE_BEARINGS) {
-      for (const side of [-8, 8]) {
-        lampPts.push(polar(rr, b + side));
-      }
-    }
-  }
-  for (const d of [30, 90, 150, 210, 270, 330]) lampPts.push(polar(16.5, d));
-  const lampGroup = await loadModel('models/kaykit/lights.glb');
-  lampGroup.updateMatrixWorld(true);
-  // The rig reads as a gray sculpture at street scale: paint it dark
-  // street-furniture metal. Tower floodlights share the model — same win.
-  lampGroup.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const mat of mats) {
-      if (mat instanceof THREE.MeshStandardMaterial) {
-        mat.color.set(0x3b4048);
-        mat.roughness = 0.6;
-        mat.metalness = 0.3;
-      }
-    }
-  });
-  const lampBox = new THREE.Box3().setFromObject(lampGroup);
-  const lampNorm = new THREE.Matrix4()
-    .makeScale(LAMP_S, LAMP_S, LAMP_S)
-    .multiply(
-      new THREE.Matrix4().makeTranslation(0, -lampBox.min.y, 0)
-    );
-  const bulbMat = new THREE.MeshBasicMaterial({
-    color: 0xffd9a0,
-    transparent: true,
-    opacity: 0,
-  });
-  const poolMat = new THREE.MeshBasicMaterial({
-    color: 0xffd9a0,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  {
-    const poleQ = new THREE.Quaternion();
-    const poleUp = new THREE.Vector3(0, 1, 0);
-    const poleP = new THREE.Vector3();
-    const poleS = new THREE.Vector3(1, 1, 1);
-    const poleM = new THREE.Matrix4();
-    const bulbGeo = new THREE.SphereGeometry(0.35, 12, 8);
-    const poolGeo = new THREE.CircleGeometry(1, 28);
-    poolGeo.rotateX(-Math.PI / 2);
-    lampGroup.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const poles = new THREE.InstancedMesh(o.geometry, o.material, lampPts.length);
-      const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, lampPts.length);
-      const pools = new THREE.InstancedMesh(poolGeo, poolMat, lampPts.length);
-      lampPts.forEach(([x, z], i) => {
-        poleQ.setFromAxisAngle(poleUp, Math.atan2(x, -z));
-        poleP.set(x, 0, z);
-        poleM.compose(poleP, poleQ, poleS).multiply(lampNorm).multiply(o.matrixWorld);
-        poles.setMatrixAt(i, poleM);
-        poleP.set(x, 0.9 * LAMP_S, z);
-        poleM.compose(poleP, poleQ, poleS);
-        bulbs.setMatrixAt(i, poleM);
-        poleP.set(x, 0.06, z);
-        poleS.set(POOL_R, 1, POOL_R);
-        poleM.compose(poleP, poleQ, poleS);
-        pools.setMatrixAt(i, poleM);
-        poleS.set(1, 1, 1);
-      });
-      poles.instanceMatrix.needsUpdate = true;
-      bulbs.instanceMatrix.needsUpdate = true;
-      pools.instanceMatrix.needsUpdate = true;
-      poles.castShadow = true;
-      poles.receiveShadow = true;
-      poles.computeBoundingSphere();
-      bulbs.computeBoundingSphere();
-      pools.computeBoundingSphere();
-      bulbs.frustumCulled = false;
-      pools.frustumCulled = false;
-      pools.renderOrder = 2;
-      scene.add(poles);
-      scene.add(bulbs);
-      scene.add(pools);
-    });
-  }
-
   // Phase 2 slots (§6): chunked instancing (models.ts scale, normalised,
   // recolored): one InstancedMesh per mesh inside each unique model, chunk.
+  // (Street lamps removed for v1: no fitting post model in the packs.
+  // setLampGlow stays a no-op so the sky clock keeps working.)
   const LAWN_HEALTHY = new THREE.Color(C_LAWN);
   const LAWN_WILTED = new THREE.Color(0x8a6b3a);
+  const dmgCur = { wilt: 0, haze: 0 };
+  const dmgTgt = { wilt: 0, haze: 0 };
+  const blobMeshes: THREE.InstancedMesh[] = [];
   const refs: WorldRefs = {
     colliders: [],
     prompts: [],
     sun,
     hemi,
-    setLampGlow: (v: number) => {
-      const k = Math.min(1, Math.max(0, v));
-      bulbMat.opacity = k * 0.9;
-      poolMat.opacity = k * 0.38;
-    },
+    setLampGlow: () => {},
     setDamage: (wilt, haze) => {
-      lotsMat.color.lerpColors(
-        LAWN_HEALTHY,
-        LAWN_WILTED,
-        Math.min(1, Math.max(0, wilt))
-      );
-      const h = Math.min(1, Math.max(0, haze));
-      fogState.near = 1 - 0.5 * h;
-      fogState.far = 1 - 0.25 * h;
+      // Targets only — tickDamage eases toward them (~2 s fade).
+      dmgTgt.wilt = Math.min(1, Math.max(0, wilt));
+      dmgTgt.haze = Math.min(1, Math.max(0, haze));
+    },
+    tickDamage: (dt: number) => {
+      const k = 1 - Math.exp(-dt / 0.7);
+      dmgCur.wilt += (dmgTgt.wilt - dmgCur.wilt) * k;
+      dmgCur.haze += (dmgTgt.haze - dmgCur.haze) * k;
+      lotsMat.color.lerpColors(LAWN_HEALTHY, LAWN_WILTED, dmgCur.wilt);
+      fogState.near = 1 - 0.5 * dmgCur.haze;
+      fogState.far = 1 - 0.25 * dmgCur.haze;
+    },
+    setBlobFallback: (on: boolean) => {
+      for (const m of blobMeshes) m.visible = on;
     },
   };
   const _p = new THREE.Vector3();
@@ -585,15 +491,6 @@ export async function buildWorld(
   // effective scale (pm.scale ?? MODEL_SCALE). The placement matrix above
   // carries position + rotation ONLY — putting scale in both squares it.
   const placements = new Map<string, { key: string; s: number; mats: THREE.Matrix4[] }>();
-  const add = (key: string, s: number, mtx: THREE.Matrix4): void => {
-    const x = mtx.elements[12] ?? 0;
-    const z = mtx.elements[14] ?? 0;
-    const cell = `${Math.floor(x / WORLD_CHUNK)},${Math.floor(z / WORLD_CHUNK)}`;
-    const id = `${key}@${s}|${cell}`;
-    const entry = placements.get(id);
-    if (entry) entry.mats.push(mtx);
-    else placements.set(id, { key, s, mats: [mtx] });
-  };
 
   /**
    * Scale to real size, base on y = 0. Other packs get their footprint
@@ -618,19 +515,36 @@ export async function buildWorld(
     const [bx, bz] = b.pos;
     const cos = Math.cos(b.rotationY);
     const sin = Math.sin(b.rotationY);
+    // Small-footprint buildings share one global cell: same model+scale
+    // across buildings merges into ONE InstancedMesh however far apart
+    // they stand. Big footprints stay chunked so culling still works.
+    let rEff = b.collision.r;
+    for (const bl of b.blockers ?? []) {
+      rEff = Math.max(rEff, Math.hypot(bl.dx, bl.dz) + bl.r);
+    }
+    for (const pm of b.models) {
+      const [ox, , oz] = pm.offset ?? [0, 0, 0];
+      rEff = Math.max(rEff, Math.hypot(ox, oz));
+    }
+    const tiny = rEff * 2 < 30;
     for (const pm of b.models) {
       const [ox, oy, oz] = pm.offset ?? [0, 0, 0];
       const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;
-      add(
-        pm.model,
-        s,
-        placementMatrix(
-          bx + ox * cos + oz * sin,
-          oy,
-          bz - ox * sin + oz * cos,
-          b.rotationY + (pm.rotationY ?? 0)
-        )
+      const wx = bx + ox * cos + oz * sin;
+      const wz = bz - ox * sin + oz * cos;
+      const cell = tiny
+        ? 'g'
+        : `${Math.floor(wx / WORLD_CHUNK)},${Math.floor(wz / WORLD_CHUNK)}`;
+      const id = `${pm.model}@${s}|${cell}`;
+      const entry = placements.get(id);
+      const mtx = placementMatrix(
+        wx,
+        oy,
+        wz,
+        b.rotationY + (pm.rotationY ?? 0)
       );
+      if (entry) entry.mats.push(mtx);
+      else placements.set(id, { key: pm.model, s, mats: [mtx] });
     }
     if (b.collision.r > 0) refs.colliders.push({ x: bx, z: bz, r: b.collision.r });
     for (const bl of b.blockers ?? []) {
@@ -698,7 +612,12 @@ export async function buildWorld(
       });
       inst.instanceMatrix.needsUpdate = true;
       // Buildings + trees cast; ground receives (Part A2 shadows).
-      inst.castShadow = true;
+      // Small props skip the shadow pass entirely (no visible loss at
+      // this scale, big call saving since shadows render per caster).
+      inst.castShadow =
+        !/flower_|crops_|fence_simple|grass_|chair-armrest|bed-single|pot_small/.test(
+          key
+        );
       inst.receiveShadow = true;
       // Bounds cover this chunk's instances only, so culling works per cell.
       inst.computeBoundingSphere();
@@ -706,61 +625,53 @@ export async function buildWorld(
     });
   }
 
-  // Base blob shadows (the grounding the sun shadows don't give): one
-  // instanced disc per collider. Big footprints get a faint wide disc,
-  // small parts a tighter darker one — a single dark pond reads wrong.
-  // +2 draw calls, no depth write.
+  // Blob fallback (shadows-off only): one instanced disc per building,
+  // radius = 0.5 × model footprint (never collision radius), 20% opacity.
+  // Hidden while the sun casts real shadows; the avatar keeps its own blob.
   {
-    const big: { x: number; z: number; r: number }[] = [];
-    const small: { x: number; z: number; r: number }[] = [];
+    const spots: { x: number; z: number; r: number }[] = [];
     for (const b of BUILDINGS) {
       const [bx, bz] = b.pos;
-      const cos = Math.cos(b.rotationY);
-      const sin = Math.sin(b.rotationY);
-      const push = (x: number, z: number, r: number): void => {
-        (r > 4 ? big : small).push({ x, z, r: r * 0.9 });
-      };
-      if (b.collision.r > 0) push(bx, bz, b.collision.r);
-      for (const bl of b.blockers ?? []) {
-        push(
-          bx + bl.dx * cos + bl.dz * sin,
-          bz - bl.dx * sin + bl.dz * cos,
-          bl.r
-        );
+      let foot = 0;
+      for (const pm of b.models) {
+        const s = pm.scale ?? MODEL_SCALE[pm.model] ?? 1;
+        const t = templates.get(pm.model);
+        if (!t) continue;
+        const dx = (t.box.max.x - t.box.min.x) * s;
+        const dz = (t.box.max.z - t.box.min.z) * s;
+        const [ox, , oz] = pm.offset ?? [0, 0, 0];
+        const r = Math.hypot(ox, oz) + Math.max(dx, dz) / 2;
+        if (r > foot) foot = r;
       }
+      if (foot > 0.1) spots.push({ x: bx, z: bz, r: Math.max(0.5, foot * 0.5) });
     }
     const blobGeo = new THREE.CircleGeometry(1, 24);
     blobGeo.rotateX(-Math.PI / 2);
+    const blobMat = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+    });
+    const blobMesh = new THREE.InstancedMesh(blobGeo, blobMat, Math.max(1, spots.length));
     const bbP = new THREE.Vector3();
     const bbQ = new THREE.Quaternion();
     const bbS = new THREE.Vector3();
     const bbM = new THREE.Matrix4();
-    const fill = (
-      list: { x: number; z: number; r: number }[],
-      opacity: number
-    ): void => {
-      if (list.length === 0) return;
-      const m = new THREE.MeshBasicMaterial({
-        color: 0x000000,
-        transparent: true,
-        opacity,
-        depthWrite: false,
-      });
-      const inst = new THREE.InstancedMesh(blobGeo, m, list.length);
-      list.forEach((s, i) => {
-        bbP.set(s.x, 0.055, s.z);
-        bbS.set(s.r, 1, s.r);
-        bbM.compose(bbP, bbQ, bbS);
-        inst.setMatrixAt(i, bbM);
-      });
-      inst.instanceMatrix.needsUpdate = true;
-      inst.renderOrder = 1;
-      inst.frustumCulled = false;
-      inst.computeBoundingSphere();
-      scene.add(inst);
-    };
-    fill(big, 0.14);
-    fill(small, 0.26);
+    spots.forEach((s, i) => {
+      bbP.set(s.x, 0.055, s.z);
+      bbS.set(s.r, 1, s.r);
+      bbM.compose(bbP, bbQ, bbS);
+      blobMesh.setMatrixAt(i, bbM);
+    });
+    blobMesh.count = spots.length;
+    blobMesh.instanceMatrix.needsUpdate = true;
+    blobMesh.renderOrder = 1;
+    blobMesh.frustumCulled = false;
+    blobMesh.visible = false;
+    blobMesh.computeBoundingSphere();
+    scene.add(blobMesh);
+    blobMeshes.push(blobMesh);
   }
 
   // Exterior rocks (Part C4): 60 + 6 boulders across 4 models (one

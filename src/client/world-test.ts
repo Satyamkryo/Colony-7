@@ -416,6 +416,8 @@ async function startWorld(
         camera,
         Math.min(1, Math.max(0, refs.sun.intensity / 2.7))
       );
+      refs.tickDamage(dt);
+      refs.setBlobFallback(!refs.sun.castShadow);
       rover?.update(dt);
       if (!topdown && !topView) updateFollowCamera(camera, p, dt);
       // Shadow box rides the player (Part A2); skipped in top view
@@ -439,8 +441,8 @@ async function startWorld(
       },
     });
 
-    reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.sun.castShadow ? 'on' : 'off (mobile fps kill)'} · exposure 1.0`]);
-    setInterval(() => reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.sun.castShadow ? 'on' : 'off (mobile fps kill)'} · exposure 1.0`]), 3000);
+    reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.sun.castShadow ? 'on' : 'off (mobile fps kill)'} · exposure 0.9`]);
+    setInterval(() => reportWorldStats(renderer, [lastPhase, camLine(), `ready in ${loadMs} ms`, `shadows ${refs.sun.castShadow ? 'on' : 'off (mobile fps kill)'} · exposure 0.9`]), 3000);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     setRiskSection('WORLD TEST: town scene', [

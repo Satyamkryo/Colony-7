@@ -20,8 +20,8 @@ export const CAM_FAR = 400;
 export const PROMPT_BUBBLE_Y = 4;
 
 /** Fog stands in for the sky: far ground fades into the time-of-day colour. */
-export const FOG_NEAR = 60;
-export const FOG_FAR = 160;
+export const FOG_NEAR = 80;
+export const FOG_FAR = 220;
 
 /** Instanced props are grouped per square cell of this size (m) for culling. */
 export const WORLD_CHUNK = 40;

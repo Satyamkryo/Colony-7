@@ -79,7 +79,8 @@ export function setupPrompts(
     if (!p) return;
     if (nameEl) nameEl.textContent = p.building.name;
     // Float over the prompt spot (big buildings can be off-screen at this zoom).
-    _v.set(p.x, p.y, p.z).project(camera);
+    // +2.5 m clears the player's name tag, which rides ~2–3 m up.
+    _v.set(p.x, p.y + 2.5, p.z).project(camera);
     if (_v.z > 1) {
       bubble.style.display = 'none';
     } else {

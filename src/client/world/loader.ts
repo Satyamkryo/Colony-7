@@ -36,7 +36,8 @@ function sharedAtlas(): Promise<THREE.Texture> {
 const BARK = new THREE.Color(0x5a4230);
 const FOLIAGE = new THREE.Color(0x3f6b2e);
 const FOLIAGE_LIGHT = new THREE.Color(0x6fa24a);
-const GLASS = new THREE.Color(0x6e8fa6);
+const GLASS = new THREE.Color(0x9fc3b8);
+const DOME_GLASS = new THREE.Color(0xbfd3d6);
 const SOLAR = new THREE.Color(0x1f2b3d);
 const BARE_METAL = new THREE.Color(0x8a8f96);
 const DULL = new THREE.Color(0xe6e0d6);
@@ -65,6 +66,41 @@ function recolorMaterial(
 ): void {
   mat.metalness = 0;
   mat.roughness = 0.8;
+  const model = modelPath.toLowerCase();
+  // Greenhouse: ONLY the white panes are glass. Every mesh in this model
+  // is named "*hangar_roundGlass", which would glassify the frame too —
+  // so this model is scoped by MATERIAL, not by name rules.
+  if (model.includes('hangar_roundglass')) {
+    if (mat.name === '_defaultMat') {
+      mat.color.copy(GLASS);
+      mat.roughness = 0.1;
+      mat.metalness = 0.2;
+      mat.opacity = 0.4;
+      mat.transparent = true;
+      mat.depthWrite = false;
+    } else {
+      if (/metal/.test(mat.name.toLowerCase())) {
+        mat.color.copy(BARE_METAL);
+        mat.roughness = 0.4;
+        mat.metalness = 0.7;
+      }
+      mat.transparent = false;
+      mat.opacity = 1;
+      mat.depthWrite = true;
+    }
+    return;
+  }
+  // Med-bay dome: panels + struts share ONE atlas material, so they are
+  // inseparable — greenhouse fallback (tinted 0.7, struts stay present).
+  if (model.includes('geodesicdome')) {
+    mat.color.copy(DOME_GLASS);
+    mat.roughness = 0.1;
+    mat.metalness = 0.2;
+    mat.opacity = 0.7;
+    mat.transparent = true;
+    mat.depthWrite = false;
+    return;
+  }
   const name = `${meshName} ${mat.name}`.toLowerCase();
   if (/wood|trunk|bark|log/.test(name)) {
     mat.color.copy(BARK);
@@ -81,10 +117,12 @@ function recolorMaterial(
     mat.color.copy(GLASS);
     mat.roughness = 0.1;
     mat.metalness = 0.2;
-    // Never make glass MORE solid: only open up opaque materials.
+    // Greenhouse glass: airy, never a solid block. Only open up opaque
+    // materials — never make existing glass more solid.
     if (!mat.transparent || mat.opacity >= 1) {
-      mat.opacity = 0.55;
+      mat.opacity = 0.4;
       mat.transparent = true;
+      mat.depthWrite = false;
     }
     return;
   }
@@ -98,6 +136,35 @@ function recolorMaterial(
     mat.color.copy(BARE_METAL);
     mat.roughness = 0.4;
     mat.metalness = 0.7;
+    return;
+  }
+  // Cargo crates read saturated red even when textured (the 0.9 multiply
+  // is invisible on a saturated map): textured crates get a real
+  // saturation cut injected into the shader, untextured ones also HSL.
+  // KayKit mesh/material names carry no hint (Cube.15110/spacebits_texture),
+  // so the model path is part of this test.
+  if (/crate|cargo|container/.test(`${model} ${name}`)) {
+    mat.color.multiply(DULL);
+    if (mat.map) {
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          '#include <color_fragment>\n' +
+            '{ float c7l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));' +
+            ' diffuseColor.rgb = mix(vec3(c7l), diffuseColor.rgb, 0.6); }'
+        );
+      };
+      mat.customProgramCacheKey = () => 'c7desat-crate';
+    } else {
+      _rc.copy(mat.color);
+      _rc.getHSL(_hsl);
+      _rc.setHSL(
+        _hsl.h,
+        Math.min(1, _hsl.s * 0.6),
+        Math.min(0.85, Math.max(0.25, _hsl.l))
+      );
+      mat.color.copy(_rc);
+    }
     return;
   }
   if (mat.map) {

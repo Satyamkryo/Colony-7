@@ -346,8 +346,8 @@ export const BUILDINGS: Building[] = [
     rotationY: 6.28, // ≈ 0° — dev-editor live value
     models: [
       M('models/kaykit/basemodule_E.glb', [0, 0, 0], 0, 8.75),
-      M('models/kaykit/lights.glb', [-12, 0, 6], 0, 6.25),
-      M('models/kaykit/lights.glb', [12, 0, 6], 0, 5),
+      M('models/space-kit/machine_wireless.glb', [-12, 0, 6], 0, 7),
+      M('models/space-kit/machine_wireless.glb', [12, 0, 6], 0, 7),
       M('models/space-station-kit/display-wall-wide.glb', [-7, 0, 13], 6.78, 6.25),
     ],
     prompt: { dx: 0, dz: 13, radius: 5 },

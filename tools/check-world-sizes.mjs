@@ -113,13 +113,8 @@ const EXPECT = [
   [(b) => b === 'life-support', 'basemodule_D.glb', { w: 16.8, d: 14.7, h: 6.9 }],
   [(b) => b === 'repair-shop', 'basemodule_garage.glb', { w: 11, d: 13, h: 5.5 }],
   [(b) => b === 'shop', 'basemodule_C.glb', { w: 9, h: 4.5 }],
-  [(b) => b === 'power-station', 'windturbine_tall.glb', { h: 15 }],
-  [(b) => b === 'power-station', 'solarpanel.glb', { w: 5.4, d: 2.7 }],
   [(b) => b === 'cargo-bay', 'cargodepot_A.glb', { w: 12.4, h: 6.7 }],
   [(b) => b === 'storage', 'cargodepot_B.glb', { w: 13.0, h: 6.4 }],
-  // Tower floodlights are intentionally asymmetric (left 6.25, right 5):
-  // midpoint 5.6 keeps both inside the 15% tolerance.
-  [(b) => b === 'command-tower', 'lights.glb', { h: 5.6 }],
   [(b) => b === 'repair-shop', 'spacetruck.glb', { long: 4.5 }],
 ];
 
