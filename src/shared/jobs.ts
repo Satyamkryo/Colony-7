@@ -12,7 +12,8 @@ export type JobType =
   | 'reboot'
   | 'delivery'
   | 'dustSweep'
-  | 'patchCracks';
+  | 'patchCracks'
+  | 'wireMatch';
 
 export const JOB_TYPES: JobType[] = [
   'reroute',
@@ -22,6 +23,7 @@ export const JOB_TYPES: JobType[] = [
   'delivery',
   'dustSweep',
   'patchCracks',
+  'wireMatch',
 ];
 
 /** Per-instance task difficulty (Part 2): drives minigame params + reward. */
@@ -45,24 +47,24 @@ export interface TaskAssignment {
  * New games extend these pools as they land.
  */
 export const LOCATION_POOLS: Record<string, JobType[]> = {
-  'command-tower': ['reboot'],
-  'power-station': ['reroute', 'patchCracks'],
+  'command-tower': ['reboot', 'wireMatch'],
+  'power-station': ['reroute', 'wireMatch', 'patchCracks'],
   'oxygen-plant': ['filterSwap', 'dustSweep', 'patchCracks'],
   'life-support': ['balance', 'patchCracks'],
-  'repair-shop': ['reboot'],
+  'repair-shop': ['reboot', 'wireMatch'],
   'cargo-bay': ['delivery'],
   greenhouse: ['balance'],
   'greenhouse-fields': ['delivery'],
   'farm-plots': ['delivery'],
-  'hab-a': ['delivery', 'dustSweep'],
-  'hab-b': ['delivery', 'dustSweep'],
-  'hab-c': ['delivery', 'dustSweep'],
-  'hab-d': ['delivery', 'dustSweep'],
-  'hab-e': ['delivery', 'dustSweep'],
-  'hab-f': ['delivery', 'dustSweep'],
-  'hab-g': ['delivery', 'dustSweep'],
-  cafe: ['delivery', 'dustSweep'],
-  'med-bay': ['delivery', 'dustSweep'],
+  'hab-a': ['wireMatch', 'dustSweep', 'delivery'],
+  'hab-b': ['wireMatch', 'dustSweep', 'delivery'],
+  'hab-c': ['wireMatch', 'dustSweep', 'delivery'],
+  'hab-d': ['wireMatch', 'dustSweep', 'delivery'],
+  'hab-e': ['wireMatch', 'dustSweep', 'delivery'],
+  'hab-f': ['wireMatch', 'dustSweep', 'delivery'],
+  'hab-g': ['wireMatch', 'dustSweep', 'delivery'],
+  cafe: ['dustSweep', 'delivery'],
+  'med-bay': ['wireMatch', 'dustSweep', 'delivery'],
   storage: ['delivery'],
   'park-150': ['reroute', 'filterSwap', 'balance', 'dustSweep'],
   'park-210': ['reroute', 'filterSwap', 'balance', 'dustSweep'],
@@ -75,23 +77,28 @@ export const LOCATION_POOLS: Record<string, JobType[]> = {
  * New games add their entries here as they land.
  */
 export const LOCATION_TASK_TITLES: Record<string, Partial<Record<JobType, string>>> = {
-  'power-station': { patchCracks: 'Seal the Power Station cracks' },
+  'command-tower': { wireMatch: 'Reconnect the command relays' },
+  'power-station': {
+    wireMatch: 'Rewire the Power Station',
+    patchCracks: 'Seal the Power Station cracks',
+  },
   'oxygen-plant': {
     dustSweep: 'Wipe the Oxygen vents',
     patchCracks: 'Seal the Oxygen Plant cracks',
   },
   'life-support': { patchCracks: 'Seal the Life Support cracks' },
+  'repair-shop': { wireMatch: 'Rewire the bots' },
   'park-150': { dustSweep: 'Clean the park lamps' },
   'park-210': { dustSweep: 'Clean the park lamps' },
   'park-270': { dustSweep: 'Clean the park lamps' },
-  'hab-a': { dustSweep: 'Clean the hab windows' },
-  'hab-b': { dustSweep: 'Clean the hab windows' },
-  'hab-c': { dustSweep: 'Clean the hab windows' },
-  'hab-d': { dustSweep: 'Clean the hab windows' },
-  'hab-e': { dustSweep: 'Clean the hab windows' },
-  'hab-f': { dustSweep: 'Clean the hab windows' },
-  'hab-g': { dustSweep: 'Clean the hab windows' },
-  'med-bay': { dustSweep: 'Wipe the med bay glass' },
+  'hab-a': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
+  'hab-b': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
+  'hab-c': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
+  'hab-d': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
+  'hab-e': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
+  'hab-f': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
+  'hab-g': { dustSweep: 'Clean the hab windows', wireMatch: 'Reconnect the hab wires' },
+  'med-bay': { dustSweep: 'Wipe the med bay glass', wireMatch: 'Rewire the med bay' },
   cafe: { dustSweep: 'Wipe the café windows' },
 };
 
@@ -183,7 +190,8 @@ export function isJobType(t: unknown): t is JobType {
     t === 'reboot' ||
     t === 'delivery' ||
     t === 'dustSweep' ||
-    t === 'patchCracks'
+    t === 'patchCracks' ||
+    t === 'wireMatch'
   );
 }
 
@@ -206,6 +214,7 @@ export function jobSystem(type: JobType): SystemId | null {
       return null;
     case 'dustSweep':
     case 'patchCracks':
+    case 'wireMatch':
       return null;
   }
 }

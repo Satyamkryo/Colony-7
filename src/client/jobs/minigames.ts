@@ -684,6 +684,173 @@ function patchCracks(
   });
 }
 
+function wireMatch(
+  stage: HTMLElement,
+  rng: () => number,
+  lvl: number,
+  stop: () => boolean
+): Promise<MiniResult> {
+  return new Promise((resolve) => {
+    // 4/5/6 wires by level; each pair is a unique colour + symbol so the
+    // game never depends on colour vision alone.
+    const count = [4, 4, 5, 6][lvl] ?? 4;
+    const palette = [
+      { c: '#c92a3e', s: '▲' },
+      { c: '#ffc93c', s: '●' },
+      { c: '#1fb5a8', s: '■' },
+      { c: '#a78bfa', s: '★' },
+      { c: '#5fc9f3', s: '✚' },
+      { c: '#4cbf5a', s: '◆' },
+    ].slice(0, count);
+    const order = palette.map((_, i) => i).sort(() => rng() - 0.5);
+    stage.innerHTML =
+      `<div data-board style="position:relative;width:100%;touch-action:none">` +
+      `<div style="display:flex;justify-content:space-between;gap:8px;position:relative;z-index:1">` +
+      `<div data-left style="display:flex;flex-direction:column;gap:10px"></div>` +
+      `<div data-right style="display:flex;flex-direction:column;gap:10px"></div>` +
+      `</div>` +
+      `<svg data-wires style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>` +
+      `</div><div data-status class="c7-label" style="margin-top:8px;text-align:center"></div>`;
+    const board = stage.querySelector('[data-board]') as HTMLElement;
+    const leftCol = stage.querySelector('[data-left]') as HTMLElement;
+    const rightCol = stage.querySelector('[data-right]') as HTMLElement;
+    const svg = stage.querySelector('[data-wires]') as unknown as SVGSVGElement;
+    const status = stage.querySelector('[data-status]') as HTMLElement;
+    let over = false;
+    let mistakes = 0;
+    let done = 0;
+    const leftBtns: HTMLButtonElement[] = [];
+    const rightBtns: { el: HTMLButtonElement; wire: number; linked: boolean }[] = [];
+    const BTNW =
+      'width:56px;height:56px;border-radius:14px;border:3px solid var(--ink-900);' +
+      'font-size:24px;font-weight:800;cursor:pointer;touch-action:none;';
+    palette.forEach((w, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.cssText = BTNW + `background:${w.c};color:#1e2a3a;`;
+      b.textContent = w.s;
+      b.setAttribute('aria-label', `Wire ${w.s}`);
+      leftCol.appendChild(b);
+      leftBtns.push(b);
+      void i;
+    });
+    order.forEach((wi) => {
+      const w = palette[wi];
+      if (!w) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.cssText = BTNW + 'background:var(--cream-100);color:var(--ink-600);';
+      b.textContent = w.s;
+      b.setAttribute('aria-label', `Socket ${w.s}`);
+      rightCol.appendChild(b);
+      rightBtns.push({ el: b, wire: wi, linked: false });
+    });
+    const svgPoint = (clientX: number, clientY: number): [number, number] => {
+      const r = board.getBoundingClientRect();
+      return [clientX - r.left, clientY - r.top];
+    };
+    const sizeSvg = (): void => {
+      const r = board.getBoundingClientRect();
+      svg.setAttribute('viewBox', `0 0 ${Math.max(1, r.width)} ${Math.max(1, r.height)}`);
+    };
+    sizeSvg();
+    const centerOf = (el: Element): [number, number] => {
+      const br = board.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return [r.left + r.width / 2 - br.left, r.top + r.height / 2 - br.top];
+    };
+    const drawLine = (a: [number, number], b: [number, number], color: string, tmp: boolean): SVGLineElement => {
+      const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      ln.setAttribute('x1', String(a[0]));
+      ln.setAttribute('y1', String(a[1]));
+      ln.setAttribute('x2', String(b[0]));
+      ln.setAttribute('y2', String(b[1]));
+      ln.setAttribute('stroke', color);
+      ln.setAttribute('stroke-width', tmp ? '5' : '7');
+      ln.setAttribute('stroke-linecap', 'round');
+      if (tmp) ln.setAttribute('opacity', '0.75');
+      svg.appendChild(ln);
+      return ln;
+    };
+    const updateStatus = (): void => {
+      status.textContent = `${count - done} left · ${mistakes} mistake${mistakes === 1 ? '' : 's'}`;
+    };
+    updateStatus();
+    const finish = (r: MiniResult): void => {
+      if (over) return;
+      over = true;
+      resolve(r);
+    };
+    let dragWire = -1;
+    let temp: SVGLineElement | null = null;
+    const clearTemp = (): void => {
+      temp?.remove();
+      temp = null;
+    };
+    leftBtns.forEach((b, i) => {
+      b.addEventListener('pointerdown', (e) => {
+        if (over || stop() || b.disabled) return;
+        e.preventDefault();
+        sizeSvg();
+        dragWire = i;
+        const p = centerOf(b);
+        temp = drawLine(p, p, palette[i]?.c ?? '#fff', true);
+      });
+    });
+    board.addEventListener('pointermove', (e) => {
+      if (dragWire < 0 || over) return;
+      const lb = leftBtns[dragWire];
+      if (!lb) return;
+      clearTemp();
+      temp = drawLine(centerOf(lb), svgPoint(e.clientX, e.clientY), palette[dragWire]?.c ?? '#fff', true);
+    });
+    const endDrag = (e: PointerEvent): void => {
+      if (dragWire < 0) return;
+      const wi = dragWire;
+      dragWire = -1;
+      clearTemp();
+      if (over || stop()) return;
+      const hit = rightBtns.find(
+        (s) =>
+          !s.linked &&
+          (() => {
+            const r = s.el.getBoundingClientRect();
+            return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+          })()
+      );
+      if (!hit) return;
+      if (hit.wire === wi) {
+        hit.linked = true;
+        done++;
+        const lb = leftBtns[wi];
+        if (lb) {
+          lb.disabled = true;
+          lb.style.opacity = '0.45';
+        }
+        hit.el.style.background = palette[wi]?.c ?? '#fff';
+        hit.el.style.color = '#1e2a3a';
+        drawLine(centerOf(leftBtns[wi] as HTMLElement), centerOf(hit.el), palette[wi]?.c ?? '#fff', false);
+        updateStatus();
+        if (done >= count) {
+          finish({ stars: mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1 });
+        }
+      } else {
+        mistakes++;
+        updateStatus();
+        hit.el.style.background = '#c92a3e';
+        window.setTimeout(() => {
+          hit.el.style.background = 'var(--cream-100)';
+        }, 300);
+      }
+    };
+    board.addEventListener('pointerup', endDrag);
+    board.addEventListener('pointercancel', () => {
+      dragWire = -1;
+      clearTemp();
+    });
+  });
+}
+
 function delivery(
   stage: HTMLElement,
   rng: () => number,
@@ -796,6 +963,7 @@ export function playMini(
     delivery: ['Run the delivery', 'Pick the right crate, then HOLD TO LOAD.'],
     dustSweep: ['Dust Sweep', 'Swipe to wipe the dust clean.'],
     patchCracks: ['Seal the Cracks', 'Tap each crack before it spreads.'],
+    wireMatch: ['Reconnect the Wires', 'Drag each wire to its matching socket.'],
   };
   const [defTitle, hint] = titles[type] ?? ['Job', 'Finish the task.'];
   const stage = header(root, opts.title ?? defTitle, hint);
@@ -826,7 +994,9 @@ export function playMini(
               ? delivery(stage, rng, opts.dest ?? 'power', stop)
               : type === 'dustSweep'
                 ? dustSweep(stage, rng, lvl, stop, opts.title ?? 'Dust Sweep', limit)
-                : patchCracks(stage, rng, lvl, stop);
+                : type === 'patchCracks'
+                  ? patchCracks(stage, rng, lvl, stop)
+                  : wireMatch(stage, rng, lvl, stop);
   void game.then((r) => finish(r));
   // Quit (✕ / Esc / back gesture): loops and timers stop, the result
   // resolves null, and the caller reports nothing to the server.

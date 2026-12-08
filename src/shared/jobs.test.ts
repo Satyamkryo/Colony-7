@@ -143,6 +143,12 @@ void describe('pools', () => {
         `${loc} missing dustSweep`
       );
     }
+    for (const loc of ['power-station', 'repair-shop', 'hab-a', 'med-bay', 'command-tower']) {
+      assert.ok(
+        (LOCATION_POOLS[loc] ?? []).includes('wireMatch'),
+        `${loc} missing wireMatch`
+      );
+    }
   });
   void it('forces the pool-first job when broken', () => {
     const a = pickPoolTask(['reroute', 'filterSwap'], 'major', 3, 0, 'power-station', []);
@@ -190,6 +196,9 @@ void describe('guards', () => {
   });
   void it('accepts dust sweep as a job type', () => {
     assert.equal(isJobType('dustSweep'), true);
+  });
+  void it('accepts wire match as a job type', () => {
+    assert.equal(isJobType('wireMatch'), true);
   });
   void it('accepts guest session tokens, rejects junk and colons', () => {
     assert.equal(isGuestId('gabc123'), true);

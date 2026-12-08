@@ -6,7 +6,7 @@
 import type { JobCompleteResponse, JobStartResponse } from '../../shared/jobs';
 import { diminishMult, LOCATION_TASK_TITLES } from '../../shared/jobs';
 import type { JobType, TaskAssignment, TaskDifficulty } from '../../shared/jobs';
-import { TASK_TIME_S } from '../../shared/tuning';
+import { GAME_TIME_LIMIT, TASK_TIME_S } from '../../shared/tuning';
 import type { SystemId } from '../../shared/colony';
 import { iconSpan } from '../ui/icons';
 import { playMini } from './minigames';
@@ -19,7 +19,6 @@ export const JOB_TITLE: Record<JobType, string> = {
   delivery: 'Run the delivery',
   dustSweep: 'Dust Sweep',
   patchCracks: 'Seal the Cracks',
-  wireMatch: 'Reconnect the Wires',
 };
 
 export const DIFF_LABEL: Record<TaskDifficulty, string> = {
@@ -251,8 +250,8 @@ async function runJob(
     difficulty: playDiff,
     seed: start.seed,
     dest,
-    timeLimit: TASK_TIME_S[playDiff],
-    title: taskLabel(start.assigned, ctl.locationId).split(' · ')[0] ?? playType,
+    timeLimit: (GAME_TIME_LIMIT[playType] ?? TASK_TIME_S)[playDiff] ?? TASK_TIME_S[playDiff] ?? 20,
+    title: taskTitle(start.assigned.type, ctl.locationId),
   });
   const t0 = performance.now();
   let popped = false;

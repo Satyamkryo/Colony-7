@@ -38,6 +38,8 @@ export function velaJobStart(type: JobType, buildingName: string): string {
       return 'Dust everywhere. Wipe it clean.';
     case 'patchCracks':
       return 'Cracks in the wall. Seal them before they spread.';
+    case 'wireMatch':
+      return 'Wires everywhere. Match every symbol.';
   }
 }
 
