@@ -64,6 +64,8 @@ function recolorMaterial(
   meshName: string,
   mat: THREE.MeshStandardMaterial
 ): void {
+  // Mars globe: keep the authored colours, no palette pass.
+  if (modelPath.startsWith('models/mars/')) return;
   mat.metalness = 0;
   mat.roughness = 0.8;
   const model = modelPath.toLowerCase();
