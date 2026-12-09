@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WorldRefs } from '../world/scene';
+import { headTopWorldY, tagWorldH } from '../billboard';
 import { AIRLOCK_BEARINGS, ROAD_W, SPOKE_BEARINGS, type Building } from '../world/town';
 
 // Interaction prompts (permanent game code).
@@ -103,6 +104,7 @@ function diffPill(diff: PromptLines['diff']): HTMLElement {
 }
 
 const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
 
 export function setupPrompts(
   refs: WorldRefs,
@@ -118,10 +120,11 @@ export function setupPrompts(
   bubble.style.pointerEvents = 'auto';
   bubble.style.cursor = 'pointer';
   bubble.innerHTML =
-    `<span class="c7-prompt__text"><span data-loc></span>` +
-    `<span data-task style="display:block"></span><small>tap GO</small></span>`;
+    `<span class="c7-prompt__text"><span data-loc class="c7-prompt__loc"></span>` +
+    `<span data-task class="c7-prompt__task"></span><span data-go class="c7-go-chip"></span></span>`;
   const locEl = bubble.querySelector('[data-loc]');
   const taskEl = bubble.querySelector('[data-task]');
+  const goEl = bubble.querySelector('[data-go]');
   document.body.appendChild(bubble);
 
   const goBtn = document.createElement('button');
@@ -145,6 +148,7 @@ export function setupPrompts(
     docked =
       window.matchMedia('(pointer: coarse)').matches ||
       window.innerHeight > window.innerWidth;
+    goLabel = window.matchMedia('(pointer: fine)').matches ? 'E / Space' : 'GO';
     measureHud();
   };
   window.addEventListener('resize', onResize);
@@ -156,6 +160,9 @@ export function setupPrompts(
     if (hud) hudBottom = hud.getBoundingClientRect().bottom;
   };
   measureHud();
+  // Action chip label follows the pointer: touch gets GO, fine-pointer
+  // desktops get the keyboard hint. Part of the render key (widths differ).
+  let goLabel = window.matchMedia('(pointer: fine)').matches ? 'E / Space' : 'GO';
   // Render cache: the bubble's DOM (and measured size) only changes when
   // the target building or its assignment does — never per frame, so the
   // shape can never rewraps while the player walks closer. Position alone
@@ -221,7 +228,7 @@ export function setupPrompts(
     if (!p) return;
     const lines = getPrompt?.(p.building) ?? null;
     const loc = lines?.loc ?? p.building.name;
-    const key = `${p.building.id}|${loc}|${lines?.task ?? ''}|${lines?.diff ?? ''}`;
+    const key = `${p.building.id}|${loc}|${lines?.task ?? ''}|${lines?.diff ?? ''}|${goLabel}`;
     if (key !== renderedKey) {
       renderedKey = key;
       if (locEl) locEl.textContent = loc;
@@ -234,6 +241,7 @@ export function setupPrompts(
           );
         }
       }
+      if (goEl) goEl.textContent = goLabel;
       // Measure once, right after the render while shown: per-frame
       // measuring is what let the shape breathe while walking.
       bubble.style.display = 'inline-flex';
@@ -279,7 +287,20 @@ export function setupPrompts(
       const rawX = (_v.x * 0.5 + 0.5) * window.innerWidth;
       const rawY = (-_v.y * 0.5 + 0.5) * window.innerHeight - 12;
       const x = Math.min(Math.max(rawX, bw / 2 + 12), window.innerWidth - bw / 2 - 12);
-      const y = Math.min(Math.max(rawY, topMargin + bh), window.innerHeight - 12);
+      let y = Math.min(Math.max(rawY, topMargin + bh), window.innerHeight - 12);
+      // Never cover the player's name tag: if the bubble's box would
+      // contain the tag point, lift its bottom edge above the tag.
+      const tdist = camera.position.distanceTo(playerPos);
+      const theadY = playerPos.y + headTopWorldY();
+      _v2.set(playerPos.x, theadY, playerPos.z).project(camera);
+      if (_v2.z < 1) {
+        const thy = (-_v2.y * 0.5 + 0.5) * window.innerHeight;
+        _v2.set(playerPos.x, theadY + tagWorldH(tdist), playerPos.z).project(camera);
+        const tagTopY =
+          thy - Math.max(8, Math.abs((-_v2.y * 0.5 + 0.5) * window.innerHeight - thy)) - 6;
+        if (tagTopY > y - bh && tagTopY < y + 8) y = tagTopY - 8;
+      }
+      y = Math.min(Math.max(y, 8), window.innerHeight - 8);
       if (!placed) {
         sx = x;
         sy = y;

@@ -354,6 +354,34 @@ body.c7-reduced-motion .c7-xbtn:active {
   color: var(--ink-900);
   white-space: nowrap;
 }
+/* Prompt hierarchy: location (bold, largest) / task + pill / action chip. */
+.c7-prompt__loc {
+  display: block;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 800;
+}
+.c7-prompt__task {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+/* Action chip: teal pill, ink text (contrast > 4.5:1), 2 px ink ring. */
+.c7-go-chip {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 14px;
+  background: #1FB5A8;
+  color: var(--ink-900);
+  border: 2px solid var(--ink-900);
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+}
 
 /* Floating +NN on reward: rides over the credits pill, drifts up, fades. */
 .c7-hud__gain {
