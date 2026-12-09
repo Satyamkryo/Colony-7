@@ -135,6 +135,27 @@ export function setupPrompts(
   document.body.appendChild(goBtn);
 
   let current = -1;
+  // Phone dock: on coarse pointers / portrait screens the floating bubble
+  // ends up under the HUD, so it docks as a bottom-centre card above the
+  // GO button instead. Same content and style, zero projection.
+  let docked =
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.innerHeight > window.innerWidth;
+  const onResize = (): void => {
+    docked =
+      window.matchMedia('(pointer: coarse)').matches ||
+      window.innerHeight > window.innerWidth;
+    measureHud();
+  };
+  window.addEventListener('resize', onResize);
+  // Desktop HUD clearance: the floating bubble never slides under the
+  // top HUD (its bottom + 8 px). Measured live, cached on resize.
+  let hudBottom = 76;
+  const measureHud = (): void => {
+    const hud = document.getElementById('c7-board-hud');
+    if (hud) hudBottom = hud.getBoundingClientRect().bottom;
+  };
+  measureHud();
   // Render cache: the bubble's DOM (and measured size) only changes when
   // the target building or its assignment does — never per frame, so the
   // shape can never rewraps while the player walks closer. Position alone
@@ -238,14 +259,27 @@ export function setupPrompts(
     _v.set(bx + ex, p.y + 2.5, bz + ez).project(camera);
     if (_v.z > 1) {
       bubble.style.display = 'none';
-    } else {
+    } else if (docked) {
+      // Phone card: no projection, no per-frame measuring — the class
+      // pins it above the GO/joystick row with the same content.
+      bubble.classList.add('is-docked');
+      bubble.style.transform = '';
+      bubble.style.left = '';
+      bubble.style.top = '';
       bubble.style.display = 'inline-flex';
-      // Clamp the cached box fully on-screen (12 px margins): only the
-      // position moves per frame, never the shape.
+      placed = false;
+    } else {
+      bubble.classList.remove('is-docked');
+      bubble.style.transform = 'translate(-50%, -100%)';
+      bubble.style.display = 'inline-flex';
+      // Clamp the cached box fully on-screen: below the HUD
+      // (its bottom + 8 px), 12 px everywhere else. Only the position
+      // moves per frame, never the shape.
+      const topMargin = hudBottom + 8;
       const rawX = (_v.x * 0.5 + 0.5) * window.innerWidth;
       const rawY = (-_v.y * 0.5 + 0.5) * window.innerHeight - 12;
       const x = Math.min(Math.max(rawX, bw / 2 + 12), window.innerWidth - bw / 2 - 12);
-      const y = Math.min(Math.max(rawY, bh + 12), window.innerHeight - 12);
+      const y = Math.min(Math.max(rawY, topMargin + bh), window.innerHeight - 12);
       if (!placed) {
         sx = x;
         sy = y;
@@ -265,6 +299,7 @@ export function setupPrompts(
     update,
     dispose: () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
       bubble.remove();
       goBtn.remove();
     },

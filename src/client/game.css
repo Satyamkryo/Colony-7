@@ -384,6 +384,18 @@ body.c7-reduced-motion .c7-xbtn:active {
 .c7-prompt {
   max-width: min(72vw, 320px);
 }
+/* Phone dock: bottom-centre card above the GO/joystick row (same content
+   and pill style). Tail points down toward GO. */
+.c7-prompt.is-docked {
+  position: fixed;
+  left: 50%;
+  top: auto;
+  bottom: max(200px, calc(env(safe-area-inset-bottom, 0px) + 190px));
+  transform: translateX(-50%);
+  width: fit-content;
+  max-width: min(92vw, 360px);
+  z-index: 10;
+}
 .c7-prompt__text {
   text-align: center;
 }
