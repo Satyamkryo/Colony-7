@@ -11,7 +11,7 @@ import { suitByIndex, type Suit } from './colonist';
 import { adjustZoom, getZoom, snapFollowCamera, updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
 import { setupChat } from './ui/chat';
-import { setupJobs, taskLabel } from './jobs/jobs';
+import { setupJobs, taskTitle, DIFF_LABEL } from './jobs/jobs';
 import { openDevTester } from './jobs/dev-tester';
 import { setupDamage } from './world/damage';
 import type { AudioApi } from './audio/audio';
@@ -494,10 +494,12 @@ async function startWorld(
     const goCallback = (b: { id: string; name: string }): void => {
       openJob(b.id, b.name);
     };
-    // Prompt bubble shows the live assignment: "Clean the hab windows · Hard".
+    // Prompt bubble shows the live assignment: location line, task line
+    // with a coloured difficulty pill, tap GO line.
     const prompts = setupPrompts(refs, goCallback, (b) => {
       const a = board.getTasks()[b.id];
-      return a ? `${b.name} · ${taskLabel(a, b.id)}` : b.name;
+      if (!a) return null;
+      return { loc: b.name, task: taskTitle(a.type, b.id), diff: DIFF_LABEL[a.difficulty] };
     });
     // Live chat (Step 1): panel + own-avatar bubbles. Remote bubbles + live
     // avatars arrive with Step 2 presence.
@@ -644,6 +646,11 @@ async function startWorld(
         // colliders and prompt move in place, instantly.
         applyLive: (b) => {
           refs.updateBuilding(b);
+          editor.resync();
+        },
+        // Live lamps: posts + globes + glow + colliders rebuilt from LAMPS.
+        applyLamps: () => {
+          refs.updateLamps();
           editor.resync();
         },
       });

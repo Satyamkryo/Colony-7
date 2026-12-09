@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { connectRealtime, disconnectRealtime } from '@devvit/web/client';
 import type { Controls } from '../player/controls';
+import { tagAnchorWorld } from '../billboard';
 import { loadSettings } from './settings';
 import { icon, xBtnHtml, type IconName } from './icons';
 import { PICKER_EMOJIS, QUICK_EMOTES, channelName, isEmojiOnly, stripUrls } from '../../shared/chat';
@@ -505,7 +506,7 @@ export function setupChat(deps: ChatDeps): ChatHandle {
   }
 
   return {
-    // Own bubble follows the player (same projection clamp as prompts).
+    // Own bubble stacks over the name tag (same projection clamp as prompts).
     update: (camera, playerPos) => {
       if (bubble.style.display === 'none' || Date.now() > bubbleUntil) {
         if (bubble.style.display !== 'none' && Date.now() > bubbleUntil) {
@@ -513,15 +514,25 @@ export function setupChat(deps: ChatDeps): ChatHandle {
         }
         return;
       }
-      _v.set(playerPos.x, playerPos.y + 4.4, playerPos.z).project(camera);
+      // Stack: name tag above the head, bubble 6 px above the tag's real
+      // top edge (zoom-aware via tagAnchorWorld). The CSS transform centres
+      // the bubble over the anchor, so the anchor is the tag top minus 6.
+      tagAnchorWorld(playerPos, camera, _v);
+      _v.project(camera);
       if (_v.z > 1) {
         bubble.style.display = 'none';
         return;
       }
-      const rawX = (_v.x * 0.5 + 0.5) * window.innerWidth;
-      const rawY = (-_v.y * 0.5 + 0.5) * window.innerHeight;
-      bubble.style.left = `${Math.min(Math.max(rawX, 90), window.innerWidth - 90).toFixed(0)}px`;
-      bubble.style.top = `${Math.min(Math.max(rawY, 90), window.innerHeight - 40).toFixed(0)}px`;
+      const bx = (_v.x * 0.5 + 0.5) * window.innerWidth;
+      const by = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+      const bw = bubble.offsetWidth || 180;
+      const x = Math.min(
+        Math.max(bx, bw / 2 + 8),
+        window.innerWidth - bw / 2 - 8
+      );
+      const y = Math.min(Math.max(by - 6, 8), window.innerHeight - 8);
+      bubble.style.left = `${x.toFixed(0)}px`;
+      bubble.style.top = `${y.toFixed(0)}px`;
     },
     dispose: () => {
       if (retryTimer) window.clearTimeout(retryTimer);

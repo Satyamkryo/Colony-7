@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldRefs } from '../world/scene';
-import type { Building } from '../world/town';
+import { AIRLOCK_BEARINGS, ROAD_W, SPOKE_BEARINGS, type Building } from '../world/town';
 
 // Interaction prompts (permanent game code).
 // Nearest prompt in range wins: a c7-prompt bubble floats over the building
@@ -10,6 +10,13 @@ import type { Building } from '../world/town';
 export interface PromptHandle {
   update: (camera: THREE.Camera, playerPos: THREE.Vector3) => void;
   dispose: () => void;
+}
+
+/** Prompt bubble content: location line, task line, coloured difficulty. */
+export interface PromptLines {
+  loc: string;
+  task: string;
+  diff: 'Easy' | 'Medium' | 'Hard';
 }
 
 /** Pure trigger geometry for one prompt: footprint centre + ring. */
@@ -22,26 +29,77 @@ export interface PromptSpot {
 }
 
 /**
+ * Road test (pure): ring roads, spokes, south stub and airlock stubs.
+ * Bearings follow polar(): 0 = north (−z), 90 = east (+x).
+ */
+export function onRoad(x: number, z: number): boolean {
+  const r = Math.hypot(x, z);
+  // Ring bands (road paint ± half a player).
+  if (r >= 46 && r <= 54) return true;
+  if (r >= 82 && r <= 90) return true;
+  const bearing = ((Math.atan2(x, -z) * 180) / Math.PI + 360) % 360;
+  const halfSpoke = ROAD_W / 2 + 0.5;
+  for (const b of SPOKE_BEARINGS) {
+    let d = Math.abs(bearing - b) % 360;
+    if (d > 180) d = 360 - d;
+    const rad = (d * Math.PI) / 180;
+    if (Math.abs(r * Math.sin(rad)) > halfSpoke) continue;
+    const along = r * Math.cos(rad);
+    const maxR = b === 180 ? 92.5 : 83;
+    if (along >= 17.5 && along <= maxR) return true;
+  }
+  const halfStub = 3 + 0.5;
+  for (const b of AIRLOCK_BEARINGS) {
+    let d = Math.abs(bearing - b) % 360;
+    if (d > 180) d = 360 - d;
+    const rad = (d * Math.PI) / 180;
+    if (Math.abs(r * Math.sin(rad)) > halfStub) continue;
+    const along = r * Math.cos(rad);
+    if (along >= 88.5 && along <= 101.5) return true;
+  }
+  return false;
+}
+
+/**
  * Any-side pick, pure and unit-tested: distance to the footprint edge
  * (bounding circle), scatter spots on their own, nearest edge wins.
- * Returns the spot index, or -1 when nothing is in range.
+ * Triggers only within 2.5 m of an edge (or inside it), and never while
+ * the player stands on a road. Returns the spot index, or -1 when
+ * nothing is in range.
  */
 export function pickPromptIndex(spots: PromptSpot[], px: number, pz: number): number {
+  if (onRoad(px, pz)) return -1;
   let best = -1;
   let bestEdge = Infinity;
   for (let i = 0; i < spots.length; i++) {
     const s = spots[i];
     if (!s) continue;
+    const R = Math.min(s.radius, 2.5);
     let edge = Math.hypot(px - s.bx, pz - s.bz) - s.footR;
     for (const f of s.farSpots) {
       const fe = Math.hypot(px - f.x, pz - f.z) - f.r;
       if (fe < edge) edge = fe;
     }
-    if (edge >= s.radius || edge >= bestEdge) continue;
+    if (edge >= R || edge >= bestEdge) continue;
     bestEdge = edge;
     best = i;
   }
   return best;
+}
+
+const DIFF_BG: Record<PromptLines['diff'], string> = {
+  Easy: '#1FB5A8',
+  Medium: '#FFC93C',
+  Hard: '#FF7A59',
+};
+
+/** Coloured difficulty pill (ink text on all three for contrast). */
+function diffPill(diff: PromptLines['diff']): HTMLElement {
+  const s = document.createElement('span');
+  s.className = 'c7-diff';
+  s.textContent = diff;
+  s.style.background = DIFF_BG[diff];
+  return s;
 }
 
 const _v = new THREE.Vector3();
@@ -49,7 +107,7 @@ const _v = new THREE.Vector3();
 export function setupPrompts(
   refs: WorldRefs,
   onAction: (building: Building) => void,
-  getTaskLabel?: (building: Building) => string | null
+  getPrompt?: (building: Building) => PromptLines | null
 ): PromptHandle {
   const bubble = document.createElement('div');
   bubble.className = 'c7 c7-prompt';
@@ -59,8 +117,11 @@ export function setupPrompts(
   bubble.style.transform = 'translate(-50%, -100%)';
   bubble.style.pointerEvents = 'auto';
   bubble.style.cursor = 'pointer';
-  bubble.innerHTML = `<span class="c7-prompt__text"><span data-name></span><small>tap GO</small></span>`;
-  const nameEl = bubble.querySelector('[data-name]');
+  bubble.innerHTML =
+    `<span class="c7-prompt__text"><span data-loc></span>` +
+    `<span data-task style="display:block"></span><small>tap GO</small></span>`;
+  const locEl = bubble.querySelector('[data-loc]');
+  const taskEl = bubble.querySelector('[data-task]');
   document.body.appendChild(bubble);
 
   const goBtn = document.createElement('button');
@@ -120,7 +181,17 @@ export function setupPrompts(
     }
     const p = refs.prompts[current];
     if (!p) return;
-    if (nameEl) nameEl.textContent = getTaskLabel?.(p.building) ?? p.building.name;
+    const lines = getPrompt?.(p.building) ?? null;
+    if (locEl) locEl.textContent = lines?.loc ?? p.building.name;
+    if (taskEl) {
+      taskEl.innerHTML = '';
+      if (lines) {
+        taskEl.append(
+          document.createTextNode(lines.task + ' '),
+          diffPill(lines.diff)
+        );
+      }
+    }
     // Float over the player's side: footprint edge toward the player at
     // roofline height (big buildings can be off-screen at this zoom).
     // +2.5 m clears the player's name tag, which rides ~2–3 m up.
@@ -141,12 +212,16 @@ export function setupPrompts(
       bubble.style.display = 'none';
     } else {
       bubble.style.display = 'inline-flex';
-      // Phones run narrow viewports: clamp the bubble on-screen so the
-      // name never sits where the camera can't show it.
+      // Phones run narrow viewports: measure the bubble, then clamp it
+      // fully on-screen (12 px margins) so the GO hint never clips.
+      bubble.style.left = '0px';
+      bubble.style.top = '0px';
+      const bw = bubble.offsetWidth || 200;
+      const bh = bubble.offsetHeight || 60;
       const rawX = (_v.x * 0.5 + 0.5) * window.innerWidth;
       const rawY = (-_v.y * 0.5 + 0.5) * window.innerHeight - 12;
-      const x = Math.min(Math.max(rawX, 90), window.innerWidth - 90);
-      const y = Math.min(Math.max(rawY, 90), window.innerHeight - 40);
+      const x = Math.min(Math.max(rawX, bw / 2 + 12), window.innerWidth - bw / 2 - 12);
+      const y = Math.min(Math.max(rawY, bh + 12), window.innerHeight - 12);
       bubble.style.left = `${x.toFixed(0)}px`;
       bubble.style.top = `${y.toFixed(0)}px`;
     }

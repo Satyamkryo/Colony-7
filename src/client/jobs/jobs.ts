@@ -24,7 +24,7 @@ export const JOB_TITLE: Record<JobType, string> = {
   sortSupplies: 'Sort Supplies',
 };
 
-export const DIFF_LABEL: Record<TaskDifficulty, string> = {
+export const DIFF_LABEL: Record<TaskDifficulty, 'Easy' | 'Medium' | 'Hard'> = {
   easy: 'Easy',
   medium: 'Medium',
   hard: 'Hard',

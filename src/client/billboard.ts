@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAM_OFFSET } from './config';
+import { AVATAR_HEIGHT, CAM_OFFSET } from './config';
 
 // Permanent game code (kept for Sunday): avatar billboard card + name tag.
 // Clean cut-out (alphaTest), blob shadow, no border/glow. Live players get
@@ -128,6 +128,7 @@ export function makeAvatarCard(
   // tilted up-axis so the bottom edge stays just above the head.
   group.userData.tag = tag;
   group.userData.tagDist = tagDist;
+  group.userData.tagBaseY = 0.2;
 
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(2.1, 24),
@@ -164,4 +165,41 @@ export function updateTagScale(
   const s = Math.min(TAG_MAX_SCALE, Math.max(1, dist / TAG_REF_DIST));
   tag.scale.setScalar(s);
   tag.position.set(0, 0.2 + tagDist * s * TILT_COS, tagDist * s * TILT_SIN);
+}
+
+/**
+ * World-space height of the name tag's top edge for a viewer at `dist`
+ * (same scale law as updateTagScale). DOM bubbles anchor 6 px above this
+ * point, so the bubble never covers the tag at any zoom.
+ */
+export function tagTopWorldY(dist: number): number {
+  const s = Math.min(TAG_MAX_SCALE, Math.max(1, dist / TAG_REF_DIST));
+  return ((0.2 + (7 + 0.9) * s * TILT_COS + 1.0 * s) * AVATAR_HEIGHT) / 7;
+}
+
+const _anchorDir = new THREE.Vector3();
+/**
+ * World anchor for DOM bubbles: the tag's top edge pushed toward the
+ * viewer along the ground (the tag floats camera-side of the head).
+ * Remote avatars use the same helper with their own group position.
+ */
+export function tagAnchorWorld(
+  pos: THREE.Vector3,
+  camera: THREE.Camera,
+  out: THREE.Vector3
+): THREE.Vector3 {
+  const dist = camera.position.distanceTo(pos);
+  const s = Math.min(TAG_MAX_SCALE, Math.max(1, dist / TAG_REF_DIST));
+  const k = AVATAR_HEIGHT / 7;
+  _anchorDir.subVectors(pos, camera.position);
+  _anchorDir.y = 0;
+  if (_anchorDir.lengthSq() > 1e-6) _anchorDir.normalize();
+  else _anchorDir.set(0, 0, 1);
+  const zoff = (7 + 0.9) * s * TILT_SIN * k;
+  out.set(
+    pos.x + _anchorDir.x * zoff,
+    pos.y + tagTopWorldY(dist),
+    pos.z + _anchorDir.z * zoff
+  );
+  return out;
 }
