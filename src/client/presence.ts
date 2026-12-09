@@ -11,6 +11,8 @@ import {
   makeAvatarCard,
   prepareAvatarImage,
   updateTagScale,
+  headTopWorldY,
+  tagWorldH,
 } from './billboard';
 import { loadRecoloredColonist } from './colonist';
 import { AVATAR_HEIGHT } from './config';
@@ -26,6 +28,8 @@ export interface PresenceDeps {
 export interface PresenceHandle {
   /** Feed a realtime broadcast (wired from chat's channel handler). */
   ingest: (m: PresenceWireMessage) => void;
+  /** Float a chat/emoji bubble over a live remote player. Panel-only if unknown. */
+  showBubble: (userId: string, text: string, emojiOnly: boolean) => void;
   update: (camera: THREE.Camera, dt: number) => void;
   count: () => number;
   dispose: () => void;
@@ -35,6 +39,10 @@ const HEARTBEAT_MS = 3000;
 const STALE_HIDE_MS = 8000;
 const STALE_DROP_MS = 30000;
 const MAX_REMOTES = 25;
+const BUBBLE_MS = 4000;
+
+const _pv = new THREE.Vector3();
+const _pv2 = new THREE.Vector3();
 
 interface Remote {
   userId: string;
@@ -82,6 +90,7 @@ export function setupPresence(
 ): PresenceHandle {
   const remotes = new Map<string, Remote>();
   const pending = new Set<string>();
+  const bubbles = new Map<string, { el: HTMLDivElement; until: number }>();
   let stopped = false;
   let lastCount = -1;
 
@@ -166,6 +175,25 @@ export function setupPresence(
 
   return {
     ingest,
+    showBubble: (userId, text, emojiOnly) => {
+      // Only live, visible remotes get a floating bubble; everyone else
+      // is panel-only (same rule as the local player).
+      const r = remotes.get(userId);
+      if (!r || !r.group.visible) return;
+      let b = bubbles.get(userId);
+      if (!b) {
+        const el = document.createElement('div');
+        el.className = 'c7 c7-chat__bubble';
+        el.style.display = 'none';
+        document.body.appendChild(el);
+        b = { el, until: 0 };
+        bubbles.set(userId, b);
+      }
+      b.el.textContent = text;
+      b.el.classList.toggle('is-emoji', emojiOnly);
+      b.el.style.display = '';
+      b.until = Date.now() + BUBBLE_MS;
+    },
     update: (camera, dt) => {
       const now = Date.now();
       const k = Math.min(1, dt * 4);
@@ -184,6 +212,38 @@ export function setupPresence(
           updateTagScale(r.inner, camera);
         }
       }
+      // Remote bubbles ride the same head + tag anchor as the local one.
+      for (const [id, b] of bubbles) {
+        const r = remotes.get(id);
+        const p = r?.group.position;
+        if (!r || !p || !r.group.visible || now > b.until) {
+          if (b.el.style.display !== 'none') b.el.style.display = 'none';
+          continue;
+        }
+        const dist = camera.position.distanceTo(p);
+        const headY = p.y + headTopWorldY();
+        _pv.set(p.x, headY, p.z).project(camera);
+        if (_pv.z > 1) {
+          if (b.el.style.display !== 'none') b.el.style.display = 'none';
+          continue;
+        }
+        _pv2.set(p.x, headY + tagWorldH(dist), p.z).project(camera);
+        const hx = (_pv.x * 0.5 + 0.5) * window.innerWidth;
+        const hy = (-_pv.y * 0.5 + 0.5) * window.innerHeight;
+        const tagHpx = Math.max(
+          8,
+          Math.abs((-_pv2.y * 0.5 + 0.5) * window.innerHeight - hy)
+        );
+        b.el.style.display = '';
+        const bw = b.el.offsetWidth || 180;
+        const x = Math.min(
+          Math.max(hx, bw / 2 + 8),
+          window.innerWidth - bw / 2 - 8
+        );
+        const y = Math.min(Math.max(hy - tagHpx - 6, 8), window.innerHeight - 8);
+        b.el.style.left = `${x.toFixed(0)}px`;
+        b.el.style.top = `${y.toFixed(0)}px`;
+      }
     },
     count: () => remotes.size,
     dispose: () => {
@@ -192,6 +252,8 @@ export function setupPresence(
       for (const r of remotes.values()) scene.remove(r.group);
       remotes.clear();
       pending.clear();
+      for (const b of bubbles.values()) b.el.remove();
+      bubbles.clear();
     },
   };
 }

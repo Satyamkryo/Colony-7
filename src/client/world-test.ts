@@ -535,6 +535,7 @@ async function startWorld(
       isLoggedIn: () => loggedIn,
       isMod: chatModCache,
       onPresence: (m) => presence.ingest(m),
+      onRemoteBubble: (u, t, e) => presence.showBubble(u, t, e),
     });
     let last = performance.now();
     let lastPhase = '';

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { connectRealtime, disconnectRealtime } from '@devvit/web/client';
 import type { Controls } from '../player/controls';
-import { tagAnchorWorld } from '../billboard';
+import { headTopWorldY, tagWorldH } from '../billboard';
 import { loadSettings } from './settings';
 import { icon, xBtnHtml, type IconName } from './icons';
 import { PICKER_EMOJIS, QUICK_EMOTES, channelName, isEmojiOnly, stripUrls } from '../../shared/chat';
@@ -21,6 +21,8 @@ export interface ChatDeps {
   onBubble?: (text: string, emojiOnly: boolean) => void;
   /** Live-player positions arrive on the same channel (Step 2 presence). */
   onPresence?: (m: PresenceWireMessage) => void;
+  /** Remote players' floating bubbles (Step 2 avatars share the anchor). */
+  onRemoteBubble?: (username: string, text: string, emojiOnly: boolean) => void;
 }
 
 export interface ChatHandle {
@@ -37,6 +39,7 @@ type WireMsg =
 const MAX_PANEL = 30;
 const BUBBLE_MS = 4000;
 const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
 
 function iconBtn(name: IconName, label: string, size = 28): HTMLButtonElement {
   const b = document.createElement('button');
@@ -171,6 +174,7 @@ export function setupChat(deps: ChatDeps): ChatHandle {
       badge.style.display = '';
     }
     if (m.from === deps.getUsername()) showBubble(m.text, m.emojiOnly);
+    else deps.onRemoteBubble?.(m.from, m.text, m.emojiOnly);
   }
 
   function addVela(m: VelaWireMessage): void {
@@ -509,7 +513,9 @@ export function setupChat(deps: ChatDeps): ChatHandle {
   }
 
   return {
-    // Own bubble stacks over the name tag (same projection clamp as prompts).
+    // Own bubble stacks over the name tag: head top + tag height projected
+    // every frame, bubble bottom (pointer tip) 6 px above the tag top —
+    // above the head at every zoom, walking or standing.
     update: (camera, playerPos) => {
       if (bubble.style.display === 'none' || Date.now() > bubbleUntil) {
         if (bubble.style.display !== 'none' && Date.now() > bubbleUntil) {
@@ -517,23 +523,28 @@ export function setupChat(deps: ChatDeps): ChatHandle {
         }
         return;
       }
-      // Stack: name tag above the head, bubble 6 px above the tag's real
-      // top edge (zoom-aware via tagAnchorWorld). The CSS transform centres
-      // the bubble over the anchor, so the anchor is the tag top minus 6.
-      tagAnchorWorld(playerPos, camera, _v);
-      _v.project(camera);
+      const dist = camera.position.distanceTo(playerPos);
+      const headY = playerPos.y + headTopWorldY();
+      _v.set(playerPos.x, headY, playerPos.z).project(camera);
       if (_v.z > 1) {
         bubble.style.display = 'none';
         return;
       }
-      const bx = (_v.x * 0.5 + 0.5) * window.innerWidth;
-      const by = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+      // Tag height in screen px: project a second point one tag above
+      // the head and take the pixel gap — exact at every zoom level.
+      _v2.set(playerPos.x, headY + tagWorldH(dist), playerPos.z).project(camera);
+      const hx = (_v.x * 0.5 + 0.5) * window.innerWidth;
+      const hy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+      const tagHpx = Math.max(
+        8,
+        Math.abs((-_v2.y * 0.5 + 0.5) * window.innerHeight - hy)
+      );
       const bw = bubble.offsetWidth || 180;
       const x = Math.min(
-        Math.max(bx, bw / 2 + 8),
+        Math.max(hx, bw / 2 + 8),
         window.innerWidth - bw / 2 - 8
       );
-      const y = Math.min(Math.max(by - 6, 8), window.innerHeight - 8);
+      const y = Math.min(Math.max(hy - tagHpx - 6, 8), window.innerHeight - 8);
       bubble.style.left = `${x.toFixed(0)}px`;
       bubble.style.top = `${y.toFixed(0)}px`;
     },

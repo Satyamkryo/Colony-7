@@ -177,6 +177,21 @@ export function tagTopWorldY(dist: number): number {
   return ((0.2 + (7 + 0.9) * s * TILT_COS + 1.0 * s) * AVATAR_HEIGHT) / 7;
 }
 
+/** World height of the avatar's head top (card pivot + art height). */
+export function headTopWorldY(): number {
+  return ((0.2 + 7) * AVATAR_HEIGHT) / 7;
+}
+
+/** Tag scale law shared with updateTagScale (1–3.5× by camera distance). */
+export function tagScaleFor(dist: number): number {
+  return Math.min(TAG_MAX_SCALE, Math.max(1, dist / TAG_REF_DIST));
+}
+
+/** World-space full height of the name tag plane at this zoom. */
+export function tagWorldH(dist: number): number {
+  return 2 * tagScaleFor(dist) * (AVATAR_HEIGHT / 7);
+}
+
 const _anchorDir = new THREE.Vector3();
 /**
  * World anchor for DOM bubbles: the tag's top edge pushed toward the
