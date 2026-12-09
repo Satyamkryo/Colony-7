@@ -3,6 +3,7 @@ import { buildWorld, reportWorldStats, updateShadowRig } from './world/scene';
 import { windowGlowMats } from './world/loader';
 import { attachSky, setForcedPhase, PHASE_DAY, PHASE_NIGHT } from './world/sky';
 import { spawnMover, type Mover } from './world/movers';
+import { setupRocket, PARKED_MS } from './world/rocket';
 import { CONVOY_RUNS, convoyLoop, TOWN_RADIUS } from './world/town';
 import { CAM_FAR, CAM_FOV, CAM_NEAR, CONVOY_SPEED, DEV, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
@@ -393,31 +394,51 @@ async function startWorld(
     // starts so they read as traffic, not a conga line.
     //
     // The marks are drawn as a CatmullRom through the track points
-    // (scene.ts), so the loop is densified along the same curve: straight
-    // chords would cut up to ~1 m inside at bends.
-    const expandTrackLoop = (loop: [number, number][]): [number, number][] => {
-      const stub = loop[0] ?? ([0, 0] as [number, number]);
-      const out = loop.slice(1, 6);
+    // (scene.ts), so the excursion is densified along the same curve:
+    // straight chords would cut up to ~1 m inside at bends.
+    const expandTrackLoop = (built: {
+      loop: [number, number][];
+      trackAt: number;
+      trackLen: number;
+    }): [number, number][] => {
+      const { loop, trackAt, trackLen } = built;
+      const out = loop.slice(trackAt, trackAt + trackLen);
       const curve = new THREE.CatmullRomCurve3(
         out.map(([x, z]) => new THREE.Vector3(x, 0, z))
       );
       const dense = curve
         .getSpacedPoints(20)
         .map((p): [number, number] => [p.x, p.z]);
-      const back = dense.slice(0, -1).reverse();
-      return [stub, ...dense, ...back];
+      const end = loop[loop.length - 1] ?? ([0, 0] as [number, number]);
+      return [
+        ...loop.slice(0, trackAt),
+        ...dense,
+        ...dense.slice(0, -1).reverse(),
+        end,
+      ];
     };
     const movers: Mover[] = [];
     for (const [i, run] of CONVOY_RUNS.entries()) {
       const loop = expandTrackLoop(convoyLoop(run.track));
       const startIndex = Math.floor((loop.length * i) / CONVOY_RUNS.length);
       movers.push(
-        await spawnMover(scene, 'models/kaykit/spacetruck.glb', loop, CONVOY_SPEED, 2, {
+        await spawnMover(scene, run.model, loop, CONVOY_SPEED, 2, {
           tint: run.tint,
           startIndex,
           heightAt: marsHeight,
         })
       );
+    }
+    // Landing pad rocket (south track end): parks empty, lands on server
+    // rocket events, takes off again. ?rocket=1 exposes a test handle.
+    const rocketApi = await setupRocket(scene);
+    try {
+      const qp = new URLSearchParams(window.location.search);
+      if (DEV || qp.has('rocket')) {
+        (window as unknown as { __c7rocket?: unknown }).__c7rocket = rocketApi;
+      }
+    } catch {
+      // Diagnostics only; never break the boot.
     }
     const board = setupBoard(() => wallet.credits, {
       guest: () => !loggedIn,
@@ -531,6 +552,7 @@ async function startWorld(
     // Fault + storm alerts (M4): announce onsets only, never repeats.
     const lastFaults = { power: 'none', oxygen: 'none', life: 'none', network: 'none' };
     let lastStorm: string | null = null;
+    let seenRocketAt = -1;
     setupDamage(refs, (snap, faults) => {
       for (const sys of ['power', 'oxygen', 'life', 'network'] as const) {
         if (faults[sys] !== 'none' && lastFaults[sys] === 'none') {
@@ -543,6 +565,19 @@ async function startWorld(
         vela.say(velaStorm(sev));
       }
       lastStorm = sev;
+      // Rocket watch: a fresh server landing plays the descent; a recent
+      // one at boot is already parked (catch-up, no replay).
+      if (typeof snap.lastRocketAt === 'number') {
+        if (seenRocketAt < 0) {
+          seenRocketAt = snap.lastRocketAt;
+          const age = Date.now() - snap.lastRocketAt;
+          if (age >= 0 && age < PARKED_MS) rocketApi.setParked(PARKED_MS - age);
+        } else if (snap.lastRocketAt !== seenRocketAt) {
+          seenRocketAt = snap.lastRocketAt;
+          vela.say('Rocket on final. Clear the pad.');
+          rocketApi.notifyLanding();
+        }
+      }
     });
     const { openJob } = setupJobs({
       onCredits: (net, balance, balanceAt) => {
@@ -677,6 +712,7 @@ async function startWorld(
       refs.tickDamage(dt);
       refs.setBlobFallback(!refs.anyShadows());
       for (const m of movers) m.update(dt);
+      rocketApi.update(dt);
       if (playing && !topdown && !topView) updateFollowCamera(camera, p, dt);
       // Shadow rig rides the player (FIX §1–2); skipped in top view
       // (the 260 m ortho shot doesn't need player tracking). Runs even

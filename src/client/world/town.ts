@@ -6,7 +6,7 @@
 // Phase 2 fills BUILDINGS (§6) and FRONT_OFFSET; Phase 3 fills
 // greenery, lamps and benches (§7).
 
-import { faceCentre } from './layout';
+import { faceCentre, polar } from './layout';
 
 export type SystemId = 'power' | 'oxygen' | 'life' | 'network';
 
@@ -192,6 +192,14 @@ export const TRACK_WPS: [number, number][][] = [
   ],
 ];
 
+/**
+ * Landing pad (south, outside the dome): the convoy tracks bend toward it
+ * and rockets land here. Kept out of BUILDINGS (no prompt, no collider,
+ * no task pool) — pure scenery + the rocket event animation.
+ */
+export const LANDING_PAD_POS: [number, number] = [0, 212];
+export const LANDING_PAD_R = 10;
+
 // ── Lawn lots (§4): 12 lots = 6 sectors × 2 bands ─────────────────
 export interface LawnLot {
   rIn: number;
@@ -217,6 +225,59 @@ export const LAWN_LOTS: LawnLot[] = buildLawnLots();
 // ── Dome ring + airlocks (§5) ──────────────────────────────────────
 export const AIRLOCK_BEARINGS = [45, 135, 225, 315];
 export const AIRLOCK_R = 101;
+
+// ── Convoy shuttles (reviewer order: vans out and back on the tracks) ───
+// One run per airlock track: gate stub → airlock → tyre marks out → back.
+// Closed loop — the mover wraps to the stub and goes again. Tints stay
+// near-white so the KayKit livery (yellow stripe included) reads as one
+// fleet with four slightly different vans.
+export interface ConvoyRun {
+  /** Index into TRACK_WPS (== index into AIRLOCK_BEARINGS). */
+  track: number;
+  /** Vehicle model: two far-right vans + two far-left buggies. */
+  model: string;
+  /** Subtle body tint (hex), multiplied over the stock paint. */
+  tint: number;
+}
+
+export const CONVOY_RUNS: ConvoyRun[] = [
+  { track: 0, model: 'models/kaykit/spacetruck.glb', tint: 0xffffff },
+  { track: 1, model: 'models/kaykit/spacetruck.glb', tint: 0xf3ede2 },
+  { track: 2, model: 'models/space-kit/rover.glb', tint: 0xe8eef2 },
+  { track: 3, model: 'models/space-kit/rover.glb', tint: 0xf5e6d4 },
+];
+
+/** Full outer-ring circle first, then the airlock excursion (gate stub →
+ * airlock → tyre marks → back) and repeat. Every leg is road asphalt or
+ * tyre marks — never through buildings. The ring is dense enough (10°
+ * steps) to ride as-is; the track section is densified along its curve by
+ * the caller (see world-test). Returns the full loop plus where the raw
+ * track section sits in it. */
+export function convoyLoop(trackIndex: number): {
+  loop: [number, number][];
+  trackAt: number;
+  trackLen: number;
+} {
+  const bearing =
+    AIRLOCK_BEARINGS[trackIndex % AIRLOCK_BEARINGS.length] ?? 0;
+  // Ring circle at the outer-ring centreline, starting just past the
+  // airlock bearing so the excursion closes the lap.
+  const ringR = (OUTER_RING_IN + OUTER_RING_OUT) / 2;
+  const ring: [number, number][] = [];
+  for (let k = 0; k < 36; k++) ring.push(polar(ringR, bearing + k * 10));
+  // J re-hits the ring centreline: every leg leaving the ring is radial.
+  const J: [number, number] = polar(ringR, bearing);
+  const track = TRACK_WPS[trackIndex % TRACK_WPS.length] ?? [];
+  const t0 = track[0] ?? [0, 0];
+  const d0 = Math.hypot(t0[0] ?? 0, t0[1] ?? 0) || 1;
+  const stubR = (OUTER_RING_OUT + AIRLOCK_R) / 2;
+  const S: [number, number] = [
+    ((t0[0] ?? 0) / d0) * stubR,
+    ((t0[1] ?? 0) / d0) * stubR,
+  ];
+  const loop = [...ring, J, S, ...track, S];
+  return { loop, trackAt: ring.length + 2, trackLen: track.length };
+}
 
 /** Player clamp: walkable circle radius. */
 export const TOWN_RADIUS = 96;
@@ -436,9 +497,9 @@ export const BUILDINGS: Building[] = [
     id: 'hab-a',
     name: 'Hab Pod A',
     pos: [64.7, -18],
-    rotationY: -0.46, // ≈ 334° — dev-editor live value
+    rotationY: -1.24, // ≈ 289° — dev-editor live value
     models: [
-      M('models/kaykit/basemodule_A.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/basemodule_B.glb', [0, 0, 0], 0, 5),
       M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([64.7, -18], 6),
@@ -460,10 +521,10 @@ export const BUILDINGS: Building[] = [
     id: 'hab-d',
     name: 'Hab Pod D',
     pos: [65.7, 18],
-    rotationY: -1.08, // ≈ 298° — dev-editor live value
+    rotationY: -1.86, // ≈ 253° — dev-editor live value
     models: [
-      M('models/kaykit/basemodule_A.glb', [0, 0, 0], 0, 5),
-      M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], Math.PI / 2, 5),
+      M('models/kaykit/basemodule_B.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([65.7, 18], 6),
     collision: { kind: 'circle', r: 6 },
@@ -602,9 +663,9 @@ export const BUILDINGS: Building[] = [
     id: 'hab-c',
     name: 'Hab Pod C',
     pos: [-66.0, -16.5],
-    rotationY: facePod(-66.0, -16.5, 'models/kaykit/basemodule_C.glb'),
+    rotationY: facePod(-66.0, -16.5, 'models/kaykit/basemodule_B.glb'),
     models: [
-      M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/basemodule_B.glb', [0, 0, 0], 0, 5),
       M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([-66.0, -16.5], 6),
@@ -616,9 +677,9 @@ export const BUILDINGS: Building[] = [
     id: 'hab-e',
     name: 'Hab Pod E',
     pos: [-66.0, 16.4],
-    rotationY: facePod(-66.0, 16.4, 'models/kaykit/basemodule_C.glb'),
+    rotationY: facePod(-66.0, 16.4, 'models/kaykit/basemodule_B.glb'),
     models: [
-      M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/basemodule_B.glb', [0, 0, 0], 0, 5),
       M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([-66.0, 16.4], 6),
@@ -630,7 +691,7 @@ export const BUILDINGS: Building[] = [
     pos: [-67.9, -0.4],
     rotationY: 1.54, // ≈ 88° — dev-editor live value
     models: [
-      M('models/kaykit/basemodule_C.glb', [0, 0, 0], 0, 5),
+      M('models/kaykit/basemodule_B.glb', [0, 0, 0], 0, 5),
       M('models/kaykit/roofmodule_solarpanels.glb', [0, 4.5, 0], 0, 5),
     ],
     prompt: promptFor([-67.9, -0.4], 6),
@@ -804,3 +865,47 @@ export function scatterSpots(b: Building): { dx: number; dz: number; r: number }
   }
   return out;
 }
+
+// ── Lamp posts (§7 — EDITABLE placement data) ─────────────────────────
+// The night rig (scene.ts) builds one post + globe + glow sprite per entry
+// with an r0.3 collider each. Values below are the dev-editor placement
+// (36 posts). Move / add / delete freely in the dev editor (top view, Edit
+// mode) and paste its "Copy lamps" snippet back here.
+export const LAMPS: LampPost[] = [
+  { pos: [10, -17] },
+  { pos: [5.2, -54] },
+  { pos: [-5.2, -79.5] },
+  { pos: [5.2, -80] },
+  { pos: [19.52, -0.5] },
+  { pos: [35.61, -27.25] },
+  { pos: [49.5, -23] },
+  { pos: [66.99, -44.75] },
+  { pos: [71.88, -35.5] },
+  { pos: [9.81, 17.05] },
+  { pos: [71.99, 35.95] },
+  { pos: [66.68, 44.5] },
+  { pos: [5.2, 44.5] },
+  { pos: [-5.2, 80] },
+  { pos: [-9.61, 17.25] },
+  { pos: [-49.9, 22.6] },
+  { pos: [4.41, 89.75] },
+  { pos: [-71.88, 35.5] },
+  { pos: [-19.81, -0.25] },
+  { pos: [-44.7, -32] },
+  { pos: [-66.68, -44.5] },
+  { pos: [-10, -16.7] },
+  { pos: [-5.51, -44.57] },
+  { pos: [60.75, -67.35] },
+  { pos: [49.37, 22.35] },
+  { pos: [66.28, 61.26] },
+  { pos: [36.72, 27.1] },
+  { pos: [-5.65, 54.55] },
+  { pos: [5.12, 80.06] },
+  { pos: [-4.35, 89.72] },
+  { pos: [-36.32, 27.1] },
+  { pos: [-61.28, 66.5] },
+  { pos: [-66.81, 44.87] },
+  { pos: [-72.4, -34.81] },
+  { pos: [-41.63, -17.65] },
+  { pos: [-66.48, -61.1] },
+];

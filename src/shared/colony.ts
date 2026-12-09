@@ -120,6 +120,8 @@ export interface ColonySnapshot {
   /** Today's top repairers, newest first — the ranked Crew board. */
   crewTop: CrewRow[];
   latestEvent: string | null;
+  /** Server timestamp of the last landed rocket (null when none yet). */
+  lastRocketAt: number | null;
   now: number;
   solPhase: number;
   /** Server-assigned task per location (Part 2): type + difficulty. */

@@ -171,6 +171,11 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
     loadRobots(),
     loadForecast(),
   ]);
+  const lastRocketRaw = await redis.get('colony:last-rocket');
+  const lastRocketAt =
+    lastRocketRaw !== null && lastRocketRaw !== undefined && lastRocketRaw !== ''
+      ? parseInt(lastRocketRaw, 10)
+      : null;
   const workingBySystem = new Map<SystemId, number>();
   let working = 0;
   let broken = 0;
@@ -233,6 +238,10 @@ export async function loadSnapshot(): Promise<ColonySnapshot> {
         : null,
     crewTop,
     latestEvent,
+    lastRocketAt:
+      typeof lastRocketAt === 'number' && Number.isFinite(lastRocketAt)
+        ? lastRocketAt
+        : null,
     now,
     solPhase: solPhase(now),
     tasks,
@@ -373,6 +382,7 @@ export async function landRocket(now: number): Promise<string> {
     });
   }
   await redis.hSet('colony:crates', flat);
+  await redis.set('colony:last-rocket', String(now));
   const msg = `Rocket landed. ${CRATES_PER_ROCKET} crates at the Cargo Bay.`;
   await addEvent(msg, now);
   return msg;
