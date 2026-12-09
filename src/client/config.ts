@@ -68,7 +68,7 @@ export const SHADOW_RADIUS_MOON = 4; // PCF softens the faint moon shadows
  */
 export const MOON_DIR = { x: -25, y: 45, z: -18 };
 export const MOON_COLOR = 0x9db8e8;
-export const MOON_INTENSITY = 0.5;
+export const MOON_INTENSITY = 0.6;
 
 /** Night lamp posts: ring around the plaza (bearings dodge spokes/airlocks). */
 export const LAMP_COUNT = 8;
@@ -78,3 +78,13 @@ export const LAMP_GLOW = 0xffc93c; // sun-400: warm lamp amber (token)
 /** Window glass emissive at night (interior light). Multiplier on lamps 0–1.2. */
 export const WINDOW_GLOW = 0xffc93c;
 export const WINDOW_GLOW_K = 0.9;
+
+/** Ambient convoy vans: cruise speed on roads and tyre tracks (m/s). */
+export const CONVOY_SPEED = 6;
+
+/**
+ * Exterior rocks: keep-out margin past the ring foot (scene.ts FOOT_R_OUT =
+ * 104). A rock whose bounding edge reaches inside 104 + this is culled, so
+ * no rock touches the ring base.
+ */
+export const ROCK_FOOT_CLEAR = 1;
