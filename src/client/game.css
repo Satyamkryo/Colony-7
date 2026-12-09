@@ -513,9 +513,6 @@ body.c7-reduced-motion .c7-xbtn:active {
   margin: 0;
   flex: 1;
 }
-.c7-chat__head [data-close] {
-  color: var(--on-navy);
-}
 .c7-chat__conn {
   font-family: var(--font-sans);
   font-size: 12px;

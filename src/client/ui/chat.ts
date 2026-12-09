@@ -295,6 +295,21 @@ export function setupChat(deps: ChatDeps): ChatHandle {
     else closePanel();
   });
   sheet.querySelector('[data-close]')?.addEventListener('click', closePanel);
+  // Desktop Esc closes the open panel (typing in the input never reaches
+  // here — the input holds its own focus and Esc blurs first).
+  const onChatKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && open) closePanel();
+  };
+  window.addEventListener('keydown', onChatKey);
+  // Tapping outside the sheet (not the toggle, not the report menu)
+  // closes it too.
+  const onDocTap = (e: MouseEvent): void => {
+    if (!open) return;
+    const t = e.target as Node | null;
+    if (!t || sheet.contains(t) || btn.contains(t) || menu.contains(t)) return;
+    closePanel();
+  };
+  document.addEventListener('click', onDocTap);
 
   // Quick emotes: one tap sends immediately.
   for (const e of QUICK_EMOTES) {
@@ -552,6 +567,8 @@ export function setupChat(deps: ChatDeps): ChatHandle {
       if (retryTimer) window.clearTimeout(retryTimer);
       if (bubbleTimer) window.clearTimeout(bubbleTimer);
       window.removeEventListener('c7-chat-opt', refreshBtn);
+      window.removeEventListener('keydown', onChatKey);
+      document.removeEventListener('click', onDocTap);
       try {
         disconnectRealtime(channelName());
       } catch {
