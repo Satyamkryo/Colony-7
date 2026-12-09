@@ -7,6 +7,7 @@ import { ROVER_LOOP, TOWN_RADIUS } from './world/town';
 import { CAM_FAR, CAM_FOV, CAM_NEAR, DEV, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
+import { setupPresence } from './presence';
 import { suitByIndex, type Suit } from './colonist';
 import { adjustZoom, getZoom, snapFollowCamera, updateFollowCamera } from './player/camera';
 import { setupPrompts } from './player/prompts';
@@ -501,8 +502,17 @@ async function startWorld(
       if (!a) return null;
       return { loc: b.name, task: taskTitle(a.type, b.id), diff: DIFF_LABEL[a.difficulty] };
     });
-    // Live chat (Step 1): panel + own-avatar bubbles. Remote bubbles + live
-    // avatars arrive with Step 2 presence.
+    // Live presence (Step 2): heartbeat our position, render remote
+    // players. Guests never broadcast and see nobody.
+    const presence = setupPresence(scene, {
+      getUserId: () => (loggedIn ? playerName : null),
+      getPos: () => player.group.position,
+      getSnoov: () => playerSnoov,
+      isLoggedIn: () => loggedIn,
+      onCount: (n) => setRiskSection('presence', [`live players: ${n}`]),
+    });
+    // Live chat (Step 1): panel + own-avatar bubbles. Remote positions
+    // arrive on the same channel and feed presence (ignoring our echo).
     const chatModCache = (() => {
       let cached: boolean | null = null;
       return async (): Promise<boolean> => {
@@ -524,6 +534,7 @@ async function startWorld(
       getSnoov: () => playerSnoov,
       isLoggedIn: () => loggedIn,
       isMod: chatModCache,
+      onPresence: (m) => presence.ingest(m),
     });
     let last = performance.now();
     let lastPhase = '';
@@ -592,6 +603,7 @@ async function startWorld(
       if (playing && !topdown && !topView) updateShadowRig(refs, p);
       if (playing) prompts.update(camera, p);
       if (playing) chat.update(camera, p);
+      if (playing) presence.update(camera, dt);
       requestAnimationFrame(tick);
     };
     tick();

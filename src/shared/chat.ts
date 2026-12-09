@@ -29,6 +29,50 @@ export type VelaWireMessage = {
   t: number;
 };
 
+/**
+ * Live-player presence (Step 2). Broadcast on the colony channel and
+ * returned as `peers` from the heartbeat: the sender's own echo is
+ * dropped by comparing userId (never the display name).
+ */
+export type PresenceWireMessage = {
+  kind: 'presence';
+  userId: string;
+  username: string;
+  /** Snoovatar URL (may be null → colonist fallback). Display hint only. */
+  snoov: string | null;
+  x: number;
+  z: number;
+  t: number;
+};
+
+/** Freshness window for a presence fix: older entries are gone. */
+export const PRESENCE_LIVE_MS = 8000;
+
+/** Pure prune: keep live presence fixes only. Unit-tested. */
+export function prunePresence(
+  raw: Record<string, string>,
+  now: number
+): PresenceWireMessage[] {
+  const out: PresenceWireMessage[] = [];
+  for (const json of Object.values(raw)) {
+    try {
+      const p = JSON.parse(json) as PresenceWireMessage;
+      if (
+        p &&
+        p.kind === 'presence' &&
+        typeof p.userId === 'string' &&
+        typeof p.t === 'number' &&
+        now - p.t < PRESENCE_LIVE_MS
+      ) {
+        out.push(p);
+      }
+    } catch {
+      // Skip malformed entries.
+    }
+  }
+  return out;
+}
+
 export type ModWireMessage = {
   kind: 'mod';
   action: 'delete' | 'clear';

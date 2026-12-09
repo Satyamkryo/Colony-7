@@ -4,8 +4,26 @@ import assert from 'node:assert/strict';
 import {
   countGraphemes,
   isEmojiOnly,
+  prunePresence,
   stripUrls,
 } from './chat';
+
+void describe('prunePresence', () => {
+  const fix = (userId: string, t: number): string =>
+    JSON.stringify({ kind: 'presence', userId, username: userId, snoov: null, x: 1, z: 2, t });
+  void it('keeps live fixes, drops stale and junk', () => {
+    const now = 100000;
+    const raw = {
+      a: fix('a', now - 1000),
+      b: fix('b', now - 9000),
+      c: 'not json',
+      d: JSON.stringify({ kind: 'chat', id: 'x' }),
+    };
+    const out = prunePresence(raw, now);
+    assert.equal(out.length, 1);
+    assert.equal(out[0]?.userId, 'a');
+  });
+});
 
 void describe('countGraphemes', () => {
   void it('counts one emoji as 1, even ZWJ sequences', () => {

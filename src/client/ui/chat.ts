@@ -9,7 +9,7 @@ import { tagAnchorWorld } from '../billboard';
 import { loadSettings } from './settings';
 import { icon, xBtnHtml, type IconName } from './icons';
 import { PICKER_EMOJIS, QUICK_EMOTES, channelName, isEmojiOnly, stripUrls } from '../../shared/chat';
-import type { ChatWireMessage, VelaWireMessage } from '../../shared/chat';
+import type { ChatWireMessage, PresenceWireMessage, VelaWireMessage } from '../../shared/chat';
 import { CHAT_MAX_GRAPHEMES } from '../../shared/tuning';
 
 export interface ChatDeps {
@@ -19,6 +19,8 @@ export interface ChatDeps {
   isLoggedIn: () => boolean;
   isMod: () => Promise<boolean>;
   onBubble?: (text: string, emojiOnly: boolean) => void;
+  /** Live-player positions arrive on the same channel (Step 2 presence). */
+  onPresence?: (m: PresenceWireMessage) => void;
 }
 
 export interface ChatHandle {
@@ -218,6 +220,7 @@ export function setupChat(deps: ChatDeps): ChatHandle {
     if (!raw || typeof raw.kind !== 'string') return;
     if (raw.kind === 'chat') addMessage(raw as ChatWireMessage);
     else if (raw.kind === 'vela') addVela(raw as VelaWireMessage);
+    else if (raw.kind === 'presence') deps.onPresence?.(raw as PresenceWireMessage);
     else if (raw.kind === 'mod') {
       const m = raw as { action: 'delete' | 'clear'; id?: string };
       if (m.action === 'delete' || m.action === 'clear') applyMod(m.action, m.id);

@@ -5,6 +5,7 @@ import { api } from './routes/api';
 import { cron } from './routes/cron';
 import { forms } from './routes/forms';
 import { menu } from './routes/menu';
+import { presence } from './routes/presence';
 import { triggers } from './routes/triggers';
 
 const app = new Hono();
@@ -16,6 +17,7 @@ internal.route('/form', forms);
 internal.route('/triggers', triggers);
 
 app.route('/api', api);
+app.route('/api/presence', presence);
 app.route('/internal', internal);
 
 serve({
