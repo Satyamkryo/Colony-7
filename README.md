@@ -96,7 +96,7 @@ The in-game Licenses panel renders the same list from [`src/shared/credits.ts`](
 |---|---|---|
 | Space Base Bits: habitats, cargo, storage, rover (`public/models/kaykit/`) | Kay Lousberg (KayKit) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Space Kit · Space Station Kit · Modular Space Kit · Nature Kit (`public/models/space-kit/`, `space-station-kit/`, `nature-kit/`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Ultimate Space Kit: domes, rocks, solar panels (`public/models/quaternius/`) | Quaternius | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Ultimate Space Kit: domes, rocks, solar panels, character mechs (`public/models/quaternius/`) | Quaternius | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Planet Mars 3D model (`public/models/mars/mars.glb`, textures downscaled from NASA's `24881_Mars_1_6792.glb`) | NASA/JPL-Caltech | NASA media ([source](https://science.nasa.gov/resource/planet-mars-3d-model/)). Used with credit; no NASA endorsement implied. |
 
 Pack `License.txt` files are kept in `assets-source/` as proof.

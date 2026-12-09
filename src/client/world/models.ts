@@ -40,6 +40,10 @@ export const MODEL_SCALE: Record<string, number> = {
   'models/quaternius/Rock_1.glb': 1,
   'models/quaternius/Rock_2.glb': 1,
   'models/quaternius/Rover_1.glb': 0.5,
+  'models/quaternius/Mech_FinnTheFrog.glb': 0.4, // ~1.2 m frog mech
+  'models/quaternius/Mech_FernandoTheFlamingo.glb': 0.35, // ~1.2 m flamingo mech
+  'models/quaternius/Mech_RaeTheRedPanda.glb': 0.4, // ~1.2 m red-panda mech
+  'models/quaternius/Enemy_Small.glb': 0.5, // ~1.2 m spider bot
   'models/quaternius/SolarPanel_Structure.glb': 1.6,
   'models/quaternius/SolarPanel_Ground.glb': 2,
 

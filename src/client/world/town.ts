@@ -193,11 +193,11 @@ export const TRACK_WPS: [number, number][][] = [
 ];
 
 /**
- * Landing pad (south, outside the dome): the convoy tracks bend toward it
- * and rockets land here. Kept out of BUILDINGS (no prompt, no collider,
- * no task pool) — pure scenery + the rocket event animation.
+ * Landing pad (north, outside the dome): in the spawn camera's view so
+ * landings read as a sky event. Kept out of BUILDINGS (no prompt, no
+ * collider, no task pool) — pure scenery + the rocket event animation.
  */
-export const LANDING_PAD_POS: [number, number] = [0, 212];
+export const LANDING_PAD_POS: [number, number] = [0, -130];
 export const LANDING_PAD_R = 10;
 
 // ── Lawn lots (§4): 12 lots = 6 sectors × 2 bands ─────────────────
@@ -278,6 +278,65 @@ export function convoyLoop(trackIndex: number): {
   const loop = [...ring, J, S, ...track, S];
   return { loop, trackAt: ring.length + 2, trackLen: track.length };
 }
+
+// ── Robot foot patrols (reviewer order: lively dome, inner ring only) ──
+// Small Quaternius mechs wander the footpaths: plaza circle, inner-ring
+// outer-sidewalk circle, and two spoke sidewalks out and back. Outer ring
+// stays vehicle-only. Stock paint (no tints) so each mech reads as itself.
+export interface RobotRun {
+  model: string;
+  /** Stroll speed (m/s) — amblers, not traffic. */
+  speed: number;
+  /** Closed waypoint loop, all points on paving or sidewalk. */
+  loop: [number, number][];
+}
+
+function ringStroll(r: number, n: number, reverse = false): [number, number][] {
+  const pts: [number, number][] = [];
+  for (let k = 0; k < n; k++) pts.push(polar(r, (k * 360) / n));
+  return reverse ? pts.reverse() : pts;
+}
+
+/** Sidewalk stroll along one spoke (offset to the lamp line), out and back. */
+function spokeStroll(
+  bearing: number,
+  side: 1 | -1,
+  r0 = 22,
+  r1 = 44,
+  step = 4
+): [number, number][] {
+  const [ox, oz] = polar(1, bearing + 90);
+  const OFF = ROAD_W / 2 + 1.2;
+  const out: [number, number][] = [];
+  for (let r = r0; r <= r1; r += step) {
+    const [cx, cz] = polar(r, bearing);
+    out.push([cx + ox * OFF * side, cz + oz * OFF * side]);
+  }
+  return [...out, ...out.slice(0, -1).reverse()];
+}
+
+export const ROBOT_RUNS: RobotRun[] = [
+  {
+    model: 'models/quaternius/Mech_FinnTheFrog.glb',
+    speed: 1.6,
+    loop: ringStroll(12, 24),
+  },
+  {
+    model: 'models/quaternius/Mech_FernandoTheFlamingo.glb',
+    speed: 2.0,
+    loop: ringStroll(55.5, 36, true),
+  },
+  {
+    model: 'models/quaternius/Mech_RaeTheRedPanda.glb',
+    speed: 2.2,
+    loop: spokeStroll(0, 1),
+  },
+  {
+    model: 'models/quaternius/Enemy_Small.glb',
+    speed: 1.8,
+    loop: spokeStroll(180, -1),
+  },
+];
 
 /** Player clamp: walkable circle radius. */
 export const TOWN_RADIUS = 96;

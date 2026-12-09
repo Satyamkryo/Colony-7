@@ -4,7 +4,7 @@ import { windowGlowMats } from './world/loader';
 import { attachSky, setForcedPhase, PHASE_DAY, PHASE_NIGHT } from './world/sky';
 import { spawnMover, type Mover } from './world/movers';
 import { setupRocket, PARKED_MS } from './world/rocket';
-import { CONVOY_RUNS, convoyLoop, TOWN_RADIUS } from './world/town';
+import { CONVOY_RUNS, convoyLoop, ROBOT_RUNS, TOWN_RADIUS } from './world/town';
 import { CAM_FAR, CAM_FOV, CAM_NEAR, CONVOY_SPEED, DEV, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
@@ -424,6 +424,19 @@ async function startWorld(
       movers.push(
         await spawnMover(scene, run.model, loop, CONVOY_SPEED, 2, {
           tint: run.tint,
+          startIndex,
+          heightAt: marsHeight,
+        })
+      );
+    }
+    // Dome robots (permanent game code): 4 small Quaternius mechs patrol
+    // the inner-ring footpaths — plaza, ring sidewalk, two spoke sidewalks.
+    // Stock paint (no tints), staggered starts, stroll speeds. Outer ring
+    // stays vehicle-only.
+    for (const [i, run] of ROBOT_RUNS.entries()) {
+      const startIndex = Math.floor((run.loop.length * i) / ROBOT_RUNS.length);
+      movers.push(
+        await spawnMover(scene, run.model, run.loop, run.speed, 0.8, {
           startIndex,
           heightAt: marsHeight,
         })

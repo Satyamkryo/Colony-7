@@ -17,8 +17,11 @@
 import * as THREE from 'three';
 import {
   BUILDINGS,
+  DOME_R,
+  LAMPS,
   promptWorldPos,
   type Building,
+  type LampPost,
   type PlacedModel,
 } from './world/town';
 import { MODEL_SCALE } from './world/models';
@@ -29,6 +32,8 @@ export interface DevEditorApi {
   groundAt: (clientX: number, clientY: number) => [number, number] | null;
   /** Live re-seat: re-writes one building's instances in place (instant). */
   applyLive: (b: Building) => void;
+  /** Live re-seat: rebuilds lamp posts + globes + glow + colliders (instant). */
+  applyLamps: () => void;
 }
 
 export interface DevEditor {
@@ -63,6 +68,11 @@ export function setupDevEditor(
   let groups: PlacedModel[][] = [];
   let groupKinds: string[] = []; // 'field N' | '<short model name> ×k' parallel to groups
   let lastError: string | null = null;
+  /** Lamp selection (exclusive with buildings): index into LAMPS. */
+  let lampIndex: number | null = null;
+  /** Last ground tap in top view: "Add lamp" drops a post here. */
+  let lastTap: [number, number] | null = null;
+  const originalLamps = JSON.stringify(LAMPS);
 
   // ── Edit toggle + panel (same debug bar as Top/Day) ──
   const editBtn = document.createElement('button');
@@ -183,9 +193,18 @@ export function setupDevEditor(
   function showRings(): void {
     selRing.visible = false;
     promptRing.visible = false;
-    if (!selected || !editOn) return;
+    if (!editOn) return;
     if (!scene.children.includes(selRing)) scene.add(selRing);
     if (!scene.children.includes(promptRing)) scene.add(promptRing);
+    if (lampIndex !== null) {
+      const lamp = LAMPS[lampIndex];
+      if (!lamp) return;
+      selRing.visible = true;
+      selRing.scale.set(1.6, 1.6, 1);
+      selRing.position.set(lamp.pos[0], 0.12, lamp.pos[1]);
+      return;
+    }
+    if (!selected) return;
     selRing.visible = true;
     if (mode.kind === 'whole') {
       const r = selected.collision.r || 3;
@@ -249,8 +268,86 @@ export function setupDevEditor(
     return `piece ${mode.index + 1}/${selected.models.length} ${shortName(selected.models[mode.index]?.model ?? '')}`;
   }
 
+  function lampsSpecText(): string {
+    const lines = LAMPS.map(
+      (l) => `  { pos: [${R2(l.pos[0])}, ${R2(l.pos[1])}] },`
+    );
+    return (
+      `// LAMPS — dev-editor values (verify, paste into town.ts, run check)\n` +
+      `export const LAMPS: LampPost[] = [\n${lines.join('\n')}\n];`
+    );
+  }
+
+  function panelRow(btns: [string, () => void][]): void {
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;';
+    for (const [label, fn] of btns) {
+      const btn = document.createElement('button');
+      btn.textContent = label;
+      btn.style.cssText = 'padding:8px 10px;font-size:13px;flex:1;';
+      btn.addEventListener('click', () => void fn());
+      div.appendChild(btn);
+    }
+    panel.appendChild(div);
+  }
+
+  function refreshLampPanel(): void {
+    const idx = lampIndex;
+    const lamp = idx === null ? undefined : LAMPS[idx];
+    if (!lamp || idx === null) {
+      panel.style.display = 'none';
+      return;
+    }
+    panel.style.display = 'block';
+    panel.innerHTML = '';
+    if (lastError) {
+      const err = document.createElement('div');
+      err.style.color = '#ff6b6b';
+      err.textContent = `REBUILD FAILED: ${lastError}`;
+      panel.appendChild(err);
+    }
+    const title = document.createElement('div');
+    title.textContent =
+      `DEV lamp ${idx + 1}/${LAMPS.length} · pos [${R2(lamp.pos[0])}, ${R2(lamp.pos[1])}]`;
+    title.style.fontWeight = '700';
+    panel.appendChild(title);
+    const hint = document.createElement('div');
+    hint.style.opacity = '0.7';
+    hint.textContent =
+      'move = metres on the ground · tap another lamp or building to switch';
+    panel.appendChild(hint);
+    panelRow([
+      ['N −1', () => moveLamp(0, -1)],
+      ['S +1', () => moveLamp(0, 1)],
+      ['W −1', () => moveLamp(-1, 0)],
+      ['E +1', () => moveLamp(1, 0)],
+    ]);
+    panelRow([
+      ['N −.2', () => moveLamp(0, -0.2)],
+      ['S +.2', () => moveLamp(0, 0.2)],
+      ['W −.2', () => moveLamp(-0.2, 0)],
+      ['E +.2', () => moveLamp(0.2, 0)],
+    ]);
+    panelRow([
+      ['Add at tap', () => addLamp()],
+      ['Delete', () => deleteLamp()],
+      ['Reset', () => resetLamps()],
+    ]);
+    panelRow([['Copy lamps', () => copyLamps()]]);
+    out.textContent = lampsSpecText();
+    panel.appendChild(out);
+  }
+
   function refreshPanel(): void {
-    if (!selected || !editOn) {
+    if ((!selected && lampIndex === null) || !editOn) {
+      panel.style.display = 'none';
+      return;
+    }
+    if (lampIndex !== null) {
+      refreshLampPanel();
+      return;
+    }
+    if (!selected) {
       panel.style.display = 'none';
       return;
     }
@@ -278,18 +375,7 @@ export function setupDevEditor(
           ? 'the whole patch moves together · LOCAL metres'
           : 'LOCAL metres, rotated with the building';
     panel.appendChild(hint);
-    const row = (btns: [string, () => void][]): void => {
-      const div = document.createElement('div');
-      div.style.cssText = 'display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;';
-      for (const [label, fn] of btns) {
-        const btn = document.createElement('button');
-        btn.textContent = label;
-        btn.style.cssText = 'padding:8px 10px;font-size:13px;flex:1;';
-        btn.addEventListener('click', () => void fn());
-        div.appendChild(btn);
-      }
-      panel.appendChild(div);
-    };
+    const row = panelRow;
     row([
       ['◀', () => cycleMode(-1)],
       ['Whole', () => setMode({ kind: 'whole' })],
@@ -329,6 +415,73 @@ export function setupDevEditor(
       refreshPanel();
     }
   }
+
+  async function mutateLamps(fn: () => void): Promise<void> {
+    try {
+      fn();
+      lastError = null;
+      refreshPanel();
+      showRings();
+      api.applyLamps();
+    } catch (e) {
+      lastError = e instanceof Error ? e.message.slice(0, 160) : String(e);
+      refreshPanel();
+    }
+  }
+
+  const moveLamp = (dx: number, dz: number): Promise<void> =>
+    mutateLamps(() => {
+      const lamp = lampIndex === null ? undefined : LAMPS[lampIndex];
+      if (!lamp) return;
+      const nx = lamp.pos[0] + dx;
+      const nz = lamp.pos[1] + dz;
+      if (Math.hypot(nx, nz) > DOME_R - 3) return; // stay inside the dome
+      lamp.pos[0] = R2(nx);
+      lamp.pos[1] = R2(nz);
+    });
+
+  const addLamp = (): Promise<void> =>
+    mutateLamps(() => {
+      if (!lastTap) return;
+      let [x, z] = lastTap;
+      // Clamp the drop point just inside the dome wall.
+      const maxR = DOME_R - 3;
+      const d = Math.hypot(x, z);
+      if (d > maxR) {
+        x = (x / d) * maxR;
+        z = (z / d) * maxR;
+      }
+      LAMPS.push({ pos: [R2(x), R2(z)] });
+      lampIndex = LAMPS.length - 1;
+      selected = null;
+      mode = { kind: 'whole' };
+    });
+
+  const deleteLamp = (): Promise<void> =>
+    mutateLamps(() => {
+      if (lampIndex === null) return;
+      LAMPS.splice(lampIndex, 1);
+      lampIndex =
+        LAMPS.length > 0 ? Math.min(lampIndex, LAMPS.length - 1) : null;
+    });
+
+  const resetLamps = (): Promise<void> =>
+    mutateLamps(() => {
+      const fresh = JSON.parse(originalLamps) as LampPost[];
+      LAMPS.length = 0;
+      for (const l of fresh) LAMPS.push(l);
+      lampIndex = null;
+    });
+
+  const copyLamps = (): void => {
+    const text = lampsSpecText();
+    out.textContent = text;
+    if (navigator.clipboard) {
+      void navigator.clipboard.writeText(text).catch(() => {
+        out.textContent = text + '\n(clipboard blocked — copy manually)';
+      });
+    }
+  };
 
   const move = (dx: number, dz: number): Promise<void> =>
     mutate(() => {
@@ -444,6 +597,28 @@ export function setupDevEditor(
     if (!editOn || !api.isTopActive()) return;
     const g = api.groundAt(clientX, clientY);
     if (!g) return;
+    lastTap = g;
+    // Lamps first: nearest post within 4 m wins (they're thin at top height,
+    // so they get priority over the building piece underneath).
+    {
+      let li = -1;
+      let ld = 4;
+      LAMPS.forEach((lamp, i) => {
+        const d = Math.hypot(g[0] - lamp.pos[0], g[1] - lamp.pos[1]);
+        if (d < ld) {
+          ld = d;
+          li = i;
+        }
+      });
+      if (li >= 0) {
+        selected = null;
+        lampIndex = li;
+        refreshPanel();
+        showRings();
+        return;
+      }
+    }
+    lampIndex = null;
     // Tap = the piece under your finger: nearest piece across every
     // building within 5 m. Tapping the already-selected piece toggles back
     // out to the whole building; tapping empty ground picks the building.
@@ -500,7 +675,11 @@ export function setupDevEditor(
     editOn = !editOn;
     editBtn.style.opacity = editOn ? '1' : '0.55';
     editBtn.style.fontWeight = editOn ? '700' : '400';
-    if (!editOn) selected = null;
+    if (!editOn) {
+      selected = null;
+      lampIndex = null;
+      lastTap = null;
+    }
     mode = { kind: 'whole' };
     groups = [];
     refreshPanel();
@@ -553,6 +732,9 @@ export function setupDevEditor(
     // Re-run after every rebuild (the world clear drops the rings).
     resync(): void {
       if (selected) computeGroups(selected);
+      if (lampIndex !== null && lampIndex >= LAMPS.length) {
+        lampIndex = LAMPS.length > 0 ? LAMPS.length - 1 : null;
+      }
       showRings();
       refreshPanel();
     },

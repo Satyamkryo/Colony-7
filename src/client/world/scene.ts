@@ -62,7 +62,6 @@ const SECTION = 'WORLD TEST: town scene';
 
 // Design tokens: design-system/tokens.json `world` group (Part A).
 const C_SIDEWALK = 0xd8d2c4; // dome floor / sidewalks
-const C_PLAZA = 0xcfc6b4; // plaza paving
 const C_ASPHALT = 0x3e4248; // roads / centre pad / ring wall / airlocks
 const C_ROAD_PAINT = 0xc9c2b0; // dashes
 const C_LAWN = 0x5e8f3e; // lawn lots
@@ -529,7 +528,11 @@ export async function buildWorld(
   scene.add(lotsMesh);
 
   // Plaza paving + centre pad (§2).
-  const plazaPaving = flatMesh(new THREE.CircleGeometry(PLAZA_R, 64), C_PLAZA, Y_PLAZA, 0.85, 0, 'plaza');
+  // Plaza paving (reviewer order: command-centre base in the road white):
+  // warm-white base with the visible concrete treatment back (canvas map +
+  // brick slabs) so it reads as textured paving like the sidewalk, not flat
+  // paint. Same white family as the road paint, same shader kind as before.
+  const plazaPaving = flatMesh(new THREE.CircleGeometry(PLAZA_R, 64), C_ROAD_PAINT, Y_PLAZA, 0.85, 0, 'plaza');
   {
     const plazaMap = concreteTexture(987);
     plazaMap.repeat.set(12, 12);

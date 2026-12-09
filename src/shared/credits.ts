@@ -55,7 +55,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
         href: CC0,
       },
       {
-        asset: 'Ultimate Space Kit',
+        asset: 'Ultimate Space Kit (domes, rocks, solar panels, mech suits, Enemy Small)',
         author: 'Quaternius',
         licence: 'CC0',
         href: CC0,
