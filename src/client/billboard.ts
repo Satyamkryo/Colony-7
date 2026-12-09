@@ -138,6 +138,8 @@ export function makeAvatarCard(
       opacity: 0.35,
     })
   );
+  shadow.name = 'avatar-shadow';
+  shadow.userData.groundOK = true;
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.05;
   group.add(shadow);

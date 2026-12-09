@@ -3,8 +3,8 @@ import { buildWorld, reportWorldStats, updateShadowRig } from './world/scene';
 import { windowGlowMats } from './world/loader';
 import { attachSky, setForcedPhase, PHASE_DAY, PHASE_NIGHT } from './world/sky';
 import { spawnMover, type Mover } from './world/movers';
-import { ROVER_LOOP, TOWN_RADIUS } from './world/town';
-import { CAM_FAR, CAM_FOV, CAM_NEAR, DEV, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
+import { CONVOY_RUNS, convoyLoop, TOWN_RADIUS } from './world/town';
+import { CAM_FAR, CAM_FOV, CAM_NEAR, CONVOY_SPEED, DEV, FOG_FAR, FOG_NEAR, PLAYER_RADIUS, PLAYER_SPEED } from './config';
 import { setupControls } from './player/controls';
 import { spawnPlayer } from './player/avatar';
 import { setupPresence } from './presence';
@@ -15,6 +15,7 @@ import { setupChat } from './ui/chat';
 import { setupJobs, taskTitle, DIFF_LABEL } from './jobs/jobs';
 import { openDevTester } from './jobs/dev-tester';
 import { setupDamage } from './world/damage';
+import { marsHeight } from './world/terrain';
 import type { AudioApi } from './audio/audio';
 import { setupVela } from './vela/vela';
 import {
@@ -244,6 +245,40 @@ async function startWorld(
         initPromise,
       ]);
       refs = r;
+      // Flat-mesh hunt (DEV or ?flatscan=1): log every mesh whose world
+      // box is thin (< 0.2 m tall) and sits within 0.5 m of the ground,
+      // unless it is tagged groundOK (roads, plaza, lawns, terrain,
+      // dashes, blob shadows). Name + material + creator pin the culprit.
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (DEV || params.has('flatscan')) {
+          const fbox = new THREE.Box3();
+          scene.traverse((o) => {
+            if (!(o instanceof THREE.Mesh)) return;
+            if (o.userData.groundOK) return;
+            fbox.setFromObject(o);
+            const h = fbox.max.y - fbox.min.y;
+            const w = Math.max(fbox.max.x - fbox.min.x, fbox.max.z - fbox.min.z);
+            if (h < 0.2 && fbox.min.y < 0.5 && w > 0.05) {
+                const mat = o.material as THREE.Material & { color?: THREE.Color };
+                const col =
+                  mat?.color instanceof THREE.Color
+                    ? `#${mat.color.getHexString()}`
+                    : '?';
+                console.info(
+                  `c7:flatmesh name=${o.name || '(anon)'} geo=${o.geometry?.type} ` +
+                    `mat=${mat?.type} color=${col} ` +
+                    `y=[${fbox.min.y.toFixed(2)},${fbox.max.y.toFixed(2)}] ` +
+                    `x=[${fbox.min.x.toFixed(1)},${fbox.max.x.toFixed(1)}] ` +
+                    `z=[${fbox.min.z.toFixed(1)},${fbox.max.z.toFixed(1)}] ` +
+                    `creator=${String(o.userData.creator ?? 'unknown')}`
+                );
+              }
+          });
+        }
+      } catch {
+        // Scan is diagnostics only; never break the boot.
+      }
       // World geometry is on stage: greenhouse stage reached.
       deps.onStage('build');
     }
@@ -353,10 +388,36 @@ async function startWorld(
       },
       { passive: true }
     );
-    // Phase 1: ground only — ROVER_LOOP is empty until routes exist.
-    let rover: Mover | null = null;
-    if (ROVER_LOOP.length > 0) {
-      rover = await spawnMover(scene, 'models/space-kit/rover.glb', ROVER_LOOP, 6);
+    // Convoy shuttles (permanent game code): 4 KayKit vans run the tyre
+    // tracks out and back — gate stub → airlock → Mars → base — staggered
+    // starts so they read as traffic, not a conga line.
+    //
+    // The marks are drawn as a CatmullRom through the track points
+    // (scene.ts), so the loop is densified along the same curve: straight
+    // chords would cut up to ~1 m inside at bends.
+    const expandTrackLoop = (loop: [number, number][]): [number, number][] => {
+      const stub = loop[0] ?? ([0, 0] as [number, number]);
+      const out = loop.slice(1, 6);
+      const curve = new THREE.CatmullRomCurve3(
+        out.map(([x, z]) => new THREE.Vector3(x, 0, z))
+      );
+      const dense = curve
+        .getSpacedPoints(20)
+        .map((p): [number, number] => [p.x, p.z]);
+      const back = dense.slice(0, -1).reverse();
+      return [stub, ...dense, ...back];
+    };
+    const movers: Mover[] = [];
+    for (const [i, run] of CONVOY_RUNS.entries()) {
+      const loop = expandTrackLoop(convoyLoop(run.track));
+      const startIndex = Math.floor((loop.length * i) / CONVOY_RUNS.length);
+      movers.push(
+        await spawnMover(scene, 'models/kaykit/spacetruck.glb', loop, CONVOY_SPEED, 2, {
+          tint: run.tint,
+          startIndex,
+          heightAt: marsHeight,
+        })
+      );
     }
     const board = setupBoard(() => wallet.credits, {
       guest: () => !loggedIn,
@@ -596,7 +657,7 @@ async function startWorld(
       );
       refs.tickDamage(dt);
       refs.setBlobFallback(!refs.anyShadows());
-      rover?.update(dt);
+      for (const m of movers) m.update(dt);
       if (playing && !topdown && !topView) updateFollowCamera(camera, p, dt);
       // Shadow rig rides the player (FIX §1–2); skipped in top view
       // (the 260 m ortho shot doesn't need player tracking). Runs even
