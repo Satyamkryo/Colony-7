@@ -54,7 +54,16 @@ function glowTexture(): THREE.CanvasTexture {
 
 export async function setupRocket(scene: THREE.Scene): Promise<RocketApi> {
   const [px, pz] = LANDING_PAD_POS;
-  const padY = marsHeight(px, pz) - 0.15;
+  // Seat the disc on averaged ground (Mars noise rolls ±1 m out here)
+  // sunk slightly so no edge floats.
+  const padY =
+    (marsHeight(px, pz) +
+      marsHeight(px - LANDING_PAD_R, pz) +
+      marsHeight(px + LANDING_PAD_R, pz) +
+      marsHeight(px, pz - LANDING_PAD_R) +
+      marsHeight(px, pz + LANDING_PAD_R)) /
+      5 -
+    0.35;
 
   // Pad: dark disc sunk into the dirt + a cream landing ring.
   const padMat = new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: 0.9 });
