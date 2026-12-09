@@ -8,7 +8,7 @@ import { AIRLOCK_BEARINGS, ROAD_W, SPOKE_BEARINGS, type Building } from '../worl
 // Tapping either fires onAction with the building (jobs engine, Monday M2).
 
 export interface PromptHandle {
-  update: (camera: THREE.Camera, playerPos: THREE.Vector3) => void;
+  update: (camera: THREE.Camera, playerPos: THREE.Vector3, dt?: number) => void;
   dispose: () => void;
 }
 
@@ -135,6 +135,16 @@ export function setupPrompts(
   document.body.appendChild(goBtn);
 
   let current = -1;
+  // Render cache: the bubble's DOM (and measured size) only changes when
+  // the target building or its assignment does — never per frame, so the
+  // shape can never rewraps while the player walks closer. Position alone
+  // follows, smoothed toward the projection.
+  let renderedKey = '';
+  let bw = 200;
+  let bh = 60;
+  let sx = 0;
+  let sy = 0;
+  let placed = false;
   // One GO per showing: firing disarms until the bubble hides (walk
   // away) or a different prompt takes over. Button, bubble and keyboard
   // all share this gate, so spam-clicking can't stack modals.
@@ -159,7 +169,11 @@ export function setupPrompts(
   };
   window.addEventListener('keydown', onKey);
 
-  const update = (camera: THREE.Camera, playerPos: THREE.Vector3): void => {
+  const update = (
+    camera: THREE.Camera,
+    playerPos: THREE.Vector3,
+    dt = 1 / 60
+  ): void => {
     // Any-side rule: distance to the footprint edge (bounding circle from
     // collision + adjacent annexes/lawn), not to the door point. Scatter
     // spots (far park trees) trigger on their own. Nearest edge wins, so
@@ -175,22 +189,36 @@ export function setupPrompts(
     if (current < 0) {
       bubble.style.display = 'none';
       goBtn.style.display = 'none';
-      // Card hidden (walked away): re-arm GO for the next approach.
+      // Card hidden (walked away): re-arm GO for the next approach and
+      // drop the render cache so the next prompt measures fresh.
       firedFor = -2;
+      renderedKey = '';
+      placed = false;
       return;
     }
     const p = refs.prompts[current];
     if (!p) return;
     const lines = getPrompt?.(p.building) ?? null;
-    if (locEl) locEl.textContent = lines?.loc ?? p.building.name;
-    if (taskEl) {
-      taskEl.innerHTML = '';
-      if (lines) {
-        taskEl.append(
-          document.createTextNode(lines.task + ' '),
-          diffPill(lines.diff)
-        );
+    const loc = lines?.loc ?? p.building.name;
+    const key = `${p.building.id}|${loc}|${lines?.task ?? ''}|${lines?.diff ?? ''}`;
+    if (key !== renderedKey) {
+      renderedKey = key;
+      if (locEl) locEl.textContent = loc;
+      if (taskEl) {
+        taskEl.innerHTML = '';
+        if (lines) {
+          taskEl.append(
+            document.createTextNode(lines.task + ' '),
+            diffPill(lines.diff)
+          );
+        }
       }
+      // Measure once, right after the render while shown: per-frame
+      // measuring is what let the shape breathe while walking.
+      bubble.style.display = 'inline-flex';
+      bw = bubble.offsetWidth || 200;
+      bh = bubble.offsetHeight || 60;
+      placed = false;
     }
     // Float over the player's side: footprint edge toward the player at
     // roofline height (big buildings can be off-screen at this zoom).
@@ -212,18 +240,23 @@ export function setupPrompts(
       bubble.style.display = 'none';
     } else {
       bubble.style.display = 'inline-flex';
-      // Phones run narrow viewports: measure the bubble, then clamp it
-      // fully on-screen (12 px margins) so the GO hint never clips.
-      bubble.style.left = '0px';
-      bubble.style.top = '0px';
-      const bw = bubble.offsetWidth || 200;
-      const bh = bubble.offsetHeight || 60;
+      // Clamp the cached box fully on-screen (12 px margins): only the
+      // position moves per frame, never the shape.
       const rawX = (_v.x * 0.5 + 0.5) * window.innerWidth;
       const rawY = (-_v.y * 0.5 + 0.5) * window.innerHeight - 12;
       const x = Math.min(Math.max(rawX, bw / 2 + 12), window.innerWidth - bw / 2 - 12);
       const y = Math.min(Math.max(rawY, bh + 12), window.innerHeight - 12);
-      bubble.style.left = `${x.toFixed(0)}px`;
-      bubble.style.top = `${y.toFixed(0)}px`;
+      if (!placed) {
+        sx = x;
+        sy = y;
+        placed = true;
+      } else {
+        const f = Math.min(1, dt * 12);
+        sx += (x - sx) * f;
+        sy += (y - sy) * f;
+      }
+      bubble.style.left = `${sx.toFixed(0)}px`;
+      bubble.style.top = `${sy.toFixed(0)}px`;
     }
     goBtn.style.display = 'inline-flex';
   };
