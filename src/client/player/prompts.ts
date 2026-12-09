@@ -270,14 +270,18 @@ export function setupPrompts(
     } else if (docked) {
       // Phone card: no projection, no per-frame measuring — the class
       // pins it above the GO/joystick row with the same content.
+      // Fixed width inline (beats every stylesheet): long names wrap
+      // instead of escaping the card.
       bubble.classList.add('is-docked');
       bubble.style.transform = '';
       bubble.style.left = '';
       bubble.style.top = '';
+      bubble.style.width = 'min(92vw, 340px)';
       bubble.style.display = 'inline-flex';
       placed = false;
     } else {
       bubble.classList.remove('is-docked');
+      bubble.style.width = '';
       bubble.style.transform = 'translate(-50%, -100%)';
       bubble.style.display = 'inline-flex';
       // Clamp the cached box fully on-screen: below the HUD

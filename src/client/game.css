@@ -410,7 +410,8 @@ body.c7-reduced-motion .c7-xbtn:active {
    are longer than bare building names — cap the width and let the name
    wrap to a second line instead of running off-screen. */
 .c7-prompt {
-  max-width: min(72vw, 320px);
+  width: min(92vw, 340px);
+  max-width: min(92vw, 340px);
 }
 /* Phone dock: bottom-centre card above the GO/joystick row (same content
    and pill style). Tail points down toward GO. */
@@ -420,12 +421,60 @@ body.c7-reduced-motion .c7-xbtn:active {
   top: auto;
   bottom: max(200px, calc(env(safe-area-inset-bottom, 0px) + 190px));
   transform: translateX(-50%);
-  width: fit-content;
-  max-width: min(92vw, 360px);
+  width: min(92vw, 340px);
   z-index: 10;
 }
 .c7-prompt__text {
   text-align: center;
+}
+
+/* Prompt bubble card (matches the mock: centred stack — title, task +
+ * pill row, action pill — tail down). Width hugs the text and wraps
+ * under the cap instead of clipping. */
+.c7 .c7-prompt {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: min(92vw, 340px);
+  padding: 22px 24px 14px;
+  border-radius: 24px;
+}
+.c7 .c7-prompt__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.c7-prompt__loc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 24px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.c7-prompt__task {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 0;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.c7-go-chip {
+  margin-top: 10px;
+  padding: 6px 20px;
+  font-size: 15px;
+  line-height: 20px;
 }
 
 /* Compact per-system chips sharing the top HUD row (icon + %, no labels). */
@@ -654,7 +703,8 @@ body.c7-reduced-motion .c7-xbtn:active {
   min-height: 48px;
   font-size: 15px;
 }
-/* Own-avatar bubble (remote bubbles arrive with presence). */
+/* Own-avatar bubble (remote bubbles arrive with presence). Same card
+ * language as the prompt bubble: cream, ink ring, tail down to the avatar. */
 .c7-chat__bubble {
   position: fixed;
   z-index: 10;
@@ -663,16 +713,27 @@ body.c7-reduced-motion .c7-xbtn:active {
   padding: var(--space-1) var(--space-3);
   background: var(--cream-50);
   border: 3px solid var(--ink-900);
-  border-radius: var(--radius-pill);
+  border-radius: 22px;
   box-shadow: var(--shadow-panel);
   font-size: 15px;
   line-height: 20px;
   font-weight: 700;
   text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   pointer-events: none;
+}
+.c7-chat__bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  width: 18px;
+  height: 18px;
+  background: var(--cream-50);
+  border-right: 3px solid var(--ink-900);
+  border-bottom: 3px solid var(--ink-900);
+  transform: translateX(-50%) rotate(45deg);
+  border-bottom-right-radius: 4px;
 }
 .c7-chat__bubble.is-emoji {
   font-size: 40px;
