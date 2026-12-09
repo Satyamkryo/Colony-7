@@ -178,8 +178,10 @@ onStart(() => {
       return;
     }
     const today = utcDay();
-    // ?dive=full|short forces a mode (testing); otherwise full once per day.
-    const forced = new URLSearchParams(window.location.search).get('dive');
+    // ?dive=full|short forces a mode (DEV testing only); otherwise full once per day.
+    const forced = DEV
+      ? new URLSearchParams(window.location.search).get('dive')
+      : null;
     const mode =
       forced === 'full' || forced === 'short'
         ? forced

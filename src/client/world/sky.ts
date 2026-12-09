@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { phaseName, solPhase, type SolPhaseName } from '../../shared/time';
 import type { WorldRefs } from './scene';
-import { MOON_COLOR, MOON_INTENSITY } from '../config';
+import { DEV, MOON_COLOR, MOON_INTENSITY } from '../config';
 
 // Colony 7 day/night (permanent game code).
 // One shared clock drives sky color, sun (angle, color, intensity),
@@ -202,8 +202,9 @@ function lerpKey(phase: number): Key {
 }
 
 // Debug override (§8.4): ?phase=day|sunset|night forces the sky phase.
-// Fixed points sit mid-range: day 0.25 (the day key), sunset 0.55, night 0.8.
+// DEV-gated: shipped players always see the shared colony clock.
 function debugPhase(): number | null {
+  if (!DEV) return null;
   const p = new URLSearchParams(window.location.search).get('phase');
   if (p === 'day') return 0.25;
   if (p === 'sunset') return 0.55;
