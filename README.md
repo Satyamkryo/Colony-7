@@ -6,27 +6,34 @@
 
 **Colony 7** is a daily community game for Reddit, built on the Reddit Developer Platform (Devvit Web) with three.js. Your subreddit shares one small colony under a glass dome on Mars. Solar storms and everyday wear keep breaking its systems, and the colony only stays alive if its colonists show up and fix things together.
 
-> Status: in development for Reddit's *Game of the Day* hackathon (Dec 2026). Sections marked *(planned)* are not built yet.
+> Status: built for Reddit's *Game of the Day* hackathon (Dec 2026).
 
 ---
 
 ## How to play
 
-1. **Open the Colony 7 post** in the subreddit and tap to enter the colony. You appear as your own Reddit avatar (or a colonist in a coloured jumpsuit if you don't have one).
+1. **Open the Colony 7 post** in the subreddit and tap to enter the colony. You appear as your own Reddit avatar (or a colonist in a coloured jumpsuit if you don't have one). Logged out? You play as a guest (`Guest-NNN`): everything works, but rewards are not saved.
 2. **Walk around town** with the joystick (phone) or WASD / arrow keys (desktop).
-3. **Walk up to anything that's broken.** A prompt pops up ("Power Station is failing · tap to repair"). Tap it to start the job.
-4. **Do the job**: a 10–20 second mini-game. Harder faults pay more.
-5. **Earn credits**, keep your daily streak going, and climb **Crew of the Day** on the command tower.
+3. **Walk up to a building.** A prompt pops up (location, task, difficulty, tap GO). Walk away, or tap ✕ any time, to leave with no penalty.
+4. **Do the job**: a 10–25 second mini-game. Harder faults pay more.
+5. **Earn credits**, keep your daily streak going, and climb **Crew of the Day** on the Town Board.
 6. **Come back tomorrow.** The colony wears down over time, and solar storms can hit at any moment. Check the forecast on the town board.
 
 ### The jobs
-| Job | System | What you do |
+| Job | Where | What you do |
 |---|---|---|
-| Reroute | ⚡ Power grid | Rotate tiles to reconnect the power |
-| Filter swap | 💨 Oxygen | Swap the clogged filter, then pump to the right pressure |
-| Balance | ❤️ Life support | Keep heat and water in the green zone |
-| Robot reboot | 🤖 Robots | Fix sparking panels and enter the reboot code |
-| Supply delivery | 📦 Cargo | Carry crates from the cargo bay to where they're needed |
+| Reroute | Power station | Rotate tiles to reconnect the power |
+| Filter swap | Oxygen plant | Swap the clogged filter, then pump to the right pressure |
+| Balance | Life support | Keep heat and water in the green zone |
+| Robot reboot | Repair shop | Fix sparking panels and enter the reboot code |
+| Supply delivery | Cargo bay, storage | Pick the crate the colony needs and haul it over |
+| Dust sweep | Anywhere dusty | Wipe the dust off the panels |
+| Seal the cracks | Power, oxygen, life support | Tap the spreading cracks before they grow |
+| Reconnect the wires | Power, habs, med bay | Drag each wire to its matching socket |
+| Tend the crops | Greenhouse, fields, parks | Water the thirsty pots, harvest the ripe ones |
+| Sort supplies | Cargo bay, storage, café | Drag each item into its bin |
+
+Broken buildings force their own repair job; anywhere else the town offers work from the location's pool.
 
 ### What makes it a daily game
 - **Shared colony:** every subreddit has one colony; everyone's repairs count toward the same systems.
@@ -82,6 +89,7 @@ The in-game Licenses panel renders the same list from [`src/shared/credits.ts`](
 |---|---|---|
 | Colony 7 logo, icons, default colonist, UI design | Colony 7 (original work) | Original work |
 | COLONY 7 text wordmark (Pingsan letterforms, outlined) | Colony 7 (original work) | Original work |
+| Vela portrait: original art made for Colony 7 (`public/characters/`) | Satyam | Original work |
 
 ### 3D models
 | Asset | Author | Licence |
@@ -89,7 +97,7 @@ The in-game Licenses panel renders the same list from [`src/shared/credits.ts`](
 | Space Base Bits: habitats, cargo, storage, rover (`public/models/kaykit/`) | Kay Lousberg (KayKit) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Space Kit · Space Station Kit · Modular Space Kit · Nature Kit (`public/models/space-kit/`, `space-station-kit/`, `nature-kit/`) | Kenney ([kenney.nl](https://kenney.nl)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Ultimate Space Kit: domes, rocks, solar panels (`public/models/quaternius/`) | Quaternius | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Mars globe (`public/models/mars/mars.glb`, from `24881_Mars_1_6792.glb`) | Source unverified | Licence unverified. Replace or confirm before reusing outside this project |
+| Planet Mars 3D model (`public/models/mars/mars.glb`, textures downscaled from NASA's `24881_Mars_1_6792.glb`) | NASA/JPL-Caltech | NASA media ([source](https://science.nasa.gov/resource/planet-mars-3d-model/)). Used with credit; no NASA endorsement implied. |
 
 Pack `License.txt` files are kept in `assets-source/` as proof.
 
@@ -98,10 +106,10 @@ Pack `License.txt` files are kept in `assets-source/` as proof.
 |---|---|---|
 | “Arid ground textures” red_earth_03 (`public/textures/mars/`, downscaled from the 2048px sources in `assets-source/textures/`) | pansapiens ([OpenGameArt](https://opengameart.org/node/33415)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
-### Audio
+### Music
 | Asset | Author | Licence |
 |---|---|---|
-| Ambient loop (`public/audio/ambient.mp3`, byte-identical to `outer_space.mp3`) | Source unverified | Licence unverified. Replace or confirm before reusing outside this project |
+| Exploration Theme (`public/audio/ambient.mp3`, re-encoded with short fades from `assets-source/music/exploration_theme/`) | Cleyton Kauffman ([SoundCloud](https://soundcloud.com/cleytonkauffman)) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 ### Fonts
 | Asset | Author | Licence |
@@ -119,3 +127,12 @@ Pack `License.txt` files are kept in `assets-source/` as proof.
 | Asset | Author | Licence |
 |---|---|---|
 | Snoovatars: player avatars, loaded at runtime | Belong to their Reddit users | Shown with the player's avatar; not redistributed |
+
+## Coming next
+- Building cracks (visible damage on failing buildings)
+- Night storms
+- Landing pad + drill outside the dome
+- Vehicles
+- Zoom-out map
+- More mini-games
+- Sessions (multi-visit stories)
