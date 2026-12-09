@@ -564,10 +564,18 @@ async function startWorld(
       return { loc: b.name, task: taskTitle(a.type, b.id), diff: DIFF_LABEL[a.difficulty] };
     });
     // Live presence (Step 2): heartbeat our position, render remote
-    // players. Guests never broadcast and see nobody.
+    // players. Guests never broadcast and see nobody. Velocity + facing
+    // ride every fix so remotes interpolate instead of teleporting.
+    let pvx = 0;
+    let pvz = 0;
+    let pface: 1 | -1 = 1;
+    let lastPX = player.group.position.x;
+    let lastPZ = player.group.position.z;
     const presence = setupPresence(scene, {
       getUserId: () => (loggedIn ? playerName : null),
       getPos: () => player.group.position,
+      getVel: () => ({ x: pvx, z: pvz }),
+      getFacing: () => pface,
       getSnoov: () => playerSnoov,
       isLoggedIn: () => loggedIn,
       onCount: (n) => setRiskSection('presence', [`live players: ${n}`]),
@@ -655,6 +663,17 @@ async function startWorld(
         camera,
         Math.min(1, Math.max(0, (refs.sun.intensity + refs.moon.intensity * 2) / 2.7))
       );
+      // Presence velocity: smoothed displacement per second, same facing
+      // rule as the local card mirror, so remotes lean and flip with us.
+      if (dt > 0) {
+        const f = Math.min(1, dt * 8);
+        pvx += ((p.x - lastPX) / dt - pvx) * f;
+        pvz += ((p.z - lastPZ) / dt - pvz) * f;
+        lastPX = p.x;
+        lastPZ = p.z;
+      }
+      if (playing && move.x > 0.05) pface = 1;
+      else if (playing && move.x < -0.05) pface = -1;
       refs.tickDamage(dt);
       refs.setBlobFallback(!refs.anyShadows());
       for (const m of movers) m.update(dt);

@@ -42,6 +42,11 @@ export type PresenceWireMessage = {
   snoov: string | null;
   x: number;
   z: number;
+  /** Velocity m/s at send time (0,0 on the stop packet). */
+  vx: number;
+  vz: number;
+  /** 1 = facing right, -1 = mirrored left (same rule as the local card). */
+  facing: 1 | -1;
   t: number;
 };
 

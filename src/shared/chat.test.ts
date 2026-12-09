@@ -10,7 +10,7 @@ import {
 
 void describe('prunePresence', () => {
   const fix = (userId: string, t: number): string =>
-    JSON.stringify({ kind: 'presence', userId, username: userId, snoov: null, x: 1, z: 2, t });
+    JSON.stringify({ kind: 'presence', userId, username: userId, snoov: null, x: 1, z: 2, vx: 0, vz: 0, facing: 1, t });
   void it('keeps live fixes, drops stale and junk', () => {
     const now = 100000;
     const raw = {
